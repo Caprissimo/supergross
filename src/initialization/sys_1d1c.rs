@@ -1,0 +1,16 @@
+use ndarray::Zip;
+use num_complex::Complex;
+
+use crate::condensate::Condensate;
+use crate::system::System1D1C;
+
+impl Condensate<System1D1C> {
+    pub fn initialize_psi<F>(&mut self, init: F)
+    where
+        F: Fn(f64) -> Complex<f64> + Sync,
+    {
+        Zip::from(&mut self.comps.psi)
+            .and(&self.grid.x)
+            .par_for_each(|psi, &x| *psi = init(x));
+    }
+}

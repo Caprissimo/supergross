@@ -5,3 +5,8 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+ndarray = { version = "0.17", features = ["rayon"] }
+num-complex = "0.4"
+rayon = "1.12"
+thiserror = "2"
+
