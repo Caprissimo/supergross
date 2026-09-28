@@ -4,6 +4,7 @@ mod error;
 mod grid;
 mod ground_state;
 mod initialization;
+mod numerics;
 mod system;
 
 pub use condensate::Condensate;

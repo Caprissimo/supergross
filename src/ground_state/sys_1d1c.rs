@@ -16,7 +16,7 @@ impl Condensate<System1D1C> {
 
         match method {
             GroundStateMethod::SplitStepFourier2Cpu { dt, max_iter } => {
-                self.ground_state_ssf2cpu(*dt, *max_iter);
+                self.ground_state_ssf2cpu();
             }
         }
 

@@ -17,14 +17,20 @@ pub struct Condensate<S: System> {
 }
 
 impl Condensate<System1D1C> {
-    pub fn new(nx_pow: u32, lx: f64) -> Self {
+    pub fn new(nx_pow: u32, lx: f64, norm: f64, mass: f64) -> Self {
         let nx = 1usize << nx_pow;
         let grid = Grid1D::new(nx, lx);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);
         let v_int: Interaction1C = Arc::new(|_, _| 0.0);
 
-        let comps = OneComponent::new(Array1::<Complex<f64>>::zeros(nx), v_ext, v_int);
+        let comps = OneComponent::new(
+            Array1::<Complex<f64>>::zeros(nx),
+            norm,
+            mass,
+            v_ext,
+            v_int,
+        );
 
         Self {
             system: System1D1C,

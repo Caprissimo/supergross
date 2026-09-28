@@ -1,4 +1,5 @@
 use ndarray::Array1;
+use ndrustfft::FftHandler;
 
 use super::helpers::{momentum_grid, position_grid};
 
@@ -8,6 +9,7 @@ pub struct Grid1D {
     pub(crate) dx: f64,
     pub(crate) x: Array1<f64>,
     pub(crate) px: Array1<f64>,
+    pub(crate) fftx: FftHandler<f64>,
 }
 
 impl Grid1D {
@@ -15,7 +17,15 @@ impl Grid1D {
         let dx = lx / nx as f64;
         let x = position_grid(nx, lx);
         let px = momentum_grid(nx, lx);
+        let fftx = FftHandler::<f64>::new(nx);
 
-        Self { nx, lx, dx, x, px }
+        Self {
+            nx,
+            lx,
+            dx,
+            x,
+            px,
+            fftx,
+        }
     }
 }
