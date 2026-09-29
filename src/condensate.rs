@@ -6,7 +6,10 @@ use num_complex::Complex;
 use crate::components::OneComponent;
 use crate::grid::Grid1D;
 use crate::ground_state::GroundStateMethod;
-use crate::system::{Interaction1C, System, System1D1C, Trap1D};
+use crate::system::{
+    InteractionEnergyDensity1C, InteractionPotential1C, System, System1D1C,
+    Trap1D,
+};
 
 pub struct Condensate<S: System> {
     pub(crate) system: S,
@@ -22,7 +25,8 @@ impl Condensate<System1D1C> {
         let grid = Grid1D::new(nx, lx);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);
-        let v_int: Interaction1C = Arc::new(|_, _| 0.0);
+        let v_int: InteractionPotential1C = Arc::new(|_, _| 0.0);
+        let e_int: InteractionEnergyDensity1C = Arc::new(|_, _| 0.0);
 
         let comps = OneComponent::new(
             Array1::<Complex<f64>>::zeros(nx),
@@ -30,6 +34,7 @@ impl Condensate<System1D1C> {
             mass,
             v_ext,
             v_int,
+            e_int,
         );
 
         Self {
@@ -47,10 +52,19 @@ impl Condensate<System1D1C> {
         self.comps.v_ext = Arc::new(trap);
     }
 
-    pub fn set_interaction<F>(&mut self, interaction: F)
+    pub fn set_interaction_potential<F>(&mut self, interaction_potential: F)
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
-        self.comps.v_int = Arc::new(interaction);
+        self.comps.v_int = Arc::new(interaction_potential);
+    }
+
+    pub fn set_interaction_energy_density<F>(
+        &mut self,
+        interaction_energy_density: F,
+    ) where
+        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
+    {
+        self.comps.e_int = Arc::new(interaction_energy_density);
     }
 }

@@ -14,9 +14,16 @@ pub struct System1D1C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 
-pub type Interaction1C = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
+pub type InteractionPotential1C = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
+pub type InteractionEnergyDensity1C =
+    Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 
 impl System for System1D1C {
     type Grid = Grid1D;
-    type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
+    type Components = OneComponent<
+        Ix1,
+        Trap1D,
+        InteractionPotential1C,
+        InteractionEnergyDensity1C,
+    >;
 }

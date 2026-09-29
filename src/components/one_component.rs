@@ -1,7 +1,7 @@
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
-pub struct OneComponent<D, VExt, VInt>
+pub struct OneComponent<D, VExt, VInt, EInt>
 where
     D: Dimension,
 {
@@ -10,9 +10,10 @@ where
     pub(crate) mass: f64,
     pub(crate) v_ext: VExt,
     pub(crate) v_int: VInt,
+    pub(crate) e_int: EInt,
 }
 
-impl<D, VExt, VInt> OneComponent<D, VExt, VInt>
+impl<D, VExt, VInt, EInt> OneComponent<D, VExt, VInt, EInt>
 where
     D: Dimension,
 {
@@ -22,6 +23,7 @@ where
         mass: f64,
         v_ext: VExt,
         v_int: VInt,
+        e_int: EInt,
     ) -> Self {
         Self {
             psi,
@@ -29,6 +31,7 @@ where
             mass,
             v_ext,
             v_int,
+            e_int,
         }
     }
 }
