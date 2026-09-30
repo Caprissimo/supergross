@@ -26,6 +26,7 @@ impl Condensate<System1D1C> {
         let v_int = &self.comps.v_int;
 
         for iter in 1..=max_iter {
+            // TODO: Break out and refactor
             Zip::from(&mut *psi).and(x).par_for_each(|psi_i, &x_i| {
                 let op = (-0.5
                     * dt
@@ -51,7 +52,8 @@ impl Condensate<System1D1C> {
 
             normalize_component(&mut psi, dx, norm);
 
-            if iter % 100 == 0 {
+            // TODO: Remove OR implement proper API
+            if iter % 1000 == 0 {
                 println!("Iteration {iter}/{max_iter}");
             }
         }

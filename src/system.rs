@@ -13,7 +13,6 @@ pub trait System {
 pub struct System1D1C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
-
 pub type InteractionPotential1C = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 pub type InteractionEnergyDensity1C =
     Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;

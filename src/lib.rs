@@ -5,6 +5,7 @@ mod grid;
 mod ground_state;
 mod initialization;
 mod numerics;
+mod observables;
 mod system;
 
 pub use condensate::Condensate;
