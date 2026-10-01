@@ -6,9 +6,7 @@ use num_complex::Complex;
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
 use crate::grid::Grid1D;
-use crate::system::{
-    InteractionEnergyDensity1C, InteractionPotential1C, System1D1C, Trap1D,
-};
+use crate::system::{Interaction1C, System1D1C, Trap1D};
 
 impl Condensate<System1D1C> {
     pub fn new(nx_pow: u32, lx: f64, norm: f64, mass: f64) -> Self {
@@ -16,8 +14,8 @@ impl Condensate<System1D1C> {
         let grid = Grid1D::new(nx, lx);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);
-        let v_int: InteractionPotential1C = Arc::new(|_, _| 0.0);
-        let e_int: InteractionEnergyDensity1C = Arc::new(|_, _| 0.0);
+        let v_int: Interaction1C = Arc::new(|_, _| 0.0);
+        let e_int: Interaction1C = Arc::new(|_, _| 0.0);
 
         let comps = OneComponent::new(
             Array1::<Complex<f64>>::zeros(nx),

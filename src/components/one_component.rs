@@ -1,19 +1,19 @@
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
-pub struct OneComponent<D, VExt, VInt, EInt>
+pub struct OneComponent<D, Ext, Int>
 where
     D: Dimension,
 {
     pub(crate) psi: Array<Complex<f64>, D>,
     pub(crate) norm: f64,
     pub(crate) mass: f64,
-    pub(crate) v_ext: VExt,
-    pub(crate) v_int: VInt,
-    pub(crate) e_int: EInt,
+    pub(crate) v_ext: Ext,
+    pub(crate) v_int: Int,
+    pub(crate) e_int: Int,
 }
 
-impl<D, VExt, VInt, EInt> OneComponent<D, VExt, VInt, EInt>
+impl<D, Ext, Int> OneComponent<D, Ext, Int>
 where
     D: Dimension,
 {
@@ -21,9 +21,9 @@ where
         psi: Array<Complex<f64>, D>,
         norm: f64,
         mass: f64,
-        v_ext: VExt,
-        v_int: VInt,
-        e_int: EInt,
+        v_ext: Ext,
+        v_int: Int,
+        e_int: Int,
     ) -> Self {
         Self {
             psi,
