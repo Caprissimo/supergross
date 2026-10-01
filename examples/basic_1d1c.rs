@@ -43,10 +43,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let trap_energy = cond.trap_energy(0.0);
     let interaction_energy = cond.interaction_energy(0.0);
     let total_energy = kinetic_energy + trap_energy + interaction_energy;
+    let chemical_potential = cond.chemical_potential(0.0);
+    let norm = cond.norm();
     println!("Ekin = {kinetic_energy}");
     println!("Eext = {trap_energy}");
     println!("Eint = {interaction_energy}");
     println!("Etot = {total_energy}");
+    println!("mu   = {chemical_potential}");
+    println!("norm = {norm}");
+
+    let observables = cond.observables(0.0);
+    dbg!(observables);
 
     Ok(())
 }
