@@ -26,6 +26,8 @@ impl Condensate<System1D1C> {
             e_int,
         );
 
+        // TODO: Default initialize psi?
+
         Self {
             grid,
             comps,

@@ -63,6 +63,13 @@ impl Condensate<System1D1C> {
         })
     }
 
+    pub fn total_energy(&self, time: f64) -> f64 {
+        let kinetic_energy = self.kinetic_energy();
+        let trap_energy = self.trap_energy(time);
+        let interaction_energy = self.interaction_energy(time);
+        kinetic_energy + trap_energy + interaction_energy
+    }
+
     pub fn chemical_potential(&self, time: f64) -> f64 {
         (self.kinetic_energy()
             + self.trap_energy(time)
