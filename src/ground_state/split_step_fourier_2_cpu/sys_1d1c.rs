@@ -1,10 +1,42 @@
-use ndarray::Zip;
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
+use ndarray::{Array1, Zip};
+use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
+use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::ground_state::GroundStateMethod;
 use crate::numerics::normalize_component;
-use crate::system::System1D1C;
+use crate::system::{Interaction1C, System1D1C, Trap1D};
+
+fn apply_position_step(
+    psi: &mut Array1<Complex<f64>>,
+    x: &Array1<f64>,
+    step: f64,
+    time: f64,
+    v_ext: &Trap1D,
+    v_int: &Interaction1C,
+) {
+    Zip::from(psi).and(x).par_for_each(|psi_i, &x_i| {
+        let operator =
+            (-step * (v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time))).exp();
+        *psi_i *= operator;
+    });
+}
+
+fn apply_momentum_step(
+    psi: &mut Array1<Complex<f64>>,
+    operator: &Array1<f64>,
+    fft: &FftHandler<f64>,
+) {
+    ndfft_inplace_par(psi, fft, 0);
+
+    Zip::from(psi.view_mut())
+        .and(operator)
+        .par_for_each(|psi_i, &operator| {
+            *psi_i *= operator;
+        });
+
+    ndifft_inplace_par(psi, fft, 0);
+}
 
 impl Condensate<System1D1C> {
     pub(crate) fn ground_state_ssf2cpu(&mut self) {
@@ -19,38 +51,20 @@ impl Condensate<System1D1C> {
         let px = &self.grid.px;
         let fftx = &self.grid.fftx;
 
-        let mut psi = &mut self.comps.psi;
+        let psi = &mut self.comps.psi;
         let norm = self.comps.norm;
-        let mass_inv = 1.0 / self.comps.mass;
+        let mass_inv = self.comps.mass_inv;
         let v_ext = &self.comps.v_ext;
         let v_int = &self.comps.v_int;
 
+        let kinetic_operator = Zip::from(px)
+            .par_map_collect(|&px| (-0.5 * dt * mass_inv * px * px).exp());
+
         for iter in 1..=max_iter {
-            // TODO: Break out and refactor
-            Zip::from(&mut *psi).and(x).par_for_each(|psi_i, &x_i| {
-                let op = (-0.5
-                    * dt
-                    * (v_ext(x_i, 0.0) + v_int(psi_i.norm_sqr(), 0.0)))
-                .exp();
-                *psi_i *= op;
-            });
-
-            ndfft_inplace_par(&mut psi, &fftx, 0);
-            Zip::from(&mut *psi).and(px).par_for_each(|psi_i, &p_i| {
-                let op = (-0.5 * dt * mass_inv * p_i * p_i).exp();
-                *psi_i *= op;
-            });
-            ndifft_inplace_par(&mut psi, &fftx, 0);
-
-            Zip::from(&mut *psi).and(x).par_for_each(|psi_i, &x_i| {
-                let op = (-0.5
-                    * dt
-                    * (v_ext(x_i, 0.0) + v_int(psi_i.norm_sqr(), 0.0)))
-                .exp();
-                *psi_i *= op;
-            });
-
-            normalize_component(&mut psi, dx, norm);
+            apply_position_step(psi, x, 0.5 * dt, 0.0, v_ext, v_int);
+            apply_momentum_step(psi, &kinetic_operator, fftx);
+            apply_position_step(psi, x, 0.5 * dt, 0.0, v_ext, v_int);
+            normalize_component(psi, dx, norm);
 
             // TODO: Remove OR implement proper API
             if iter % 1000 == 0 {
