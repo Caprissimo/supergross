@@ -1,6 +1,7 @@
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
 use crate::ground_state::GroundStateMethod;
+use crate::numerics::normalize_component;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -14,8 +15,10 @@ impl Condensate<System1D1C> {
             .as_ref()
             .ok_or(SupergrossError::GroundStateMethodNotSet)?;
 
+        normalize_component(&mut self.comps.psi, self.grid.dx, self.comps.norm);
+
         match method {
-            GroundStateMethod::SplitStepFourier2Cpu { dt, max_iter } => {
+            GroundStateMethod::SplitStepFourier2Cpu { .. } => {
                 self.ground_state_ssf2cpu();
             }
         }

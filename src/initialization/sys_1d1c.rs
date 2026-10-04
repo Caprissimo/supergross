@@ -2,6 +2,7 @@ use ndarray::Zip;
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
+use crate::numerics::normalize_component;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -12,5 +13,7 @@ impl Condensate<System1D1C> {
         Zip::from(&mut self.comps.psi)
             .and(&self.grid.x)
             .par_for_each(|psi, &x| *psi = init(x));
+
+        normalize_component(&mut self.comps.psi, self.grid.dx, self.comps.norm);
     }
 }

@@ -15,8 +15,8 @@ fn gaussian(x: f64) -> Complex<f64> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let nx_pow = 8;
-    let lx = 10.0;
+    let nx_pow = 7;
+    let lx = 16.0;
     let norm = 1.0;
     let mass = 1.0;
     let mut condensate = Condensate::<System1D1C>::new(nx_pow, lx, norm, mass);

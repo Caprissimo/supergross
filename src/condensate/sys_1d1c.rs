@@ -26,15 +26,20 @@ impl Condensate<System1D1C> {
             e_int,
         );
 
-        // TODO: Default initialize psi?
-
-        Self {
+        let mut condensate = Self {
             grid,
             comps,
             ground_state_method: None,
             imaginary_time: 0.0,
             real_time: 0.0,
-        }
+        };
+
+        let x0 = 0.1 * lx;
+        condensate.initialize_psi(|x| {
+            Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
+        });
+
+        condensate
     }
 
     pub fn set_trap<F>(&mut self, trap: F)
