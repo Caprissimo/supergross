@@ -52,32 +52,39 @@ impl Condensate<System1D1C> {
             });
 
         for iter in 1..=max_iter {
+            let midpoint = self.imaginary_time + 0.5 * dt;
+
             apply_position_step(
                 &mut self.comps.psi,
                 &self.grid.x,
                 0.5 * dt,
-                0.0,
+                midpoint,
                 &self.comps.v_ext,
                 &self.comps.v_int,
             );
+
             apply_momentum_step(
                 &mut self.comps.psi,
                 &kinetic_operator,
                 &self.grid.fftx,
             );
+
             apply_position_step(
                 &mut self.comps.psi,
                 &self.grid.x,
                 0.5 * dt,
-                0.0,
+                midpoint,
                 &self.comps.v_ext,
                 &self.comps.v_int,
             );
+
             normalize_component(
                 &mut self.comps.psi,
                 self.grid.dx,
                 self.comps.norm,
             );
+
+            self.imaginary_time += dt;
 
             // TODO: Remove OR implement proper API
             if iter % 1000 == 0 {

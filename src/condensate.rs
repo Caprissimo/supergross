@@ -12,3 +12,21 @@ pub struct Condensate<S: System> {
     pub(crate) imaginary_time: f64,
     pub(crate) real_time: f64,
 }
+
+impl<S: System> Condensate<S> {
+    pub fn imaginary_time(&self) -> f64 {
+        self.imaginary_time
+    }
+
+    pub fn set_imaginary_time(&mut self, time: f64) {
+        self.imaginary_time = time;
+    }
+
+    pub fn real_time(&self) -> f64 {
+        self.real_time
+    }
+
+    pub fn set_real_time(&mut self, time: f64) {
+        self.real_time = time;
+    }
+}
