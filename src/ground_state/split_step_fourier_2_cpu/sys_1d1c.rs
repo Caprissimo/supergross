@@ -40,8 +40,11 @@ fn apply_momentum_step(
 
 impl Condensate<System1D1C> {
     pub(crate) fn ground_state_ssf2cpu(&mut self) {
-        let Some(&GroundStateMethod::SplitStepFourier2Cpu { dt, max_iter }) =
-            self.ground_state_method.as_ref()
+        let Some(&GroundStateMethod::SplitStepFourier2Cpu {
+            dt,
+            max_iter,
+            stopping,
+        }) = self.ground_state_method.as_ref()
         else {
             panic!("Invariant violated");
         };
@@ -81,14 +84,17 @@ impl Condensate<System1D1C> {
             normalize_component(
                 &mut self.comps.psi,
                 self.grid.dx,
-                self.comps.norm,
+                self.comps.normalization,
             );
 
             self.imaginary_time += dt;
 
             // TODO: Remove OR implement proper API
-            if iter % 1000 == 0 {
-                println!("Iteration {iter}/{max_iter}");
+            if iter % 50 == 0 {
+                println!(
+                    "Iteration {iter}/{max_iter}, residual = {}",
+                    self.residual(self.imaginary_time)
+                );
             }
         }
     }

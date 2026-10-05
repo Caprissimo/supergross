@@ -14,6 +14,10 @@ impl Condensate<System1D1C> {
             .and(&self.grid.x)
             .par_for_each(|psi, &x| *psi = init(x));
 
-        normalize_component(&mut self.comps.psi, self.grid.dx, self.comps.norm);
+        normalize_component(
+            &mut self.comps.psi,
+            self.grid.dx,
+            self.comps.normalization,
+        );
     }
 }

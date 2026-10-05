@@ -6,7 +6,7 @@ where
     D: Dimension,
 {
     pub(crate) psi: Array<Complex<f64>, D>,
-    pub(crate) norm: f64,
+    pub(crate) normalization: f64,
     pub(crate) mass: f64,
     pub(crate) mass_inv: f64,
     pub(crate) v_ext: Ext,
@@ -20,7 +20,7 @@ where
 {
     pub(crate) fn new(
         psi: Array<Complex<f64>, D>,
-        norm: f64,
+        normalization: f64,
         mass: f64,
         v_ext: Ext,
         v_int: Int,
@@ -28,7 +28,7 @@ where
     ) -> Self {
         Self {
             psi,
-            norm,
+            normalization,
             mass,
             mass_inv: 1.0 / mass,
             v_ext,

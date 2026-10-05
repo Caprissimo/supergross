@@ -9,7 +9,7 @@ use crate::grid::Grid1D;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 
 impl Condensate<System1D1C> {
-    pub fn new(nx_pow: u32, lx: f64, norm: f64, mass: f64) -> Self {
+    pub fn new(nx_pow: u32, lx: f64, normalization: f64, mass: f64) -> Self {
         let nx = 1usize << nx_pow;
         let grid = Grid1D::new(nx, lx);
 
@@ -19,7 +19,7 @@ impl Condensate<System1D1C> {
 
         let comps = OneComponent::new(
             Array1::<Complex<f64>>::zeros(nx),
-            norm,
+            normalization,
             mass,
             v_ext,
             v_int,

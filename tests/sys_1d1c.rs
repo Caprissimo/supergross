@@ -15,7 +15,8 @@ fn ground_state_ssf2cpu() {
 
     let dt = 5.0e-3;
     let max_iter = 1000;
-    let method = GroundStateMethod::SplitStepFourier2Cpu { dt, max_iter };
+    let stopping = Some((1.0e-3, 100));
+    let method = GroundStateMethod::SplitStepFourier2Cpu { dt, max_iter, stopping };
     condensate.set_ground_state_method(method);
     condensate.ground_state().unwrap();
 

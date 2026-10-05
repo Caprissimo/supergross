@@ -15,7 +15,11 @@ impl Condensate<System1D1C> {
             .as_ref()
             .ok_or(SupergrossError::GroundStateMethodNotSet)?;
 
-        normalize_component(&mut self.comps.psi, self.grid.dx, self.comps.norm);
+        normalize_component(
+            &mut self.comps.psi,
+            self.grid.dx,
+            self.comps.normalization,
+        );
 
         match method {
             GroundStateMethod::SplitStepFourier2Cpu { .. } => {

@@ -6,6 +6,7 @@ mod ground_state;
 mod initialization;
 mod numerics;
 mod observables;
+mod operators;
 mod system;
 
 pub use condensate::Condensate;
