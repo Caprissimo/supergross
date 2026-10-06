@@ -3,7 +3,9 @@ use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
-use crate::ground_state::GroundStateMethod;
+use crate::ground_state::{
+    GroundStateMethod, ResidualController, ResidualDecision,
+};
 use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 
@@ -38,21 +40,31 @@ fn apply_momentum_step(
     ndifft_inplace_par(psi, fft, 0);
 }
 
+fn build_kinetic_operator(
+    px: &Array1<f64>,
+    step: f64,
+    mass_inv: f64,
+) -> Array1<f64> {
+    Zip::from(px)
+        .par_map_collect(|&px| (-0.5 * step * mass_inv * px * px).exp())
+}
+
 impl Condensate<System1D1C> {
     pub(crate) fn ground_state_ssf2cpu(&mut self) {
         let Some(&GroundStateMethod::SplitStepFourier2Cpu {
-            dt,
+            mut dt,
             max_iter,
-            stopping,
+            convergence,
         }) = self.ground_state_method.as_ref()
         else {
             panic!("Invariant violated");
         };
 
-        let kinetic_operator =
-            Zip::from(&self.grid.px).par_map_collect(|&px| {
-                (-0.5 * dt * self.comps.mass_inv * px * px).exp()
-            });
+        let mut kinetic_operator =
+            build_kinetic_operator(&self.grid.px, dt, self.comps.mass_inv);
+
+        let mut residual_controller =
+            convergence.map(|config| ResidualController::new(config, dt));
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
@@ -89,12 +101,32 @@ impl Condensate<System1D1C> {
 
             self.imaginary_time += dt;
 
-            // TODO: Remove OR implement proper API
-            if iter % 50 == 0 {
-                println!(
-                    "Iteration {iter}/{max_iter}, residual = {}",
-                    self.residual(self.imaginary_time)
-                );
+            // TODO: Add proper progress printing
+            if iter % 1000 == 0 {
+                println!("iteration {iter}/{max_iter}");
+            }
+
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) {
+                continue;
+            }
+
+            let residual = self.residual(self.imaginary_time);
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => break,
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    kinetic_operator = build_kinetic_operator(
+                        &self.grid.px,
+                        dt,
+                        self.comps.mass_inv,
+                    );
+                }
             }
         }
     }

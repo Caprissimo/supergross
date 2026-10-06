@@ -2,7 +2,9 @@ use std::time::Instant;
 
 use num_complex::Complex;
 
-use supergross::{Condensate, GroundStateMethod, System1D1C};
+use supergross::{
+    Condensate, GroundStateMethod, ResidualConvergence, System1D1C,
+};
 
 fn v_trap(x: f64, _t: f64) -> f64 {
     let omega = 1.0;
@@ -30,13 +32,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     condensate.initialize_psi(gaussian);
 
-    let dt = 5.0e-3;
-    let max_iter = 1000;
-    let stopping = Some((1e-3, 100));
+    let dt = 1.0e-2;
+    let max_iter = 10000;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-4,
+        check_every: 1,
+        adaptive: true,
+    });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
         max_iter,
-        stopping,
+        convergence,
     };
     condensate.set_ground_state_method(method);
 
@@ -44,19 +50,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.ground_state()?;
     let elapsed = start.elapsed();
     println!("Time: {elapsed:?}");
-
-    let kinetic_energy = condensate.kinetic_energy();
-    let trap_energy = condensate.trap_energy(0.0);
-    let interaction_energy = condensate.interaction_energy(0.0);
-    let total_energy = kinetic_energy + trap_energy + interaction_energy;
-    let chemical_potential = condensate.chemical_potential(0.0);
-    let norm_sqr = condensate.norm_sqr();
-    println!("Ekin = {kinetic_energy}");
-    println!("Eext = {trap_energy}");
-    println!("Eint = {interaction_energy}");
-    println!("Etot = {total_energy}");
-    println!("mu   = {chemical_potential}");
-    println!("norm squared = {norm_sqr}");
 
     let observables = condensate.observables(0.0);
     dbg!(observables);

@@ -13,6 +13,7 @@ pub struct Observables1D1C {
     pub total_energy: f64,
     pub chemical_potential: f64,
     pub norm_sqr: f64,
+    pub residual: f64,
 }
 
 impl Condensate<System1D1C> {
@@ -27,6 +28,7 @@ impl Condensate<System1D1C> {
             + trap_energy
             + self.interaction_potential_integral(time))
             / norm_sqr;
+        let residual = self.residual(time);
 
         Observables1D1C {
             kinetic_energy,
@@ -35,6 +37,7 @@ impl Condensate<System1D1C> {
             total_energy,
             chemical_potential,
             norm_sqr,
+            residual,
         }
     }
 
