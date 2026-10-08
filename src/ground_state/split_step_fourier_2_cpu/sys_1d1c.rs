@@ -63,8 +63,7 @@ impl Condensate<System1D1C> {
         let mut kinetic_operator =
             build_kinetic_operator(&self.grid.px, dt, self.comps.mass_inv);
 
-        let mut residual_controller =
-            convergence.map(|config| ResidualController::new(config, dt));
+        let mut residual_controller = convergence.map(ResidualController::new);
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;

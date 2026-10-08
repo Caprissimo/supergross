@@ -19,7 +19,7 @@ fn ground_state_ssf2cpu() {
     let max_iter = 10000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
-        check_every: 1,
+        check_interval: dt,
         adaptive: true,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {

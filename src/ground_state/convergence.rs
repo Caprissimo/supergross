@@ -5,7 +5,7 @@ const STEP_REDUCTION_FACTOR: f64 = 1.0e-1;
 #[derive(Debug, Clone, Copy)]
 pub struct ResidualConvergence {
     pub tolerance: f64,
-    pub check_every: usize,
+    pub check_interval: f64,
     pub adaptive: bool,
 }
 
@@ -25,13 +25,10 @@ pub(crate) struct ResidualController {
 }
 
 impl ResidualController {
-    pub(crate) fn new(
-        convergence: ResidualConvergence,
-        initial_step: f64,
-    ) -> Self {
+    pub(crate) fn new(convergence: ResidualConvergence) -> Self {
         Self {
             tolerance: convergence.tolerance,
-            check_interval: convergence.check_every as f64 * initial_step,
+            check_interval: convergence.check_interval,
             elapsed_since_check: 0.0,
             adaptive: convergence.adaptive,
             previous_residual: None,
@@ -40,13 +37,17 @@ impl ResidualController {
     }
 
     pub(crate) fn should_check(&mut self, step: f64) -> bool {
+        if self.check_interval <= 0.0 {
+            return true;
+        }
+
         self.elapsed_since_check += step;
 
         if self.elapsed_since_check < self.check_interval {
             return false;
         }
 
-        self.elapsed_since_check -= self.check_interval;
+        self.elapsed_since_check %= self.check_interval;
 
         true
     }
