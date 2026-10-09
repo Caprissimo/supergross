@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
-use ndarray::Zip;
+use ndarray::{Array1, ArrayView1, Zip};
 use num_complex::Complex;
 
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
 use crate::grid::Grid1D;
+use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 
 impl Condensate<System1D1C> {
@@ -18,28 +19,22 @@ impl Condensate<System1D1C> {
         let e_int: Interaction1C = Arc::new(|_, _| 0.0);
 
         let x0 = 0.1 * lx;
-        let psi = Zip::from(&grid.x).par_map_collect(|&x| {
+        let mut psi = Zip::from(&grid.x).par_map_collect(|&x| {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
 
-        let comps = OneComponent::new(
-            psi,
-            normalization,
-            mass,
-            v_ext,
-            v_int,
-            e_int,
-        );
+        normalize_component(&mut psi, grid.dx, normalization);
 
-        let condensate = Self {
+        let comps =
+            OneComponent::new(psi, normalization, mass, v_ext, v_int, e_int);
+
+        Self {
             grid,
             comps,
             ground_state_method: None,
             imaginary_time: 0.0,
             real_time: 0.0,
-        };
-
-        condensate
+        }
     }
 
     pub fn set_trap<F>(&mut self, trap: F)
@@ -63,5 +58,13 @@ impl Condensate<System1D1C> {
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
         self.comps.e_int = Arc::new(interaction_energy_density);
+    }
+
+    pub fn order_parameter(&self) -> ArrayView1<'_, Complex<f64>> {
+        self.comps.psi.view()
+    }
+
+    pub fn order_parameter_owned(&self) -> Array1<Complex<f64>> {
+        self.comps.psi.to_owned()
     }
 }
