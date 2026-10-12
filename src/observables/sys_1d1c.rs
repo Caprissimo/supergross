@@ -1,3 +1,5 @@
+use std::fmt;
+
 use ndarray::Zip;
 use ndrustfft::ndfft_par;
 
@@ -18,6 +20,38 @@ pub struct Observables1D1C {
     pub momentum_sqr: f64,
     pub norm_sqr: f64,
     pub residual: f64,
+}
+
+impl fmt::Display for Observables1D1C {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let decimals = f.precision().unwrap_or(6);
+        let entries = [
+            ("Kinetic energy:", self.kinetic_energy),
+            ("Trap energy:", self.trap_energy),
+            ("Interaction energy:", self.interaction_energy),
+            ("Total energy:", self.total_energy),
+            ("Chemical potential:", self.chemical_potential),
+            ("Position:", self.position),
+            ("Position squared:", self.position_sqr),
+            ("Momentum:", self.momentum),
+            ("Momentum squared:", self.momentum_sqr),
+            ("Norm squared:", self.norm_sqr),
+            ("Residual:", self.residual),
+        ];
+
+        for (index, (label, value)) in entries.iter().enumerate() {
+            if index > 0 {
+                writeln!(f)?;
+            }
+            write!(f, "{label:<20}")?;
+            if !value.is_sign_negative() {
+                write!(f, " ")?;
+            }
+            write!(f, "{value:.decimals$e}")?;
+        }
+
+        Ok(())
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]

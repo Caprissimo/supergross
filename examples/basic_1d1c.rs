@@ -52,7 +52,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Time: {elapsed:?}");
 
     let observables = condensate.observables(0.0);
-    dbg!(observables);
+    println!("{observables}");
 
     Ok(())
 }
