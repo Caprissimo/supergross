@@ -1,5 +1,5 @@
 use ndarray::Zip;
-use ndrustfft::ndfft_inplace_par;
+use ndrustfft::ndfft_par;
 
 use crate::condensate::Condensate;
 use crate::numerics::{component_norm_sqr, integrate_map};
@@ -133,7 +133,8 @@ impl Condensate<System1D1C> {
     }
 
     pub fn residual(&self, time: f64) -> f64 {
-        let mut h_psi = self.apply_gpe_operator(&self.comps.psi, time);
+        let mut h_psi = self.comps.workspace.lock().unwrap();
+        self.apply_gpe_operator_into(&self.comps.psi, time, &mut h_psi);
         let psi_norm_sqr = component_norm_sqr(&self.comps.psi, self.grid.dx);
 
         // TODO: Proper error handling for zero norm?
@@ -145,11 +146,11 @@ impl Condensate<System1D1C> {
 
         let h_psi_norm_sqr = component_norm_sqr(&h_psi, self.grid.dx);
 
-        Zip::from(&mut h_psi).and(&self.comps.psi).par_for_each(
-            |h_psi_i, &psi_i| {
+        Zip::from(h_psi.view_mut())
+            .and(&self.comps.psi)
+            .par_for_each(|h_psi_i, &psi_i| {
                 *h_psi_i -= chemical_potential * psi_i;
-            },
-        );
+            });
 
         let residual_norm_sqr = component_norm_sqr(&h_psi, self.grid.dx);
 
@@ -203,10 +204,10 @@ impl Condensate<System1D1C> {
     }
 
     fn momentum_quantities(&self) -> MomentumQuantities {
-        let mut psi_p = self.comps.psi.clone();
-        ndfft_inplace_par(&mut psi_p, &self.grid.fftx, 0);
+        let mut psi_p = self.comps.workspace.lock().unwrap();
+        ndfft_par(&self.comps.psi, &mut *psi_p, &self.grid.fftx, 0);
 
-        let mut quantities = Zip::from(&psi_p).and(&self.grid.px).par_fold(
+        let mut quantities = Zip::from(&*psi_p).and(&self.grid.px).par_fold(
             MomentumQuantities::default,
             |mut quantities, psi_p_i, &p| {
                 let density = psi_p_i.norm_sqr();

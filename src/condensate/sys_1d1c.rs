@@ -25,8 +25,15 @@ impl Condensate<System1D1C> {
 
         normalize_component(&mut psi, grid.dx, normalization);
 
-        let comps =
-            OneComponent::new(psi, normalization, mass, v_ext, v_int, e_int);
+        let comps = OneComponent::new(
+            psi,
+            Array1::<Complex<f64>>::zeros(nx),
+            normalization,
+            mass,
+            v_ext,
+            v_int,
+            e_int,
+        );
 
         Self {
             grid,
