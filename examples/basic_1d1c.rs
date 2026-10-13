@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let normalization = 1.0;
     let mass = 1.0;
     let mut condensate =
-        Condensate::<System1D1C>::new(nx_pow, lx, normalization, mass);
+        Condensate::<System1D1C>::new(nx_pow, lx, normalization, mass)?;
 
     condensate.set_trap(v_trap);
 
@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         max_iter,
         convergence,
     };
-    condensate.set_ground_state_method(method);
+    condensate.set_ground_state_method(method)?;
 
     let start = Instant::now();
     condensate.ground_state()?;

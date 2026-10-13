@@ -7,7 +7,8 @@ use supergross::{
 
 #[test]
 fn ground_state_ssf2cpu() {
-    let mut condensate = Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0);
+    let mut condensate =
+        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(|x, _t| 0.5 * x * x);
     let g = 31.371;
     condensate.set_interaction_potential(move |n, _t| g * n);
@@ -27,7 +28,7 @@ fn ground_state_ssf2cpu() {
         max_iter,
         convergence,
     };
-    condensate.set_ground_state_method(method);
+    condensate.set_ground_state_method(method).unwrap();
     condensate.ground_state().unwrap();
 
     let chemical_potential = condensate.chemical_potential(0.0);

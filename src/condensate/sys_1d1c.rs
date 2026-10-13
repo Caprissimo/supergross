@@ -5,13 +5,35 @@ use num_complex::Complex;
 
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
+use crate::error::{Result, SupergrossError};
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 
 impl Condensate<System1D1C> {
-    pub fn new(nx_pow: u32, lx: f64, normalization: f64, mass: f64) -> Self {
+    pub fn new(
+        nx_pow: u32,
+        lx: f64,
+        normalization: f64,
+        mass: f64,
+    ) -> Result<Self> {
+        if nx_pow >= usize::BITS - 1 {
+            return Err(SupergrossError::InvalidArgument {
+                name: "nx_pow",
+                reason: "is too large for this platform",
+            });
+        }
         let nx = 1usize << nx_pow;
+        for (name, value) in
+            [("lx", lx), ("normalization", normalization), ("mass", mass)]
+        {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(SupergrossError::InvalidArgument {
+                    name,
+                    reason: "must be finite and positive",
+                });
+            }
+        }
         let grid = Grid1D::new(nx, lx);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);
@@ -35,13 +57,13 @@ impl Condensate<System1D1C> {
             e_int,
         );
 
-        Self {
+        Ok(Self {
             grid,
             comps,
             ground_state_method: None,
             imaginary_time: 0.0,
             real_time: 0.0,
-        }
+        })
     }
 
     pub fn set_trap<F>(&mut self, trap: F)

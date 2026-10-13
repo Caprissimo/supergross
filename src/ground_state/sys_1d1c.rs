@@ -5,8 +5,51 @@ use crate::numerics::normalize_component;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
-    pub fn set_ground_state_method(&mut self, method: GroundStateMethod) {
+    pub fn set_ground_state_method(
+        &mut self,
+        method: GroundStateMethod,
+    ) -> Result<()> {
+        match &method {
+            GroundStateMethod::SplitStepFourier2Cpu {
+                dt,
+                max_iter,
+                convergence,
+            } => {
+                if !dt.is_finite() || *dt <= 0.0 {
+                    return Err(SupergrossError::InvalidArgument {
+                        name: "dt",
+                        reason: "must be finite and positive",
+                    });
+                }
+                if *max_iter == 0 {
+                    return Err(SupergrossError::InvalidArgument {
+                        name: "max_iter",
+                        reason: "must be positive",
+                    });
+                }
+                if let Some(convergence) = convergence {
+                    if !convergence.tolerance.is_finite()
+                        || convergence.tolerance <= 0.0
+                    {
+                        return Err(SupergrossError::InvalidArgument {
+                            name: "convergence.tolerance",
+                            reason: "must be finite and positive",
+                        });
+                    }
+                    if !convergence.check_interval.is_finite()
+                        || convergence.check_interval < 0.0
+                    {
+                        return Err(SupergrossError::InvalidArgument {
+                            name: "convergence.check_interval",
+                            reason: "must be finite and nonnegative",
+                        });
+                    }
+                }
+            }
+        }
         self.ground_state_method = Some(method);
+
+        Ok(())
     }
 
     pub fn ground_state(&mut self) -> Result<()> {
