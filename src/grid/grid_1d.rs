@@ -5,7 +5,6 @@ use super::helpers::{momentum_grid, position_grid};
 
 pub struct Grid1D {
     pub(crate) nx: usize,
-    pub(crate) lx: f64,
     pub(crate) dx: f64,
     pub(crate) x: Array1<f64>,
     pub(crate) px: Array1<f64>,
@@ -21,7 +20,6 @@ impl Grid1D {
 
         Self {
             nx,
-            lx,
             dx,
             x,
             px,
