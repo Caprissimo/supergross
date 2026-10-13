@@ -7,13 +7,14 @@ use crate::numerics::normalize_component;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
-    pub fn initialize_psi<F>(&mut self, init: F) -> Result<()>
+    pub fn initialize_psi<F, R>(&mut self, init: F) -> Result<()>
     where
-        F: Fn(f64) -> Complex<f64> + Sync,
+        F: Fn(f64) -> R + Sync,
+        R: Into<Complex<f64>>,
     {
         Zip::from(&mut self.comps.psi)
             .and(&self.grid.x)
-            .par_for_each(|psi, &x| *psi = init(x));
+            .par_for_each(|psi, &x| *psi = init(x).into());
 
         normalize_component(
             &mut self.comps.psi,

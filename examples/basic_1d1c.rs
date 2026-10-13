@@ -1,7 +1,5 @@
 use std::time::Instant;
 
-use num_complex::Complex;
-
 use supergross::{
     Condensate, GroundStateMethod, ResidualConvergence, System1D1C,
 };
@@ -11,9 +9,9 @@ fn v_trap(x: f64, _t: f64) -> f64 {
     0.5 * omega * omega * x * x
 }
 
-fn gaussian(x: f64) -> Complex<f64> {
-    let omega = 1.0;
-    Complex::new((-0.5 * 0.4 * omega * x * x).exp(), 0.0)
+fn gaussian(x: f64) -> f64 {
+    let omega = 0.4;
+    (-0.5 * omega * x * x).exp()
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

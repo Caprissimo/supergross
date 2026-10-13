@@ -14,7 +14,7 @@ fn ground_state_ssf2cpu() {
     condensate.set_interaction_potential(move |n, _t| g * n);
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
     condensate
-        .initialize_psi(|x| Complex::new((-0.5 * 0.4 * x * x).exp(), 0.0))
+        .initialize_psi(|x| (-0.5 * 0.4 * x * x).exp())
         .unwrap();
 
     let dt = 1.0e-2;
