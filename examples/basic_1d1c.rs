@@ -13,7 +13,7 @@ fn v_trap(x: f64, _t: f64) -> f64 {
 
 fn gaussian(x: f64) -> Complex<f64> {
     let omega = 1.0;
-    Complex::new((-0.5 * omega * x * x).exp(), 0.0)
+    Complex::new((-0.5 * 0.4 * omega * x * x).exp(), 0.0)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_interaction_potential(move |n, _t| g * n);
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
 
-    condensate.initialize_psi(gaussian);
+    condensate.initialize_psi(gaussian)?;
 
     let dt = 1.0e-2;
     let max_iter = 10000;

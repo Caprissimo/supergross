@@ -62,11 +62,11 @@ impl Condensate<System1D1C> {
             &mut self.comps.psi,
             self.grid.dx,
             self.comps.normalization,
-        );
+        )?;
 
         match method {
             GroundStateMethod::SplitStepFourier2Cpu { .. } => {
-                self.ground_state_ssf2cpu();
+                self.ground_state_ssf2cpu()?;
             }
         }
 

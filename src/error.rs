@@ -9,6 +9,8 @@ pub enum SupergrossError {
         name: &'static str,
         reason: &'static str,
     },
+    #[error("normalization failed: {reason}")]
+    NormalizationFailed { reason: &'static str },
     #[error("ground_state method has not been set")]
     GroundStateMethodNotSet,
 }

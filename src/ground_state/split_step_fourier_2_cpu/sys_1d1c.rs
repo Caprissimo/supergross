@@ -3,6 +3,7 @@ use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::ground_state::{
     GroundStateMethod, ResidualController, ResidualDecision,
 };
@@ -50,7 +51,7 @@ fn build_kinetic_operator(
 }
 
 impl Condensate<System1D1C> {
-    pub(crate) fn ground_state_ssf2cpu(&mut self) {
+    pub(crate) fn ground_state_ssf2cpu(&mut self) -> Result<()> {
         let Some(&GroundStateMethod::SplitStepFourier2Cpu {
             mut dt,
             max_iter,
@@ -96,7 +97,7 @@ impl Condensate<System1D1C> {
                 &mut self.comps.psi,
                 self.grid.dx,
                 self.comps.normalization,
-            );
+            )?;
 
             self.imaginary_time += dt;
 
@@ -128,5 +129,7 @@ impl Condensate<System1D1C> {
                 }
             }
         }
+
+        Ok(())
     }
 }

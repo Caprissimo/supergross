@@ -2,6 +2,8 @@ use ndarray::parallel::prelude::*;
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
+use crate::error::{Result, SupergrossError};
+
 pub(crate) fn component_norm_sqr<D>(
     psi: &Array<Complex<f64>, D>,
     measure: f64,
@@ -16,11 +18,24 @@ pub(crate) fn normalize_component<D>(
     psi: &mut Array<Complex<f64>, D>,
     measure: f64,
     normalization: f64,
-) where
+) -> Result<()>
+where
     D: Dimension,
 {
     let current_norm_sqr = component_norm_sqr(psi, measure);
+    if !current_norm_sqr.is_finite() || current_norm_sqr <= 0.0 {
+        return Err(SupergrossError::NormalizationFailed {
+            reason: "order parameter norm squared must be finite and positive",
+        });
+    }
     let factor = (normalization / current_norm_sqr).sqrt();
+    if !factor.is_finite() || factor <= 0.0 {
+        return Err(SupergrossError::NormalizationFailed {
+            reason: "normalization factor must be finite and positive",
+        });
+    }
 
     psi.par_iter_mut().for_each(|psi_i| *psi_i *= factor);
+
+    Ok(())
 }

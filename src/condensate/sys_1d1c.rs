@@ -45,7 +45,7 @@ impl Condensate<System1D1C> {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
 
-        normalize_component(&mut psi, grid.dx, normalization);
+        normalize_component(&mut psi, grid.dx, normalization)?;
 
         let comps = OneComponent::new(
             psi,

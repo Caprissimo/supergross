@@ -171,8 +171,6 @@ impl Condensate<System1D1C> {
         self.apply_gpe_operator_into(&self.comps.psi, time, &mut h_psi);
         let psi_norm_sqr = component_norm_sqr(&self.comps.psi, self.grid.dx);
 
-        // TODO: Proper error handling for zero norm?
-
         let chemical_potential =
             integrate_map(&self.comps.psi, self.grid.dx, |i, psi_i| {
                 (psi_i.conj() * h_psi[i]).re
