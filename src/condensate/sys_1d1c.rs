@@ -3,9 +3,10 @@ use std::sync::Arc;
 use ndarray::{Array1, ArrayView1, Zip};
 use num_complex::Complex;
 
+use super::validation::{axis_point_count, positive_finite};
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::Result;
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
@@ -17,23 +18,10 @@ impl Condensate<System1D1C> {
         normalization: f64,
         mass: f64,
     ) -> Result<Self> {
-        if nx_pow >= usize::BITS - 1 {
-            return Err(SupergrossError::InvalidArgument {
-                name: "nx_pow",
-                reason: "is too large for this platform",
-            });
-        }
-        let nx = 1usize << nx_pow;
-        for (name, value) in
-            [("lx", lx), ("normalization", normalization), ("mass", mass)]
-        {
-            if !value.is_finite() || value <= 0.0 {
-                return Err(SupergrossError::InvalidArgument {
-                    name,
-                    reason: "must be finite and positive",
-                });
-            }
-        }
+        let nx = axis_point_count("nx_pow", nx_pow)?;
+        positive_finite("lx", lx)?;
+        positive_finite("normalization", normalization)?;
+        positive_finite("mass", mass)?;
         let grid = Grid1D::new(nx, lx);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);

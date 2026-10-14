@@ -1,4 +1,5 @@
 mod sys_1d1c;
+mod validation;
 
 use crate::ground_state::GroundStateMethod;
 use crate::system::System;
