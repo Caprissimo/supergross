@@ -12,19 +12,19 @@ impl Condensate<System1D1C> {
         time: f64,
         h_psi: &mut Array1<Complex<f64>>,
     ) {
-        ndfft_par(psi, h_psi, &self.grid.fftx, 0);
+        ndfft_par(psi, h_psi, &self.grid.x.fft, 0);
 
-        Zip::from(h_psi.view_mut()).and(&self.grid.px).par_for_each(
-            |h_psi_i, &px| {
+        Zip::from(h_psi.view_mut())
+            .and(&self.grid.x.mom)
+            .par_for_each(|h_psi_i, &px| {
                 *h_psi_i *= 0.5 * self.comps.mass_inv * px * px;
-            },
-        );
+            });
 
-        ndifft_inplace_par(&mut *h_psi, &self.grid.fftx, 0);
+        ndifft_inplace_par(&mut *h_psi, &self.grid.x.fft, 0);
 
         Zip::from(h_psi.view_mut())
             .and(psi)
-            .and(&self.grid.x)
+            .and(&self.grid.x.pos)
             .par_for_each(|h_psi_i, &psi_i, &x| {
                 let density = psi_i.norm_sqr();
                 let potential = (self.comps.v_ext)(x, time)

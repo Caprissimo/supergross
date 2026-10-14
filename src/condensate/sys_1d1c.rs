@@ -28,12 +28,12 @@ impl Condensate<System1D1C> {
         let v_int: Interaction1C = Arc::new(|_, _| 0.0);
         let e_int: Interaction1C = Arc::new(|_, _| 0.0);
 
-        let x0 = 0.1 * lx;
-        let mut psi = Zip::from(&grid.x).par_map_collect(|&x| {
+        let x0 = 0.1 * grid.x.length;
+        let mut psi = Zip::from(&grid.x.pos).par_map_collect(|&x| {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
 
-        normalize_component(&mut psi, grid.dx, normalization)?;
+        normalize_component(&mut psi, grid.x.spacing, normalization)?;
 
         let comps = OneComponent::new(
             psi,

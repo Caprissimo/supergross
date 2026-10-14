@@ -58,11 +58,11 @@ impl Condensate<System1D1C> {
             convergence,
         }) = self.ground_state_method.as_ref()
         else {
-            panic!("Invariant violated");
+            panic!("internal invariant violated");
         };
 
         let mut kinetic_operator =
-            build_kinetic_operator(&self.grid.px, dt, self.comps.mass_inv);
+            build_kinetic_operator(&self.grid.x.mom, dt, self.comps.mass_inv);
 
         let mut residual_controller = convergence.map(ResidualController::new);
 
@@ -71,7 +71,7 @@ impl Condensate<System1D1C> {
 
             apply_position_step(
                 &mut self.comps.psi,
-                &self.grid.x,
+                &self.grid.x.pos,
                 0.5 * dt,
                 midpoint,
                 &self.comps.v_ext,
@@ -81,12 +81,12 @@ impl Condensate<System1D1C> {
             apply_momentum_step(
                 &mut self.comps.psi,
                 &kinetic_operator,
-                &self.grid.fftx,
+                &self.grid.x.fft,
             );
 
             apply_position_step(
                 &mut self.comps.psi,
-                &self.grid.x,
+                &self.grid.x.pos,
                 0.5 * dt,
                 midpoint,
                 &self.comps.v_ext,
@@ -95,7 +95,7 @@ impl Condensate<System1D1C> {
 
             normalize_component(
                 &mut self.comps.psi,
-                self.grid.dx,
+                self.grid.x.spacing,
                 self.comps.normalization,
             )?;
 
@@ -122,7 +122,7 @@ impl Condensate<System1D1C> {
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
                     kinetic_operator = build_kinetic_operator(
-                        &self.grid.px,
+                        &self.grid.x.mom,
                         dt,
                         self.comps.mass_inv,
                     );

@@ -1,3 +1,4 @@
+mod axis;
 mod grid_1d;
 mod helpers;
 

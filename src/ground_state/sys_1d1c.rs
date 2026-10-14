@@ -60,7 +60,7 @@ impl Condensate<System1D1C> {
 
         normalize_component(
             &mut self.comps.psi,
-            self.grid.dx,
+            self.grid.x.spacing,
             self.comps.normalization,
         )?;
 
