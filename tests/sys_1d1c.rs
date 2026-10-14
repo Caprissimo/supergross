@@ -1,5 +1,4 @@
 use approx::assert_relative_eq;
-use num_complex::Complex;
 
 use supergross::{
     Condensate, GroundStateMethod, ResidualConvergence, System1D1C,
@@ -34,7 +33,7 @@ fn ground_state_ssf2cpu() {
 
     let chemical_potential = condensate.chemical_potential(0.0);
 
-    // P. Muruganandam and S. K. Adhikari, Comput. Phys. Commun. 180, 1888 (2009)
+    // arXiv:0904.3131
     let chemical_potential_reference = 6.552682;
 
     assert_relative_eq!(
