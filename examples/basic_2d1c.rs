@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     condensate.set_trap(v_trap);
 
-    let g = 0.0;
+    let g = 12.5484;
     condensate.set_interaction_potential(move |n, _t| g * n);
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
 
@@ -55,10 +55,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     condensate.ground_state()?;
 
-    // let observables = condensate.observables(0.0);
+    let observables = condensate.observables(0.0);
     let elapsed = start.elapsed();
     println!("Time: {elapsed:?}");
-    // println!("{observables}");
+    println!("{observables}");
 
     Ok(())
 }
