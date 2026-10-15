@@ -3,13 +3,13 @@ use std::sync::Arc;
 use ndarray::{Array1, ArrayView1, Zip};
 use num_complex::Complex;
 
-use super::validation::{axis_point_count, positive_finite};
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
+use crate::validation::{axis_point_count, positive_finite};
 
 impl Condensate<System1D1C> {
     pub fn new(
@@ -32,7 +32,6 @@ impl Condensate<System1D1C> {
         let mut psi = Zip::from(&grid.x.pos).par_map_collect(|&x| {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
-
         normalize_component(&mut psi, grid.x.spacing, normalization)?;
 
         let comps = OneComponent::new(

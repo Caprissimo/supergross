@@ -15,6 +15,8 @@ fn gaussian(x: f64) -> f64 {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let start = Instant::now();
+
     let nx_pow = 7;
     let lx = 16.0;
     let normalization = 1.0;
@@ -44,12 +46,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     condensate.set_ground_state_method(method)?;
 
-    let start = Instant::now();
     condensate.ground_state()?;
-    let elapsed = start.elapsed();
-    println!("Time: {elapsed:?}");
 
     let observables = condensate.observables(0.0);
+    let elapsed = start.elapsed();
+    println!("Time: {elapsed:?}");
     println!("{observables}");
 
     Ok(())

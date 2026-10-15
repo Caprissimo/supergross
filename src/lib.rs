@@ -8,6 +8,7 @@ mod numerics;
 mod observables;
 mod operators;
 mod system;
+mod validation;
 
 pub use condensate::Condensate;
 pub use error::SupergrossError;

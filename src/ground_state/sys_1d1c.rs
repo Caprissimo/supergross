@@ -3,6 +3,7 @@ use crate::error::{Result, SupergrossError};
 use crate::ground_state::GroundStateMethod;
 use crate::numerics::normalize_component;
 use crate::system::System1D1C;
+use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
 impl Condensate<System1D1C> {
     pub fn set_ground_state_method(
@@ -15,35 +16,17 @@ impl Condensate<System1D1C> {
                 max_iter,
                 convergence,
             } => {
-                if !dt.is_finite() || *dt <= 0.0 {
-                    return Err(SupergrossError::InvalidArgument {
-                        name: "dt",
-                        reason: "must be finite and positive",
-                    });
-                }
-                if *max_iter == 0 {
-                    return Err(SupergrossError::InvalidArgument {
-                        name: "max_iter",
-                        reason: "must be positive",
-                    });
-                }
+                positive_finite("dt", *dt)?;
+                positive_usize("max_iter", *max_iter)?;
                 if let Some(convergence) = convergence {
-                    if !convergence.tolerance.is_finite()
-                        || convergence.tolerance <= 0.0
-                    {
-                        return Err(SupergrossError::InvalidArgument {
-                            name: "convergence.tolerance",
-                            reason: "must be finite and positive",
-                        });
-                    }
-                    if !convergence.check_interval.is_finite()
-                        || convergence.check_interval < 0.0
-                    {
-                        return Err(SupergrossError::InvalidArgument {
-                            name: "convergence.check_interval",
-                            reason: "must be finite and nonnegative",
-                        });
-                    }
+                    positive_finite(
+                        "convergence.tolerance",
+                        convergence.tolerance,
+                    )?;
+                    nonnegative_finite(
+                        "convergence.check_interval",
+                        convergence.check_interval,
+                    )?;
                 }
             }
         }
