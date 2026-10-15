@@ -1,0 +1,95 @@
+use std::sync::Arc;
+
+use ndarray::{Array2, ArrayView2, Zip};
+use num_complex::Complex;
+
+use crate::components::OneComponent;
+use crate::condensate::Condensate;
+use crate::error::Result;
+use crate::grid::Grid2D;
+use crate::numerics::normalize_component;
+use crate::system::{Interaction1C, System2D1C, Trap2D};
+use crate::validation::{axis_point_count, positive_finite};
+
+impl Condensate<System2D1C> {
+    pub fn new(
+        n_pow: (u32, u32),
+        l: (f64, f64),
+        normalization: f64,
+        mass: f64,
+    ) -> Result<Self> {
+        let (nx_pow, ny_pow) = n_pow;
+        let nx = axis_point_count("nx_pow", nx_pow)?;
+        let ny = axis_point_count("ny_pow", ny_pow)?;
+        let (lx, ly) = l;
+        positive_finite("lx", lx)?;
+        positive_finite("ly", ly)?;
+        positive_finite("normalization", normalization)?;
+        positive_finite("mass", mass)?;
+        let grid = Grid2D::new((nx, ny), l);
+
+        let v_ext: Trap2D = Arc::new(|(_, _), _| 0.0);
+        let v_int: Interaction1C = Arc::new(|_, _| 0.0);
+        let e_int: Interaction1C = Arc::new(|_, _| 0.0);
+
+        let x0 = 0.1 * grid.x.length;
+        let y0 = 0.1 * grid.y.length;
+        let mut psi = Zip::from(ndarray::indices((grid.x.n, grid.y.n)))
+            .par_map_collect(|(i, j)| {
+                let x = grid.x.pos[i];
+                let y = grid.y.pos[j];
+                let exponent = -0.5 * ((x / x0).powi(2) + (y / y0).powi(2));
+                Complex::new(exponent.exp(), 0.0)
+            });
+        normalize_component(&mut psi, grid.dxdy, normalization)?;
+
+        let comps = OneComponent::new(
+            psi,
+            Array2::<Complex<f64>>::zeros((nx, ny)),
+            normalization,
+            mass,
+            v_ext,
+            v_int,
+            e_int,
+        );
+
+        Ok(Self {
+            grid,
+            comps,
+            ground_state_method: None,
+            imaginary_time: 0.0,
+            real_time: 0.0,
+        })
+    }
+
+    pub fn set_trap<F>(&mut self, trap: F)
+    where
+        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
+    {
+        self.comps.v_ext = Arc::new(trap);
+    }
+
+    pub fn set_interaction_potential<F>(&mut self, interaction_potential: F)
+    where
+        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
+    {
+        self.comps.v_int = Arc::new(interaction_potential);
+    }
+
+    pub fn set_interaction_energy_density<F>(
+        &mut self,
+        interaction_energy_density: F,
+    ) where
+        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
+    {
+        self.comps.e_int = Arc::new(interaction_energy_density);
+    }
+
+    pub fn order_parameter(&self) -> ArrayView2<'_, Complex<f64>> {
+        self.comps.psi.view()
+    }
+
+    pub fn order_parameter_owned(&self) -> Array2<Complex<f64>> {
+        self.comps.psi.to_owned()
+    }
+}

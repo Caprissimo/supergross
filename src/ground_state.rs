@@ -1,6 +1,7 @@
 mod convergence;
 mod split_step_fourier_2_cpu;
 mod sys_1d1c;
+mod sys_2d1c;
 
 use crate::error::Result;
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};

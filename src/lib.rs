@@ -14,4 +14,4 @@ pub use condensate::Condensate;
 pub use error::SupergrossError;
 pub use ground_state::{GroundStateMethod, ResidualConvergence};
 pub use observables::Observables1D1C;
-pub use system::System1D1C;
+pub use system::{System1D1C, System2D1C};
