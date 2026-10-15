@@ -56,8 +56,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.ground_state()?;
 
     // let observables = condensate.observables(0.0);
-    // let elapsed = start.elapsed();
-    // println!("Time: {elapsed:?}");
+    let elapsed = start.elapsed();
+    println!("Time: {elapsed:?}");
     // println!("{observables}");
 
     Ok(())

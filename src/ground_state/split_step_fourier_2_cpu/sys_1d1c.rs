@@ -5,7 +5,7 @@ use num_complex::Complex;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
-    GroundStateMethod, ResidualController, ResidualDecision,
+    ResidualController, ResidualConvergence, ResidualDecision,
 };
 use crate::numerics::normalize_component;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
@@ -42,25 +42,20 @@ fn apply_momentum_step(
 }
 
 fn build_kinetic_operator(
-    px: &Array1<f64>,
+    p: &Array1<f64>,
     step: f64,
     mass_inv: f64,
 ) -> Array1<f64> {
-    Zip::from(px)
-        .par_map_collect(|&px| (-0.5 * step * mass_inv * px * px).exp())
+    Zip::from(p).par_map_collect(|&p| (-0.5 * step * mass_inv * p * p).exp())
 }
 
 impl Condensate<System1D1C> {
-    pub(crate) fn ground_state_ssf2cpu(&mut self) -> Result<()> {
-        let Some(&GroundStateMethod::SplitStepFourier2Cpu {
-            mut dt,
-            max_iter,
-            convergence,
-        }) = self.ground_state_method.as_ref()
-        else {
-            panic!("internal invariant violated");
-        };
-
+    pub(crate) fn ground_state_ssf2cpu(
+        &mut self,
+        mut dt: f64,
+        max_iter: usize,
+        convergence: Option<ResidualConvergence>,
+    ) -> Result<()> {
         let mut kinetic_operator =
             build_kinetic_operator(&self.grid.x.mom, dt, self.comps.mass_inv);
 

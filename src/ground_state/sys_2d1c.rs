@@ -23,13 +23,17 @@ impl Condensate<System2D1C> {
 
         normalize_component(
             &mut self.comps.psi,
-            self.grid.x.spacing,
+            self.grid.dxdy,
             self.comps.normalization,
         )?;
 
         match method {
-            GroundStateMethod::SplitStepFourier2Cpu { .. } => {
-                self.ground_state_ssf2cpu()?;
+            GroundStateMethod::SplitStepFourier2Cpu {
+                dt,
+                max_iter,
+                convergence,
+            } => {
+                self.ground_state_ssf2cpu(*dt, *max_iter, *convergence)?;
             }
         }
 
