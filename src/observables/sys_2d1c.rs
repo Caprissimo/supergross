@@ -171,6 +171,7 @@ impl Condensate<System2D1C> {
             / position.moments.norm_sqr;
         let position_norm = position.moments.norm_sqr;
         let momentum_norm = momentum.norm_sqr;
+        let residual = self.residual(time);
 
         Observables2D1C {
             kinetic_energy,
@@ -198,7 +199,7 @@ impl Condensate<System2D1C> {
             ),
             momentum_sqr: (momentum.px_sqr + momentum.py_sqr) / momentum_norm,
             norm_sqr: position_norm,
-            residual: 0.0, // TODO
+            residual,
         }
     }
 
@@ -286,8 +287,31 @@ impl Condensate<System2D1C> {
         component_norm_sqr(&self.comps.psi, self.grid.dxdy)
     }
 
-    pub fn residual(&self, _time: f64) -> f64 {
-        0.0
+    pub fn residual(&self, time: f64) -> f64 {
+        let mut h_psi = self.comps.workspace.lock().unwrap();
+        self.apply_gpe_operator_into(&self.comps.psi, time, &mut h_psi);
+        let psi_norm_sqr = component_norm_sqr(&self.comps.psi, self.grid.dxdy);
+
+        let chemical_potential =
+            integrate_map(&self.comps.psi, self.grid.dxdy, |(i, j), psi_ij| {
+                (psi_ij.conj() * h_psi[(i, j)]).re
+            }) / psi_norm_sqr;
+
+        let h_psi_norm_sqr = component_norm_sqr(&h_psi, self.grid.dxdy);
+
+        Zip::from(h_psi.view_mut())
+            .and(&self.comps.psi)
+            .par_for_each(|h_psi_ij, &psi_ij| {
+                *h_psi_ij -= chemical_potential * psi_ij;
+            });
+
+        let residual_norm_sqr = component_norm_sqr(&h_psi, self.grid.dxdy);
+
+        if h_psi_norm_sqr == 0.0 {
+            0.0
+        } else {
+            (residual_norm_sqr / h_psi_norm_sqr).sqrt()
+        }
     }
 
     fn position_moments(&self) -> PositionMoments {
@@ -366,6 +390,7 @@ impl Condensate<System2D1C> {
                 quantities.px_sqr += px * px * density;
                 quantities.py_sqr += py * py * density;
                 quantities.norm_sqr += density;
+
                 quantities
             },
             |mut left, right| {
@@ -374,6 +399,7 @@ impl Condensate<System2D1C> {
                 left.px_sqr += right.px_sqr;
                 left.py_sqr += right.py_sqr;
                 left.norm_sqr += right.norm_sqr;
+
                 left
             },
         );
