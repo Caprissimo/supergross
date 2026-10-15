@@ -3,33 +3,13 @@ use crate::error::{Result, SupergrossError};
 use crate::ground_state::GroundStateMethod;
 use crate::numerics::normalize_component;
 use crate::system::System1D1C;
-use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
 impl Condensate<System1D1C> {
     pub fn set_ground_state_method(
         &mut self,
         method: GroundStateMethod,
     ) -> Result<()> {
-        match &method {
-            GroundStateMethod::SplitStepFourier2Cpu {
-                dt,
-                max_iter,
-                convergence,
-            } => {
-                positive_finite("dt", *dt)?;
-                positive_usize("max_iter", *max_iter)?;
-                if let Some(convergence) = convergence {
-                    positive_finite(
-                        "convergence.tolerance",
-                        convergence.tolerance,
-                    )?;
-                    nonnegative_finite(
-                        "convergence.check_interval",
-                        convergence.check_interval,
-                    )?;
-                }
-            }
-        }
+        method.validate()?;
         self.ground_state_method = Some(method);
 
         Ok(())
