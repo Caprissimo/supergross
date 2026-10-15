@@ -39,7 +39,6 @@ fn ground_state_ssf2cpu() {
     assert_relative_eq!(
         chemical_potential,
         chemical_potential_reference,
-        epsilon = 1.0e-4,
         max_relative = 1.0e-4
     );
 }
