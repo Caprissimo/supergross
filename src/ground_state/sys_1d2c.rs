@@ -26,6 +26,11 @@ impl Condensate<System1D2C> {
             self.grid.x.spacing,
             self.comps.c1.normalization,
         )?;
+        normalize_component(
+            &mut self.comps.c2.psi,
+            self.grid.x.spacing,
+            self.comps.c2.normalization,
+        )?;
 
         match method {
             GroundStateMethod::SplitStepFourier2Cpu {

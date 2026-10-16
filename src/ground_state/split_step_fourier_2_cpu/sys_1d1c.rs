@@ -19,9 +19,8 @@ fn apply_position_step(
     v_int: &Interaction1C,
 ) {
     Zip::from(psi).and(x).par_for_each(|psi_i, &x_i| {
-        let operator =
-            (-step * (v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time))).exp();
-        *psi_i *= operator;
+        let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
+        *psi_i *= (-step * v).exp();
     });
 }
 

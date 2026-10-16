@@ -20,10 +20,8 @@ fn apply_position_step(
     v_int: &Interaction1C,
 ) {
     Zip::indexed(psi).par_for_each(|(i, j), psi_ij| {
-        let operator = (-step
-            * (v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time)))
-        .exp();
-        *psi_ij *= operator;
+        let v = v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time);
+        *psi_ij *= (-step * v).exp();
     });
 }
 
