@@ -2,6 +2,7 @@ use ndarray::{Array1, Zip};
 use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
+use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
@@ -133,12 +134,44 @@ impl Condensate<System1D2C> {
                 self.comps.c2.normalization,
             )?;
 
+            self.imaginary_time += dt;
+
             // TODO: Add proper progress printing
             if iter % 1000 == 0 {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            // TODO: Add convergence checker
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) {
+                continue;
+            }
+
+            let residual1 =
+                self.residual(ComponentId::First, self.imaginary_time);
+            let residual2 =
+                self.residual(ComponentId::Second, self.imaginary_time);
+            let residual = residual1.max(residual2);
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => break,
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    kinetic_operator_c1 = build_kinetic_operator(
+                        &self.grid.x.mom,
+                        dt,
+                        self.comps.c1.mass_inv,
+                    );
+                    kinetic_operator_c2 = build_kinetic_operator(
+                        &self.grid.x.mom,
+                        dt,
+                        self.comps.c2.mass_inv,
+                    );
+                }
+            }
         }
 
         Ok(())
