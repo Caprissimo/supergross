@@ -18,3 +18,24 @@ where
             .map(|(idx, val)| integrand(idx, val))
             .sum::<f64>()
 }
+
+pub(crate) fn integrate_map2<A, B, D, F>(
+    values1: &Array<A, D>,
+    values2: &Array<B, D>,
+    weight: f64,
+    integrand: F,
+) -> f64
+where
+    A: Sync,
+    B: Sync,
+    D: Dimension + Copy,
+    D::Pattern: Send,
+    F: Fn(D::Pattern, &A, &B) -> f64 + Send + Sync,
+{
+    weight
+        * Zip::indexed(values1)
+            .and(values2)
+            .into_par_iter()
+            .map(|(idx, values1, values2)| integrand(idx, values1, values2))
+            .sum::<f64>()
+}

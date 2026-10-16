@@ -14,5 +14,7 @@ pub use components::ComponentId;
 pub use condensate::Condensate;
 pub use error::SupergrossError;
 pub use ground_state::{GroundStateMethod, ResidualConvergence};
-pub use observables::{Observables1D1C, Observables2D1C};
+pub use observables::{
+    ComponentObservables1D, Observables1D1C, Observables1D2C, Observables2D1C,
+};
 pub use system::{System1D1C, System1D2C, System2D1C};
