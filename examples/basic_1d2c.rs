@@ -33,9 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_trap(ComponentId::First, v_trap);
     condensate.set_trap(ComponentId::Second, v_trap);
 
-    let g11 = 31.371;
-    let g22 = 31.371;
-    let g12 = 0.0;
+    let g11 = 20.0;
+    let g22 = 20.0;
+    let g12 = 11.371;
     condensate
         .set_interaction_potential(ComponentId::First, move |(n1, n2), _t| {
             g11 * n1 + g12 * n2
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             g22 * n2 + g12 * n1
         });
     condensate.set_interaction_energy_density(move |(n1, n2), _t| {
-        0.5 * (g11 * n1 * n1 + g22 * n2 * n2 + g12 * n1 * n2)
+        0.5 * g11 * n1 * n1 +  0.5 * g22 * n2 * n2 + g12 * n1 * n2
     });
 
     condensate.initialize_psi(ComponentId::First, gaussian)?;
@@ -67,10 +67,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     condensate.ground_state()?;
 
-    // let observables = condensate.observables(0.0);
+    let observables = condensate.observables(0.0);
     let elapsed = start.elapsed();
     println!("Time: {elapsed:?}");
-    // println!("{observables}");
+    println!("{observables}");
 
     Ok(())
 }
