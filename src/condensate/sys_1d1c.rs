@@ -57,14 +57,14 @@ impl Condensate<System1D1C> {
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
-        self.comps.v_ext = Arc::new(trap);
+        self.comps.c1.v_ext = Arc::new(trap);
     }
 
     pub fn set_interaction_potential<F>(&mut self, interaction_potential: F)
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
-        self.comps.v_int = Arc::new(interaction_potential);
+        self.comps.c1.v_int = Arc::new(interaction_potential);
     }
 
     pub fn set_interaction_energy_density<F>(
@@ -77,10 +77,10 @@ impl Condensate<System1D1C> {
     }
 
     pub fn order_parameter(&self) -> ArrayView1<'_, Complex<f64>> {
-        self.comps.psi.view()
+        self.comps.c1.psi.view()
     }
 
     pub fn order_parameter_owned(&self) -> Array1<Complex<f64>> {
-        self.comps.psi.to_owned()
+        self.comps.c1.psi.to_owned()
     }
 }

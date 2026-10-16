@@ -76,7 +76,7 @@ impl Condensate<System1D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let kinetic_energy =
-            0.5 * self.comps.mass_inv * momentum.momentum_sqr_integral;
+            0.5 * self.comps.c1.mass_inv * momentum.momentum_sqr_integral;
         let total_energy =
             kinetic_energy + position.trap_energy + position.interaction_energy;
         let chemical_potential = (kinetic_energy
@@ -101,32 +101,32 @@ impl Condensate<System1D1C> {
     }
 
     pub fn kinetic_energy(&self) -> f64 {
-        0.5 * self.comps.mass_inv
+        0.5 * self.comps.c1.mass_inv
             * self.momentum_quantities().momentum_sqr_integral
     }
 
     pub fn trap_energy(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.x.spacing, |i, psi_i| {
-            (self.comps.v_ext)(self.grid.x.pos[i], time) * psi_i.norm_sqr()
+        integrate_map(&self.comps.c1.psi, self.grid.x.spacing, |i, psi_i| {
+            (self.comps.c1.v_ext)(self.grid.x.pos[i], time) * psi_i.norm_sqr()
         })
     }
 
     pub fn interaction_energy(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.x.spacing, |_, psi_i| {
+        integrate_map(&self.comps.c1.psi, self.grid.x.spacing, |_, psi_i| {
             (self.comps.e_int)(psi_i.norm_sqr(), time)
         })
     }
 
     pub fn interaction_potential_integral(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.x.spacing, |_, psi_i| {
-            (self.comps.v_int)(psi_i.norm_sqr(), time) * psi_i.norm_sqr()
+        integrate_map(&self.comps.c1.psi, self.grid.x.spacing, |_, psi_i| {
+            (self.comps.c1.v_int)(psi_i.norm_sqr(), time) * psi_i.norm_sqr()
         })
     }
 
     pub fn total_energy(&self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        0.5 * self.comps.mass_inv * momentum.momentum_sqr_integral
+        0.5 * self.comps.c1.mass_inv * momentum.momentum_sqr_integral
             + position.trap_energy
             + position.interaction_energy
     }
@@ -134,20 +134,20 @@ impl Condensate<System1D1C> {
     pub fn chemical_potential(&self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        (0.5 * self.comps.mass_inv * momentum.momentum_sqr_integral
+        (0.5 * self.comps.c1.mass_inv * momentum.momentum_sqr_integral
             + position.trap_energy
             + position.interaction_potential_integral)
             / position.norm_sqr
     }
 
     pub fn position(&self) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.x.spacing, |i, psi_i| {
+        integrate_map(&self.comps.c1.psi, self.grid.x.spacing, |i, psi_i| {
             self.grid.x.pos[i] * psi_i.norm_sqr()
         }) / self.norm_sqr()
     }
 
     pub fn position_sqr(&self) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.x.spacing, |i, psi_i| {
+        integrate_map(&self.comps.c1.psi, self.grid.x.spacing, |i, psi_i| {
             self.grid.x.pos[i].powi(2) * psi_i.norm_sqr()
         }) / self.norm_sqr()
     }
@@ -163,24 +163,25 @@ impl Condensate<System1D1C> {
     }
 
     pub fn norm_sqr(&self) -> f64 {
-        component_norm_sqr(&self.comps.psi, self.grid.x.spacing)
+        component_norm_sqr(&self.comps.c1.psi, self.grid.x.spacing)
     }
 
     pub fn residual(&self, time: f64) -> f64 {
         let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(&self.comps.psi, time, &mut h_psi);
+        self.apply_gpe_operator_into(&self.comps.c1.psi, time, &mut h_psi);
         let psi_norm_sqr =
-            component_norm_sqr(&self.comps.psi, self.grid.x.spacing);
+            component_norm_sqr(&self.comps.c1.psi, self.grid.x.spacing);
 
-        let chemical_potential =
-            integrate_map(&self.comps.psi, self.grid.x.spacing, |i, psi_i| {
-                (psi_i.conj() * h_psi[i]).re
-            }) / psi_norm_sqr;
+        let chemical_potential = integrate_map(
+            &self.comps.c1.psi,
+            self.grid.x.spacing,
+            |i, psi_i| (psi_i.conj() * h_psi[i]).re,
+        ) / psi_norm_sqr;
 
         let h_psi_norm_sqr = component_norm_sqr(&h_psi, self.grid.x.spacing);
 
         Zip::from(h_psi.view_mut())
-            .and(&self.comps.psi)
+            .and(&self.comps.c1.psi)
             .par_for_each(|h_psi_i, &psi_i| {
                 *h_psi_i -= chemical_potential * psi_i;
             });
@@ -195,18 +196,19 @@ impl Condensate<System1D1C> {
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
-        let mut quantities =
-            Zip::from(&self.comps.psi).and(&self.grid.x.pos).par_fold(
+        let mut quantities = Zip::from(&self.comps.c1.psi)
+            .and(&self.grid.x.pos)
+            .par_fold(
                 PositionQuantities::default,
                 |mut quantities, psi_i, &x| {
                     let density = psi_i.norm_sqr();
 
                     quantities.trap_energy +=
-                        (self.comps.v_ext)(x, time) * density;
+                        (self.comps.c1.v_ext)(x, time) * density;
                     quantities.interaction_energy +=
                         (self.comps.e_int)(density, time);
                     quantities.interaction_potential_integral +=
-                        (self.comps.v_int)(density, time) * density;
+                        (self.comps.c1.v_int)(density, time) * density;
                     quantities.position_integral += x * density;
                     quantities.position_sqr_integral += x * x * density;
                     quantities.norm_sqr += density;
@@ -238,7 +240,7 @@ impl Condensate<System1D1C> {
 
     fn momentum_quantities(&self) -> MomentumQuantities {
         let mut psi_p = self.comps.workspace.lock().unwrap();
-        ndfft_par(&self.comps.psi, &mut *psi_p, &self.grid.x.fft, 0);
+        ndfft_par(&self.comps.c1.psi, &mut *psi_p, &self.grid.x.fft, 0);
 
         let mut quantities = Zip::from(&*psi_p).and(&self.grid.x.mom).par_fold(
             MomentumQuantities::default,

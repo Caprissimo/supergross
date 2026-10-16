@@ -162,7 +162,7 @@ impl Condensate<System2D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let kinetic_energy =
-            0.5 * self.comps.mass_inv * (momentum.px_sqr + momentum.py_sqr);
+            0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr);
         let total_energy =
             kinetic_energy + position.trap_energy + position.interaction_energy;
         let chemical_potential = (kinetic_energy
@@ -205,32 +205,34 @@ impl Condensate<System2D1C> {
 
     pub fn kinetic_energy(&self) -> f64 {
         let momentum = self.momentum_quantities();
-        0.5 * self.comps.mass_inv * (momentum.px_sqr + momentum.py_sqr)
+        0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr)
     }
 
     pub fn trap_energy(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.dxdy, |(i, j), psi_ij| {
-            (self.comps.v_ext)((self.grid.x.pos[i], self.grid.y.pos[j]), time)
-                * psi_ij.norm_sqr()
+        integrate_map(&self.comps.c1.psi, self.grid.dxdy, |(i, j), psi_ij| {
+            (self.comps.c1.v_ext)(
+                (self.grid.x.pos[i], self.grid.y.pos[j]),
+                time,
+            ) * psi_ij.norm_sqr()
         })
     }
 
     pub fn interaction_energy(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.dxdy, |_, psi_ij| {
+        integrate_map(&self.comps.c1.psi, self.grid.dxdy, |_, psi_ij| {
             (self.comps.e_int)(psi_ij.norm_sqr(), time)
         })
     }
 
     pub fn interaction_potential_integral(&self, time: f64) -> f64 {
-        integrate_map(&self.comps.psi, self.grid.dxdy, |_, psi_ij| {
-            (self.comps.v_int)(psi_ij.norm_sqr(), time) * psi_ij.norm_sqr()
+        integrate_map(&self.comps.c1.psi, self.grid.dxdy, |_, psi_ij| {
+            (self.comps.c1.v_int)(psi_ij.norm_sqr(), time) * psi_ij.norm_sqr()
         })
     }
 
     pub fn total_energy(&self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        0.5 * self.comps.mass_inv * (momentum.px_sqr + momentum.py_sqr)
+        0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr)
             + position.trap_energy
             + position.interaction_energy
     }
@@ -238,7 +240,7 @@ impl Condensate<System2D1C> {
     pub fn chemical_potential(&self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        (0.5 * self.comps.mass_inv * (momentum.px_sqr + momentum.py_sqr)
+        (0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr)
             + position.trap_energy
             + position.interaction_potential_integral)
             / position.moments.norm_sqr
@@ -284,23 +286,25 @@ impl Condensate<System2D1C> {
     }
 
     pub fn norm_sqr(&self) -> f64 {
-        component_norm_sqr(&self.comps.psi, self.grid.dxdy)
+        component_norm_sqr(&self.comps.c1.psi, self.grid.dxdy)
     }
 
     pub fn residual(&self, time: f64) -> f64 {
         let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(&self.comps.psi, time, &mut h_psi);
-        let psi_norm_sqr = component_norm_sqr(&self.comps.psi, self.grid.dxdy);
+        self.apply_gpe_operator_into(&self.comps.c1.psi, time, &mut h_psi);
+        let psi_norm_sqr =
+            component_norm_sqr(&self.comps.c1.psi, self.grid.dxdy);
 
-        let chemical_potential =
-            integrate_map(&self.comps.psi, self.grid.dxdy, |(i, j), psi_ij| {
-                (psi_ij.conj() * h_psi[(i, j)]).re
-            }) / psi_norm_sqr;
+        let chemical_potential = integrate_map(
+            &self.comps.c1.psi,
+            self.grid.dxdy,
+            |(i, j), psi_ij| (psi_ij.conj() * h_psi[(i, j)]).re,
+        ) / psi_norm_sqr;
 
         let h_psi_norm_sqr = component_norm_sqr(&h_psi, self.grid.dxdy);
 
         Zip::from(h_psi.view_mut())
-            .and(&self.comps.psi)
+            .and(&self.comps.c1.psi)
             .par_for_each(|h_psi_ij, &psi_ij| {
                 *h_psi_ij -= chemical_potential * psi_ij;
             });
@@ -315,7 +319,7 @@ impl Condensate<System2D1C> {
     }
 
     fn position_moments(&self) -> PositionMoments {
-        let mut moments = Zip::indexed(&self.comps.psi).par_fold(
+        let mut moments = Zip::indexed(&self.comps.c1.psi).par_fold(
             PositionMoments::default,
             |mut moments, (i, j), psi_ij| {
                 moments.add(
@@ -338,7 +342,7 @@ impl Condensate<System2D1C> {
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
-        let mut quantities = Zip::indexed(&self.comps.psi).par_fold(
+        let mut quantities = Zip::indexed(&self.comps.c1.psi).par_fold(
             PositionQuantities::default,
             |mut quantities, (i, j), psi_ij| {
                 let density = psi_ij.norm_sqr();
@@ -346,11 +350,11 @@ impl Condensate<System2D1C> {
                 let y = self.grid.y.pos[j];
 
                 quantities.trap_energy +=
-                    (self.comps.v_ext)((x, y), time) * density;
+                    (self.comps.c1.v_ext)((x, y), time) * density;
                 quantities.interaction_energy +=
                     (self.comps.e_int)(density, time);
                 quantities.interaction_potential_integral +=
-                    (self.comps.v_int)(density, time) * density;
+                    (self.comps.c1.v_int)(density, time) * density;
                 quantities.moments.add(x, y, density);
 
                 quantities
@@ -376,7 +380,7 @@ impl Condensate<System2D1C> {
 
     fn momentum_quantities(&self) -> MomentumQuantities {
         let mut psi_p = self.comps.workspace.lock().unwrap();
-        ndfft_par(&self.comps.psi, &mut *psi_p, &self.grid.y.fft, 1);
+        ndfft_par(&self.comps.c1.psi, &mut *psi_p, &self.grid.y.fft, 1);
         ndfft_inplace_par(&mut *psi_p, &self.grid.x.fft, 0);
 
         let mut quantities = Zip::indexed(&*psi_p).par_fold(

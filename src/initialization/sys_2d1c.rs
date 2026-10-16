@@ -14,14 +14,14 @@ impl Condensate<System2D1C> {
     {
         let x_pos = &self.grid.x.pos;
         let y_pos = &self.grid.y.pos;
-        Zip::indexed(&mut self.comps.psi).par_for_each(|(i, j), psi| {
+        Zip::indexed(&mut self.comps.c1.psi).par_for_each(|(i, j), psi| {
             *psi = init((x_pos[i], y_pos[j])).into()
         });
 
         normalize_component(
-            &mut self.comps.psi,
+            &mut self.comps.c1.psi,
             self.grid.dxdy,
-            self.comps.normalization,
+            self.comps.c1.normalization,
         )
     }
 }

@@ -22,9 +22,9 @@ impl Condensate<System1D1C> {
             .ok_or(SupergrossError::GroundStateMethodNotSet)?;
 
         normalize_component(
-            &mut self.comps.psi,
+            &mut self.comps.c1.psi,
             self.grid.x.spacing,
-            self.comps.normalization,
+            self.comps.c1.normalization,
         )?;
 
         match method {

@@ -60,10 +60,16 @@ impl Condensate<System2D1C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<()> {
-        let mut kinetic_operator_x =
-            build_kinetic_operator(&self.grid.x.mom, dt, self.comps.mass_inv);
-        let mut kinetic_operator_y =
-            build_kinetic_operator(&self.grid.y.mom, dt, self.comps.mass_inv);
+        let mut kinetic_operator_x = build_kinetic_operator(
+            &self.grid.x.mom,
+            dt,
+            self.comps.c1.mass_inv,
+        );
+        let mut kinetic_operator_y = build_kinetic_operator(
+            &self.grid.y.mom,
+            dt,
+            self.comps.c1.mass_inv,
+        );
 
         let mut residual_controller = convergence.map(ResidualController::new);
 
@@ -71,17 +77,17 @@ impl Condensate<System2D1C> {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
             apply_position_step(
-                &mut self.comps.psi,
+                &mut self.comps.c1.psi,
                 &self.grid.x.pos,
                 &self.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                &self.comps.v_ext,
-                &self.comps.v_int,
+                &self.comps.c1.v_ext,
+                &self.comps.c1.v_int,
             );
 
             apply_momentum_step(
-                &mut self.comps.psi,
+                &mut self.comps.c1.psi,
                 &kinetic_operator_x,
                 &kinetic_operator_y,
                 &self.grid.x.fft,
@@ -89,19 +95,19 @@ impl Condensate<System2D1C> {
             );
 
             apply_position_step(
-                &mut self.comps.psi,
+                &mut self.comps.c1.psi,
                 &self.grid.x.pos,
                 &self.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                &self.comps.v_ext,
-                &self.comps.v_int,
+                &self.comps.c1.v_ext,
+                &self.comps.c1.v_int,
             );
 
             normalize_component(
-                &mut self.comps.psi,
+                &mut self.comps.c1.psi,
                 self.grid.dxdy,
-                self.comps.normalization,
+                self.comps.c1.normalization,
             )?;
 
             self.imaginary_time += dt;
@@ -129,12 +135,12 @@ impl Condensate<System2D1C> {
                     kinetic_operator_x = build_kinetic_operator(
                         &self.grid.x.mom,
                         dt,
-                        self.comps.mass_inv,
+                        self.comps.c1.mass_inv,
                     );
                     kinetic_operator_y = build_kinetic_operator(
                         &self.grid.y.mom,
                         dt,
-                        self.comps.mass_inv,
+                        self.comps.c1.mass_inv,
                     );
                 }
             }

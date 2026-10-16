@@ -18,7 +18,7 @@ impl Condensate<System2D1C> {
         Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
             let px = self.grid.x.mom[i];
             let py = self.grid.y.mom[j];
-            *h_psi_ij *= 0.5 * self.comps.mass_inv * (px * px + py * py);
+            *h_psi_ij *= 0.5 * self.comps.c1.mass_inv * (px * px + py * py);
         });
 
         ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
@@ -27,10 +27,10 @@ impl Condensate<System2D1C> {
         Zip::indexed(h_psi.view_mut()).and(psi).par_for_each(
             |(i, j), h_psi_ij, &psi_ij| {
                 let density = psi_ij.norm_sqr();
-                let potential = (self.comps.v_ext)(
+                let potential = (self.comps.c1.v_ext)(
                     (self.grid.x.pos[i], self.grid.y.pos[j]),
                     time,
-                ) + (self.comps.v_int)(density, time);
+                ) + (self.comps.c1.v_int)(density, time);
 
                 *h_psi_ij += potential * psi_ij;
             },

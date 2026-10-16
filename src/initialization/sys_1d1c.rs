@@ -12,14 +12,14 @@ impl Condensate<System1D1C> {
         F: Fn(f64) -> R + Sync,
         R: Into<Complex<f64>>,
     {
-        Zip::from(&mut self.comps.psi)
+        Zip::from(&mut self.comps.c1.psi)
             .and(&self.grid.x.pos)
             .par_for_each(|psi, &x| *psi = init(x).into());
 
         normalize_component(
-            &mut self.comps.psi,
+            &mut self.comps.c1.psi,
             self.grid.x.spacing,
-            self.comps.normalization,
+            self.comps.c1.normalization,
         )
     }
 }
