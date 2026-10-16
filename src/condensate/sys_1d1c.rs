@@ -36,12 +36,12 @@ impl Condensate<System1D1C> {
 
         let comps = OneComponent::new(
             psi,
-            Array1::<Complex<f64>>::zeros(nx),
             normalization,
             mass,
             v_ext,
             v_int,
             e_int,
+            Array1::<Complex<f64>>::zeros(nx),
         );
 
         Ok(Self {

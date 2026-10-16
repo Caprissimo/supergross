@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ndarray::{Ix1, Ix2};
 
-use crate::components::OneComponent;
+use crate::components::{OneComponent, TwoComponents};
 use crate::grid::{Grid1D, Grid2D};
 
 pub trait System {
@@ -11,15 +11,22 @@ pub trait System {
 }
 
 pub struct System1D1C;
+pub struct System1D2C;
 pub struct System2D1C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 pub type Trap2D = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 pub type Interaction1C = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
+pub type Interaction2C = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 
 impl System for System1D1C {
     type Grid = Grid1D;
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
+}
+
+impl System for System1D2C {
+    type Grid = Grid1D;
+    type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
 }
 
 impl System for System2D1C {

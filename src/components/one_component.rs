@@ -20,12 +20,12 @@ where
 {
     pub(crate) fn new(
         psi: Array<Complex<f64>, D>,
-        workspace: Array<Complex<f64>, D>,
         normalization: f64,
         mass: f64,
         v_ext: Ext,
         v_int: Int,
         e_int: Int,
+        workspace: Array<Complex<f64>, D>,
     ) -> Self {
         Self {
             c1: Component::new(psi, normalization, mass, v_ext, v_int),
