@@ -198,12 +198,14 @@ impl Condensate<System2D1C> {
     }
 
     pub fn position_axes(&self) -> (f64, f64) {
-        let moments = self.position_moments();
+        let moments =
+            two_dimensions::position_moments(&self.comps.c1.psi, &self.grid);
         (moments.x / moments.norm_sqr, moments.y / moments.norm_sqr)
     }
 
     pub fn position_sqr_axes(&self) -> (f64, f64) {
-        let moments = self.position_moments();
+        let moments =
+            two_dimensions::position_moments(&self.comps.c1.psi, &self.grid);
         (
             moments.x_sqr / moments.norm_sqr,
             moments.y_sqr / moments.norm_sqr,
@@ -211,7 +213,8 @@ impl Condensate<System2D1C> {
     }
 
     pub fn position_sqr(&self) -> f64 {
-        let moments = self.position_moments();
+        let moments =
+            two_dimensions::position_moments(&self.comps.c1.psi, &self.grid);
         (moments.x_sqr + moments.y_sqr) / moments.norm_sqr
     }
 
@@ -244,10 +247,6 @@ impl Condensate<System2D1C> {
         let mut h_psi = self.comps.workspace.lock().unwrap();
         self.apply_gpe_operator_into(&self.comps.c1.psi, time, &mut h_psi);
         compute_residual(&self.comps.c1.psi, &mut h_psi, self.grid.dxdy)
-    }
-
-    fn position_moments(&self) -> PositionMoments {
-        two_dimensions::position_moments(&self.comps.c1.psi, &self.grid)
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

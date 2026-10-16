@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             g22 * n2 + g12 * n1
         });
     condensate.set_interaction_energy_density(move |(n1, n2), _t| {
-        0.5 * g11 * n1 * n1 +  0.5 * g22 * n2 * n2 + g12 * n1 * n2
+        0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
     });
 
     condensate.initialize_psi(ComponentId::First, gaussian)?;

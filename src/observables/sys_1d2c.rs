@@ -141,8 +141,10 @@ fn component_observables(
 impl Condensate<System1D2C> {
     pub fn observables(&self, time: f64) -> Observables1D2C {
         let position = self.position_quantities(time);
-        let (momentum1, momentum2) = self.momentum_quantities_pair();
-        let (residual1, residual2) = self.residuals(time);
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        let residual1 = self.residual(ComponentId::First, time);
+        let residual2 = self.residual(ComponentId::Second, time);
         let component1 = component_observables(
             position.component1,
             momentum1,
@@ -224,28 +226,14 @@ impl Condensate<System1D2C> {
     }
 
     pub fn total_energy(&self, time: f64) -> f64 {
-        let (trap1, trap2, interaction) = Zip::from(&self.comps.c1.psi)
-            .and(&self.comps.c2.psi)
-            .and(&self.grid.x.pos)
-            .par_fold(
-                || (0.0, 0.0, 0.0),
-                |(trap1, trap2, interaction), psi1_i, psi2_i, &x| {
-                    let n1 = psi1_i.norm_sqr();
-                    let n2 = psi2_i.norm_sqr();
-                    (
-                        trap1 + (self.comps.c1.v_ext)(x, time) * n1,
-                        trap2 + (self.comps.c2.v_ext)(x, time) * n2,
-                        interaction + (self.comps.e_int)((n1, n2), time),
-                    )
-                },
-                |left, right| {
-                    (left.0 + right.0, left.1 + right.1, left.2 + right.2)
-                },
-            );
-        let (momentum1, momentum2) = self.momentum_quantities_pair();
+        let position = self.position_quantities(time);
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
         0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
             + 0.5 * self.comps.c2.mass_inv * momentum2.momentum_sqr_integral
-            + self.grid.x.spacing * (trap1 + trap2 + interaction)
+            + position.component1.energy.trap
+            + position.component2.energy.trap
+            + position.interaction_energy
     }
 
     pub fn chemical_potential(&self, component: ComponentId, time: f64) -> f64 {
@@ -400,49 +388,5 @@ impl Condensate<System1D2C> {
         };
         let mut workspace = self.comps.workspace.lock().unwrap();
         one_dimension::momentum_quantities(psi, &mut workspace, &self.grid)
-    }
-
-    fn momentum_quantities_pair(
-        &self,
-    ) -> (MomentumQuantities, MomentumQuantities) {
-        let mut workspace = self.comps.workspace.lock().unwrap();
-        let first = one_dimension::momentum_quantities(
-            &self.comps.c1.psi,
-            &mut workspace,
-            &self.grid,
-        );
-        let second = one_dimension::momentum_quantities(
-            &self.comps.c2.psi,
-            &mut workspace,
-            &self.grid,
-        );
-        (first, second)
-    }
-
-    fn residuals(&self, time: f64) -> (f64, f64) {
-        let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(
-            ComponentId::First,
-            &self.comps.c1.psi,
-            time,
-            &mut h_psi,
-        );
-        let first = compute_residual(
-            &self.comps.c1.psi,
-            &mut h_psi,
-            self.grid.x.spacing,
-        );
-        self.apply_gpe_operator_into(
-            ComponentId::Second,
-            &self.comps.c2.psi,
-            time,
-            &mut h_psi,
-        );
-        let second = compute_residual(
-            &self.comps.c2.psi,
-            &mut h_psi,
-            self.grid.x.spacing,
-        );
-        (first, second)
     }
 }
