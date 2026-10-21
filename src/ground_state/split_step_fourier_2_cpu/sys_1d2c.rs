@@ -68,6 +68,17 @@ impl Condensate<System1D2C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<()> {
+        normalize_component(
+            &mut self.comps.c1.psi,
+            self.grid.x.spacing,
+            self.comps.c1.normalization,
+        )?;
+        normalize_component(
+            &mut self.comps.c2.psi,
+            self.grid.x.spacing,
+            self.comps.c2.normalization,
+        )?;
+
         let mut kinetic_operator_c1 = Array1::zeros(self.grid.x.mom.len());
         build_kinetic_operator(
             &self.grid.x.mom,

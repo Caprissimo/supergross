@@ -1,7 +1,6 @@
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
 use crate::ground_state::GroundStateMethod;
-use crate::numerics::normalize_component;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -28,12 +27,6 @@ impl Condensate<System1D1C> {
             .ground_state_method
             .as_ref()
             .ok_or(SupergrossError::GroundStateMethodNotSet)?;
-
-        normalize_component(
-            &mut self.comps.c1.psi,
-            self.grid.x.spacing,
-            self.comps.c1.normalization,
-        )?;
 
         #[allow(unreachable_patterns)]
         match method {
