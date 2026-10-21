@@ -56,7 +56,8 @@ impl GpuSystem1D1C {
         grid: &Grid1D,
         comps: &OneComponent<Ix1, Trap1D, Interaction1C>,
     ) -> Result<Self> {
-        let exec = GpuExecution::new()?;
+        let n = grid.x.n as u32;
+        let exec = GpuExecution::new(n)?;
         Ok(Self {
             grid: Grid1DGpu::new(grid, &exec.stream)?,
             comps: OneComponentGpu::new(comps, &exec.stream)?,

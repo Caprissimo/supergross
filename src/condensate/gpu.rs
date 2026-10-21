@@ -4,7 +4,7 @@ mod sys_1d1c;
 use std::sync::Arc;
 
 use cudarc::cublas::{CudaBlas, sys::cublasPointerMode_t};
-use cudarc::driver::{CudaContext, CudaStream};
+use cudarc::driver::{CudaContext, CudaStream, LaunchConfig};
 
 use crate::error::Result;
 
@@ -12,26 +12,36 @@ use self::kernels::KernelsGeneral;
 
 pub(crate) use sys_1d1c::GpuSystem1D1C;
 
+const DEFAULT_BLOCK_SIZE: u32 = 256;
+
 pub(crate) struct GpuExecution {
     pub(crate) context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
     pub(crate) blas: CudaBlas,
     pub(crate) kernels: KernelsGeneral,
+    pub(crate) launch_config: LaunchConfig,
 }
 
 impl GpuExecution {
-    pub(crate) fn new() -> Result<Self> {
+    pub(crate) fn new(n: u32) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
         let blas = CudaBlas::new(stream.clone())?;
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
         let kernels = KernelsGeneral::new(&context)?;
+        let threads = DEFAULT_BLOCK_SIZE.min(n);
+        let launch_config = LaunchConfig {
+            grid_dim: (n / threads, 1, 1),
+            block_dim: (threads, 1, 1),
+            shared_mem_bytes: 0,
+        };
 
         Ok(Self {
             context,
             stream,
             blas,
             kernels,
+            launch_config,
         })
     }
 }

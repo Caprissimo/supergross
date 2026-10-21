@@ -1,5 +1,5 @@
 use cudarc::cufft::FftDirection;
-use cudarc::driver::{CudaView, LaunchConfig, PushKernelArg};
+use cudarc::driver::{CudaView, PushKernelArg};
 
 use crate::condensate::gpu::GpuSystem1D1C;
 use crate::error::{Result, SupergrossError};
@@ -20,14 +20,6 @@ impl GpuSystem1D1C {
         let target_unweighted_norm =
             (self.comps.c1.normalization / self.grid.x.spacing).sqrt();
 
-        let threads = 256u32.min(self.grid.x.n as u32);
-        let blocks = (self.grid.x.n as u32 + threads - 1) / threads;
-        let config = LaunchConfig {
-            grid_dim: (blocks, 1, 1),
-            block_dim: (threads, 1, 1),
-            shared_mem_bytes: 0,
-        };
-
         fft_z2z_into(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
@@ -44,7 +36,7 @@ impl GpuSystem1D1C {
                 .arg(&self.grid.x.mom)
                 .arg(&self.comps.c1.mass_inv)
                 .arg(&n_inv)
-                .launch(config)?;
+                .launch(self.exec.launch_config)?;
         }
 
         fft_z2z_in_place(
@@ -64,7 +56,7 @@ impl GpuSystem1D1C {
                 .arg(&time)
                 .arg(unweighted_norm)
                 .arg(&target_unweighted_norm)
-                .launch(config)?;
+                .launch(self.exec.launch_config)?;
         }
 
         Ok(())

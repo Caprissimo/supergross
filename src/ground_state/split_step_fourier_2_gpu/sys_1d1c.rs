@@ -89,17 +89,8 @@ impl Condensate<System1D1C> {
             .replace("__INTERACTION_POTENTIAL__", &self.gpu.comps.c1.v_int);
         let ptx = compile_ptx(source)?;
         let module = self.gpu.exec.context.load_module(ptx)?;
-
         let apply_position_step_kernel =
             module.load_function("apply_position_step")?;
-
-        let threads = 256u32.min(self.grid.x.n as u32);
-        let blocks = (self.grid.x.n as u32 + threads - 1) / threads;
-        let config = LaunchConfig {
-            grid_dim: (blocks, 1, 1),
-            block_dim: (threads, 1, 1),
-            shared_mem_bytes: 0,
-        };
 
         let mut kinetic_operator = self
             .gpu
@@ -113,7 +104,7 @@ impl Condensate<System1D1C> {
             self.gpu.comps.c1.mass_inv,
             &self.gpu.exec.stream,
             &self.gpu.exec.kernels.build_kinetic_operator,
-            config,
+            self.gpu.exec.launch_config,
         )?;
 
         let mut unweighted_norm = self.gpu.exec.stream.alloc_zeros::<f64>(1)?;
@@ -146,7 +137,7 @@ impl Condensate<System1D1C> {
                 true,
                 &self.gpu.exec.stream,
                 &apply_position_step_kernel,
-                config,
+                self.gpu.exec.launch_config,
             )?;
 
             apply_momentum_step(
@@ -154,7 +145,7 @@ impl Condensate<System1D1C> {
                 &kinetic_operator,
                 &self.gpu.exec.stream,
                 &self.gpu.kernels.apply_operator,
-                config,
+                self.gpu.exec.launch_config,
                 &self.gpu.grid.x.fft,
             )?;
 
@@ -168,7 +159,7 @@ impl Condensate<System1D1C> {
                 false,
                 &self.gpu.exec.stream,
                 &apply_position_step_kernel,
-                config,
+                self.gpu.exec.launch_config,
             )?;
 
             component_norm_unweighted_gpu(
@@ -214,7 +205,7 @@ impl Condensate<System1D1C> {
                         self.gpu.comps.c1.mass_inv,
                         &self.gpu.exec.stream,
                         &self.gpu.exec.kernels.build_kinetic_operator,
-                        config,
+                        self.gpu.exec.launch_config,
                     )?;
                 }
             }
@@ -227,7 +218,7 @@ impl Condensate<System1D1C> {
             target_unweighted_norm,
             &self.gpu.exec.stream,
             &self.gpu.exec.kernels.normalize_component_with,
-            config,
+            self.gpu.exec.launch_config,
         )?;
 
         // TODO: Remove after lazy sync/copy has been implemented

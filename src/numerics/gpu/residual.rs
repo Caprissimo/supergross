@@ -82,14 +82,6 @@ pub(crate) fn compute_residual_gpu(
         }
     }
 
-    let threads = 256u32.min(n as u32);
-    let blocks = (n as u32 + threads - 1) / threads;
-    let config = LaunchConfig {
-        grid_dim: (blocks, 1, 1),
-        block_dim: (threads, 1, 1),
-        shared_mem_bytes: 0,
-    };
-
     // Hpsi - mu psi
     unsafe {
         exec.stream
@@ -98,7 +90,7 @@ pub(crate) fn compute_residual_gpu(
             .arg(&mut *h_psi)
             .arg(unweighted_norm)
             .arg(&workspace.scalars)
-            .launch(config)?;
+            .launch(exec.launch_config)?;
     }
 
     // ||Hpsi - mu psi||
