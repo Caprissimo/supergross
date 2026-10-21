@@ -52,3 +52,11 @@ pub(crate) fn positive_usize(name: &'static str, value: usize) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(feature = "cuda")]
+pub(crate) fn checked_i32(name: &'static str, value: usize) -> Result<i32> {
+    i32::try_from(value).map_err(|_| SupergrossError::InvalidArgument {
+        name,
+        reason: "must fit in a 32-bit signed integer",
+    })
+}

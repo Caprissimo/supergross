@@ -9,8 +9,8 @@ impl Condensate<System1D1C> {
     pub(crate) fn apply_gpe_operator_into(
         &self,
         psi: &Array1<Complex<f64>>,
-        time: f64,
         h_psi: &mut Array1<Complex<f64>>,
+        time: f64,
     ) {
         ndfft_par(psi, h_psi, &self.grid.x.fft, 0);
 

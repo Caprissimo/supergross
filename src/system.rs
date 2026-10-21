@@ -3,11 +3,16 @@ use std::sync::Arc;
 use ndarray::{Ix1, Ix2};
 
 use crate::components::{OneComponent, TwoComponents};
+#[cfg(feature = "cuda")]
+use crate::condensate::gpu::GpuSystem1D1C;
 use crate::grid::{Grid1D, Grid2D};
 
 pub trait System {
     type Grid;
     type Components;
+
+    #[cfg(feature = "cuda")]
+    type Gpu;
 }
 
 pub struct System1D1C;
@@ -22,14 +27,23 @@ pub type Interaction2C = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 impl System for System1D1C {
     type Grid = Grid1D;
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
+
+    #[cfg(feature = "cuda")]
+    type Gpu = GpuSystem1D1C;
 }
 
 impl System for System1D2C {
     type Grid = Grid1D;
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
+
+    #[cfg(feature = "cuda")]
+    type Gpu = ();
 }
 
 impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
+
+    #[cfg(feature = "cuda")]
+    type Gpu = ();
 }

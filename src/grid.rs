@@ -1,7 +1,7 @@
-mod axis;
-mod grid_1d;
-mod grid_2d;
-mod helpers;
+mod cpu;
+#[cfg(feature = "cuda")]
+mod gpu;
 
-pub(crate) use grid_1d::Grid1D;
-pub(crate) use grid_2d::Grid2D;
+pub(crate) use cpu::{Grid1D, Grid2D};
+#[cfg(feature = "cuda")]
+pub(crate) use gpu::Grid1DGpu;

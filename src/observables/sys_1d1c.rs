@@ -160,7 +160,7 @@ impl Condensate<System1D1C> {
 
     pub fn residual(&self, time: f64) -> f64 {
         let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(&self.comps.c1.psi, time, &mut h_psi);
+        self.apply_gpe_operator_into(&self.comps.c1.psi, &mut h_psi, time);
         compute_residual(&self.comps.c1.psi, &mut h_psi, self.grid.x.spacing)
     }
 

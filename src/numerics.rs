@@ -1,6 +1,12 @@
-mod integration;
-mod normalization;
+mod cpu;
+#[cfg(feature = "cuda")]
+mod gpu;
 
-pub(crate) use integration::{integrate_map, integrate_map2};
-pub(crate) use normalization::component_norm_sqr;
-pub(crate) use normalization::normalize_component;
+pub(crate) use cpu::{
+    component_norm_sqr, integrate_map, integrate_map2, normalize_component,
+};
+#[cfg(feature = "cuda")]
+pub(crate) use gpu::{
+    ResidualWorkspaceGpu, component_norm_unweighted_gpu, compute_residual_gpu,
+    fft_z2z_in_place, fft_z2z_into, normalize_component_with,
+};

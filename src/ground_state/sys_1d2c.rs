@@ -9,6 +9,12 @@ impl Condensate<System1D2C> {
         &mut self,
         method: GroundStateMethod,
     ) -> Result<()> {
+        #[allow(unreachable_patterns)]
+        match &method {
+            GroundStateMethod::SplitStepFourier2Cpu { .. } => {}
+            _ => return Err(SupergrossError::UnsupportedGroundStateMethod),
+        }
+
         method.validate()?;
         self.ground_state_method = Some(method);
 
@@ -32,6 +38,7 @@ impl Condensate<System1D2C> {
             self.comps.c2.normalization,
         )?;
 
+        #[allow(unreachable_patterns)]
         match method {
             GroundStateMethod::SplitStepFourier2Cpu {
                 dt,
@@ -40,6 +47,9 @@ impl Condensate<System1D2C> {
             } => {
                 self.ground_state_ssf2cpu(*dt, *max_iter, *convergence)?;
             }
+            _ => unreachable!(
+                "unsupported ground-state method stored for System1D2C"
+            ),
         }
 
         Ok(())

@@ -8,6 +8,7 @@ use crate::ground_state::{
     ResidualController, ResidualConvergence, ResidualDecision,
 };
 use crate::numerics::normalize_component;
+use crate::operators::cpu::build_kinetic_operator;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 
 fn apply_position_step(
@@ -40,14 +41,6 @@ fn apply_momentum_step(
     ndifft_inplace_par(psi, fft, 0);
 }
 
-fn build_kinetic_operator(
-    p: &Array1<f64>,
-    step: f64,
-    mass_inv: f64,
-) -> Array1<f64> {
-    Zip::from(p).par_map_collect(|&p| (-0.5 * step * mass_inv * p * p).exp())
-}
-
 impl Condensate<System1D1C> {
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
@@ -55,8 +48,10 @@ impl Condensate<System1D1C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<()> {
-        let mut kinetic_operator = build_kinetic_operator(
+        let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
+        build_kinetic_operator(
             &self.grid.x.mom,
+            &mut kinetic_operator,
             dt,
             self.comps.c1.mass_inv,
         );
@@ -118,8 +113,9 @@ impl Condensate<System1D1C> {
                 ResidualDecision::Converged => break,
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
-                    kinetic_operator = build_kinetic_operator(
+                    build_kinetic_operator(
                         &self.grid.x.mom,
+                        &mut kinetic_operator,
                         dt,
                         self.comps.c1.mass_inv,
                     );

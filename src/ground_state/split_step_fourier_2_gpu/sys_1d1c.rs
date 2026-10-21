@@ -1,0 +1,238 @@
+use std::sync::Arc;
+
+use cudarc::cufft::sys::double2;
+use cudarc::cufft::{CudaFft, FftDirection};
+use cudarc::driver::{
+    CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg,
+};
+use cudarc::nvrtc::compile_ptx;
+
+use crate::condensate::Condensate;
+use crate::error::Result;
+use crate::ground_state::{
+    ResidualController, ResidualConvergence, ResidualDecision,
+};
+use crate::numerics::{
+    ResidualWorkspaceGpu, component_norm_unweighted_gpu, fft_z2z_in_place,
+    normalize_component_with,
+};
+use crate::operators::gpu::build_kinetic_operator;
+use crate::system::System1D1C;
+
+fn apply_position_step(
+    psi: &mut CudaSlice<double2>,
+    x: &CudaSlice<f64>,
+    step: f64,
+    time: f64,
+    unweighted_norm: &CudaSlice<f64>,
+    target_unweighted_norm: f64,
+    normalize: bool,
+    stream: &Arc<CudaStream>,
+    kernel: &CudaFunction,
+    config: LaunchConfig,
+) -> Result<()> {
+    unsafe {
+        stream
+            .launch_builder(kernel)
+            .arg(psi)
+            .arg(x)
+            .arg(&step)
+            .arg(&time)
+            .arg(unweighted_norm)
+            .arg(&target_unweighted_norm)
+            .arg(&normalize)
+            .launch(config)?;
+    }
+
+    Ok(())
+}
+
+fn apply_momentum_step(
+    psi: &mut CudaSlice<double2>,
+    operator: &CudaSlice<f64>,
+    stream: &Arc<CudaStream>,
+    kernel: &CudaFunction,
+    config: LaunchConfig,
+    fft: &CudaFft,
+) -> Result<()> {
+    fft_z2z_in_place(psi, stream, fft, FftDirection::Forward)?;
+
+    unsafe {
+        stream
+            .launch_builder(kernel)
+            .arg(&mut *psi)
+            .arg(operator)
+            .launch(config)?;
+    }
+
+    fft_z2z_in_place(psi, stream, fft, FftDirection::Inverse)?;
+
+    Ok(())
+}
+
+impl Condensate<System1D1C> {
+    pub(crate) fn ground_state_ssf2gpu(
+        &mut self,
+        mut dt: f64,
+        max_iter: usize,
+        convergence: Option<ResidualConvergence>,
+    ) -> Result<()> {
+        // TODO: Remove after lazy sync/copy has been implemented
+        self.psi_htod()?;
+
+        let template = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/kernels/ground_state/sys_1d1c.cu"
+        ));
+        let source = template
+            .replace("__TRAP_POTENTIAL__", &self.gpu.comps.c1.v_ext)
+            .replace("__INTERACTION_POTENTIAL__", &self.gpu.comps.c1.v_int);
+        let ptx = compile_ptx(source)?;
+        let module = self.gpu.exec.context.load_module(ptx)?;
+
+        let apply_position_step_kernel =
+            module.load_function("apply_position_step")?;
+
+        let threads = 256u32.min(self.grid.x.n as u32);
+        let blocks = (self.grid.x.n as u32 + threads - 1) / threads;
+        let config = LaunchConfig {
+            grid_dim: (blocks, 1, 1),
+            block_dim: (threads, 1, 1),
+            shared_mem_bytes: 0,
+        };
+
+        let mut kinetic_operator = self
+            .gpu
+            .exec
+            .stream
+            .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
+        build_kinetic_operator(
+            &self.gpu.grid.x.mom,
+            &mut kinetic_operator,
+            dt,
+            self.gpu.comps.c1.mass_inv,
+            &self.gpu.exec.stream,
+            &self.gpu.exec.kernels.build_kinetic_operator,
+            config,
+        )?;
+
+        let mut unweighted_norm = self.gpu.exec.stream.alloc_zeros::<f64>(1)?;
+        component_norm_unweighted_gpu(
+            &self.gpu.comps.c1.psi,
+            &mut unweighted_norm,
+            self.gpu.grid.x.n as i32,
+            &self.gpu.exec.stream,
+            &self.gpu.exec.blas,
+        )?;
+
+        let target_unweighted_norm =
+            (self.gpu.comps.c1.normalization / self.gpu.grid.x.spacing).sqrt();
+
+        let mut residual_controller = convergence.map(ResidualController::new);
+        let mut residual_workspace_gpu = convergence
+            .map(|_| ResidualWorkspaceGpu::new(&self.gpu.exec.stream))
+            .transpose()?;
+
+        for iter in 1..=max_iter {
+            let midpoint = self.imaginary_time + 0.5 * dt;
+
+            apply_position_step(
+                &mut self.gpu.comps.c1.psi,
+                &self.gpu.grid.x.pos,
+                0.5 * dt,
+                midpoint,
+                &unweighted_norm,
+                target_unweighted_norm,
+                true,
+                &self.gpu.exec.stream,
+                &apply_position_step_kernel,
+                config,
+            )?;
+
+            apply_momentum_step(
+                &mut self.gpu.comps.c1.psi,
+                &kinetic_operator,
+                &self.gpu.exec.stream,
+                &self.gpu.kernels.apply_operator,
+                config,
+                &self.gpu.grid.x.fft,
+            )?;
+
+            apply_position_step(
+                &mut self.gpu.comps.c1.psi,
+                &self.gpu.grid.x.pos,
+                0.5 * dt,
+                midpoint,
+                &unweighted_norm,
+                target_unweighted_norm,
+                false,
+                &self.gpu.exec.stream,
+                &apply_position_step_kernel,
+                config,
+            )?;
+
+            component_norm_unweighted_gpu(
+                &self.gpu.comps.c1.psi,
+                &mut unweighted_norm,
+                self.gpu.grid.x.n as i32,
+                &self.gpu.exec.stream,
+                &self.gpu.exec.blas,
+            )?;
+
+            self.imaginary_time += dt;
+
+            // TODO: Add proper progress printing
+            if iter % 1000 == 0 {
+                println!("iteration {iter}/{max_iter}");
+            }
+
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) {
+                continue;
+            }
+
+            let residual_workspace_gpu =
+                residual_workspace_gpu.as_mut().unwrap();
+            let residual = self.gpu.residual_to_cpu(
+                &unweighted_norm.slice(..),
+                self.imaginary_time,
+                residual_workspace_gpu,
+            )?;
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => break,
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    build_kinetic_operator(
+                        &self.gpu.grid.x.mom,
+                        &mut kinetic_operator,
+                        dt,
+                        self.gpu.comps.c1.mass_inv,
+                        &self.gpu.exec.stream,
+                        &self.gpu.exec.kernels.build_kinetic_operator,
+                        config,
+                    )?;
+                }
+            }
+        }
+
+        // Needed since normalization is done at the first space step
+        normalize_component_with(
+            &mut self.gpu.comps.c1.psi,
+            &unweighted_norm,
+            target_unweighted_norm,
+            &self.gpu.exec.stream,
+            &self.gpu.exec.kernels.normalize_component_with,
+            config,
+        )?;
+
+        // TODO: Remove after lazy sync/copy has been implemented
+        self.psi_dtoh()?;
+
+        Ok(())
+    }
+}

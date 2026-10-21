@@ -1,6 +1,6 @@
-mod sys_1d1c;
-mod sys_1d2c;
-mod sys_2d1c;
+mod cpu;
+#[cfg(feature = "cuda")]
+pub(crate) mod gpu;
 
 use crate::ground_state::GroundStateMethod;
 use crate::system::System;
@@ -8,6 +8,9 @@ use crate::system::System;
 pub struct Condensate<S: System> {
     pub(crate) grid: S::Grid,
     pub(crate) comps: S::Components,
+
+    #[cfg(feature = "cuda")]
+    pub(crate) gpu: S::Gpu,
 
     pub(crate) ground_state_method: Option<GroundStateMethod>,
 

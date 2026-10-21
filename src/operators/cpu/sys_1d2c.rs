@@ -9,10 +9,10 @@ use crate::system::System1D2C;
 impl Condensate<System1D2C> {
     pub(crate) fn apply_gpe_operator_into(
         &self,
-        component: ComponentId,
         psi: &Array1<Complex<f64>>,
-        time: f64,
         h_psi: &mut Array1<Complex<f64>>,
+        component: ComponentId,
+        time: f64,
     ) {
         let (selected, other) = match component {
             ComponentId::First => (&self.comps.c1, &self.comps.c2),

@@ -4,11 +4,22 @@ version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
+[features]
+default = []
+cuda = ["dep:cudarc"]
+
 [dependencies]
 approx = "0.5"
+cudarc = { version = "0.19",
+           features = ["cuda-version-from-build-system", "cufft"],
+           optional = true }
 ndarray = { version = "0.17", features = ["rayon"] }
 ndrustfft = "0.6"
 num-complex = "0.4"
 rayon = "1.12"
 thiserror = "2"
+
+[[example]]
+name = "basic_1d1c_gpu"
+required-features = ["cuda"]
 

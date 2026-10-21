@@ -8,6 +8,7 @@ use crate::ground_state::{
     ResidualController, ResidualConvergence, ResidualDecision,
 };
 use crate::numerics::normalize_component;
+use crate::operators::cpu::build_kinetic_operator;
 use crate::system::{Interaction1C, System2D1C, Trap2D};
 
 fn apply_position_step(
@@ -43,14 +44,6 @@ fn apply_momentum_step(
     ndifft_inplace_par(psi, fft_y, 1);
 }
 
-fn build_kinetic_operator(
-    p: &Array1<f64>,
-    step: f64,
-    mass_inv: f64,
-) -> Array1<f64> {
-    Zip::from(p).par_map_collect(|&p| (-0.5 * step * mass_inv * p * p).exp())
-}
-
 impl Condensate<System2D1C> {
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
@@ -58,13 +51,17 @@ impl Condensate<System2D1C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<()> {
-        let mut kinetic_operator_x = build_kinetic_operator(
+        let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
+        build_kinetic_operator(
             &self.grid.x.mom,
+            &mut kinetic_operator_x,
             dt,
             self.comps.c1.mass_inv,
         );
-        let mut kinetic_operator_y = build_kinetic_operator(
+        let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
+        build_kinetic_operator(
             &self.grid.y.mom,
+            &mut kinetic_operator_y,
             dt,
             self.comps.c1.mass_inv,
         );
@@ -130,13 +127,15 @@ impl Condensate<System2D1C> {
                 ResidualDecision::Converged => break,
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
-                    kinetic_operator_x = build_kinetic_operator(
+                    build_kinetic_operator(
                         &self.grid.x.mom,
+                        &mut kinetic_operator_x,
                         dt,
                         self.comps.c1.mass_inv,
                     );
-                    kinetic_operator_y = build_kinetic_operator(
+                    build_kinetic_operator(
                         &self.grid.y.mom,
+                        &mut kinetic_operator_y,
                         dt,
                         self.comps.c1.mass_inv,
                     );

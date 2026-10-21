@@ -291,7 +291,7 @@ impl Condensate<System1D2C> {
             ComponentId::Second => &self.comps.c2.psi,
         };
         let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(component, psi, time, &mut h_psi);
+        self.apply_gpe_operator_into(psi, &mut h_psi, component, time);
         compute_residual(psi, &mut h_psi, self.grid.x.spacing)
     }
 

@@ -59,6 +59,8 @@ impl Condensate<System1D2C> {
         Ok(Self {
             grid,
             comps,
+            #[cfg(feature = "cuda")]
+            gpu: (),
             ground_state_method: None,
             imaginary_time: 0.0,
             real_time: 0.0,
