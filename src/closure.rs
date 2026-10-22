@@ -14,8 +14,8 @@ macro_rules! closure {
 #[macro_export]
 macro_rules! closure {
     ($($input:tt)*) => {{
-        let (cpu, arguments, expression) = $crate::closure::__closure!($($input)*);
-        $crate::closure::Closure::new(cpu, arguments, expression)
+        let (cpu, arguments, body) = $crate::closure::__closure!($($input)*);
+        $crate::closure::Closure::new(cpu, arguments, body)
     }};
 }
 
@@ -25,7 +25,7 @@ pub use crate::closure;
 pub struct Closure<F> {
     cpu: F,
     arguments: &'static [&'static str],
-    cuda_expression: &'static str,
+    cuda_body: &'static str,
 }
 
 #[cfg(feature = "cuda")]
@@ -34,12 +34,12 @@ impl<F> Closure<F> {
     pub fn new(
         cpu: F,
         arguments: &'static [&'static str],
-        cuda_expression: &'static str,
+        cuda_body: &'static str,
     ) -> Self {
         Self {
             cpu,
             arguments,
-            cuda_expression,
+            cuda_body,
         }
     }
 
@@ -51,13 +51,13 @@ impl<F> Closure<F> {
         self.arguments
     }
 
-    pub fn cuda_expression(&self) -> &'static str {
-        self.cuda_expression
+    pub fn cuda_body(&self) -> &'static str {
+        self.cuda_body
     }
 
     pub(crate) fn into_parts(
         self,
     ) -> (F, &'static [&'static str], &'static str) {
-        (self.cpu, self.arguments, self.cuda_expression)
+        (self.cpu, self.arguments, self.cuda_body)
     }
 }

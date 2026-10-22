@@ -14,7 +14,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut condensate =
         Condensate::<System1D1C>::new(nx_pow, lx, normalization, mass)?;
 
-    condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
+    condensate.set_trap(closure!(|x, _t| {
+        let omega = 1.0;
+        0.5 * omega * omega * x * x
+    }));
     condensate.set_interaction_potential(closure!(|n, _t| 31.371 * n));
     let g = 31.371;
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);

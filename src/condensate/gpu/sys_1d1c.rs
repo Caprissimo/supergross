@@ -124,11 +124,11 @@ impl Condensate<System1D1C> {
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
-        let (cpu, arguments, expression) = trap.into_parts();
+        let (cpu, arguments, body) = trap.into_parts();
         self.comps.c1.v_ext = Arc::new(cpu);
         self.gpu.comps.c1.v_ext = format!(
-            "__device__ double v_ext(double {}, double {}) {{ return {}; }}",
-            arguments[0], arguments[1], expression,
+            "__device__ double v_ext(double {}, double {}) {{ {} }}",
+            arguments[0], arguments[1], body,
         );
         self.gpu.kernels.gpe_potential = None;
     }
@@ -139,11 +139,11 @@ impl Condensate<System1D1C> {
     ) where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
-        let (cpu, arguments, expression) = interaction_potential.into_parts();
+        let (cpu, arguments, body) = interaction_potential.into_parts();
         self.comps.c1.v_int = Arc::new(cpu);
         self.gpu.comps.c1.v_int = format!(
-            "__device__ double v_int(double {}, double {}) {{ return {}; }}",
-            arguments[0], arguments[1], expression,
+            "__device__ double v_int(double {}, double {}) {{ {} }}",
+            arguments[0], arguments[1], body,
         );
         self.gpu.kernels.gpe_potential = None;
     }

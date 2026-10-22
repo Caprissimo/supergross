@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{BinOp, Expr, ExprClosure, Lit, Pat, UnOp, parse_macro_input};
+use syn::{BinOp, Expr, ExprClosure, Lit, Pat, Stmt, UnOp, parse_macro_input};
 
 #[proc_macro]
 pub fn closure(input: TokenStream) -> TokenStream {
@@ -20,7 +20,7 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
     {
         return Err(syn::Error::new_spanned(
             &closure,
-            "expected an unqualified closure with an expression body",
+            "expected an unqualified closure without an explicit return type",
         ));
     }
 
@@ -54,15 +54,94 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
         arguments.push(name);
     }
 
-    let expression = cuda_expression(&closure.body, &arguments)?;
+    let bindings = arguments
+        .iter()
+        .map(|name| (name.clone(), name.clone()))
+        .collect();
+    let cuda_body = cuda_body(&closure.body, bindings)?;
     let inputs = closure.inputs.iter();
-    let body = &closure.body;
+    let body = match &*closure.body {
+        Expr::Block(block) => quote!(#block),
+        expression => quote!({ #expression }),
+    };
     Ok(quote! {
-        (|#(#inputs: f64),*| -> f64 { #body }, &[#(#arguments),*] as &[&str], #expression)
+        (|#(#inputs: f64),*| -> f64 #body, &[#(#arguments),*] as &[&str], #cuda_body)
     })
 }
 
-fn cuda_expression(expr: &Expr, arguments: &[String]) -> syn::Result<String> {
+fn cuda_body(
+    expr: &Expr,
+    mut bindings: Vec<(String, String)>,
+) -> syn::Result<String> {
+    let Expr::Block(block) = expr else {
+        return Ok(format!("return {};", cuda_expression(expr, &bindings)?));
+    };
+    if block.label.is_some() || !block.attrs.is_empty() {
+        return Err(syn::Error::new_spanned(block, "expected a plain block"));
+    }
+    let Some((Stmt::Expr(result, None), statements)) =
+        block.block.stmts.split_last()
+    else {
+        return Err(syn::Error::new_spanned(
+            block,
+            "expected a final expression without a semicolon",
+        ));
+    };
+    let mut source = String::new();
+    for statement in statements {
+        let Stmt::Local(local) = statement else {
+            return Err(syn::Error::new_spanned(
+                statement,
+                "only let bindings are supported before the final expression",
+            ));
+        };
+        local.modifiers.require_empty()?;
+        let Pat::Ident(ident) = &local.pat else {
+            return Err(syn::Error::new_spanned(
+                &local.pat,
+                "expected a plain local variable name",
+            ));
+        };
+        if !local.attrs.is_empty()
+            || !ident.attrs.is_empty()
+            || ident.by_ref.is_some()
+            || ident.mutability.is_some()
+            || ident.subpat.is_some()
+        {
+            return Err(syn::Error::new_spanned(
+                local,
+                "expected an immutable let binding without attributes",
+            ));
+        }
+        let Some(init) = &local.init else {
+            return Err(syn::Error::new_spanned(
+                local,
+                "let bindings require an initializer",
+            ));
+        };
+        if init.diverge.is_some() {
+            return Err(syn::Error::new_spanned(
+                local,
+                "let-else is not supported",
+            ));
+        }
+        let value = cuda_expression(&init.expr, &bindings)?;
+        let mut name = format!("sg_local_{}", bindings.len());
+        while bindings.iter().any(|(_, existing)| existing == &name) {
+            name.push('_');
+        }
+        source.push_str(&format!("const double {name} = {value};\n"));
+        bindings.push((ident.ident.to_string(), name));
+    }
+    source
+        .push_str(&format!("return {};", cuda_expression(result, &bindings)?));
+    Ok(source)
+}
+
+fn cuda_expression(
+    expr: &Expr,
+    bindings: &[(String, String)],
+) -> syn::Result<String> {
     match expr {
         Expr::Lit(literal) => {
             if let Lit::Float(value) = &literal.lit {
@@ -74,16 +153,20 @@ fn cuda_expression(expr: &Expr, arguments: &[String]) -> syn::Result<String> {
         Expr::Path(path) if path.qself.is_none() => {
             if let Some(ident) = path.path.get_ident() {
                 let name = ident.to_string();
-                if arguments.contains(&name) {
-                    return Ok(name);
+                if let Some((_, cuda_name)) = bindings
+                    .iter()
+                    .rev()
+                    .find(|(rust_name, _)| rust_name == &name)
+                {
+                    return Ok(cuda_name.clone());
                 }
             }
         }
-        Expr::Paren(paren) => return cuda_expression(&paren.expr, arguments),
+        Expr::Paren(paren) => return cuda_expression(&paren.expr, bindings),
         Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
             return Ok(format!(
                 "(-{})",
-                cuda_expression(&unary.expr, arguments)?
+                cuda_expression(&unary.expr, bindings)?
             ));
         }
         Expr::Binary(binary) => {
@@ -101,14 +184,14 @@ fn cuda_expression(expr: &Expr, arguments: &[String]) -> syn::Result<String> {
             };
             return Ok(format!(
                 "({} {op} {})",
-                cuda_expression(&binary.left, arguments)?,
-                cuda_expression(&binary.right, arguments)?
+                cuda_expression(&binary.left, bindings)?,
+                cuda_expression(&binary.right, bindings)?
             ));
         }
         _ => {}
     }
     Err(syn::Error::new_spanned(
         expr,
-        "expected a floating-point literal, closure argument, arithmetic operation, or parenthesized expression",
+        "expected a floating-point literal, argument or local variable, arithmetic operation, or parenthesized expression",
     ))
 }
