@@ -4,7 +4,7 @@ use cudarc::driver::{CudaContext, CudaFunction};
 use cudarc::nvrtc::compile_ptx;
 use ndarray::Ix1;
 
-use super::GpuExecution;
+use super::{GpuState, SyncState};
 use crate::components::{
     OneComponent, OneComponentGpu, copy_psi_dtoh, copy_psi_htod,
 };
@@ -17,7 +17,7 @@ pub struct GpuSystem1D1C {
     pub(crate) grid: Grid1DGpu,
     pub(crate) comps: OneComponentGpu,
     pub(crate) kernels: Kernels1D1C,
-    pub(crate) exec: GpuExecution,
+    pub(crate) state: GpuState,
 }
 
 pub(crate) struct Kernels1D1C {
@@ -57,12 +57,12 @@ impl GpuSystem1D1C {
         comps: &OneComponent<Ix1, Trap1D, Interaction1C>,
     ) -> Result<Self> {
         let n = grid.x.n as u32;
-        let exec = GpuExecution::new(n)?;
+        let state = GpuState::new(n)?;
         Ok(Self {
-            grid: Grid1DGpu::new(grid, &exec.stream)?,
-            comps: OneComponentGpu::new(comps, &exec.stream)?,
-            kernels: Kernels1D1C::new(&exec.context)?,
-            exec,
+            grid: Grid1DGpu::new(grid, &state.stream)?,
+            comps: OneComponentGpu::new(comps, &state.stream)?,
+            kernels: Kernels1D1C::new(&state.context)?,
+            state,
         })
     }
 
@@ -75,7 +75,7 @@ impl GpuSystem1D1C {
             .replace("__TRAP_POTENTIAL__", &self.comps.c1.v_ext)
             .replace("__INTERACTION_POTENTIAL__", &self.comps.c1.v_int);
             let ptx = compile_ptx(source)?;
-            let module = self.exec.context.load_module(ptx)?;
+            let module = self.state.context.load_module(ptx)?;
             self.kernels.gpe_potential =
                 Some(module.load_function("add_gpe_potential")?);
         }
@@ -85,11 +85,29 @@ impl GpuSystem1D1C {
 }
 
 impl Condensate<System1D1C> {
+    pub(crate) fn sync_cpu(&mut self) -> Result<()> {
+        if self.gpu.state.sync == SyncState::GpuNewer {
+            self.psi_dtoh()?;
+            self.gpu.state.sync = SyncState::Synced;
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn sync_gpu(&mut self) -> Result<()> {
+        if self.gpu.state.sync == SyncState::CpuNewer {
+            self.psi_htod()?;
+            self.gpu.state.sync = SyncState::Synced;
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn psi_htod(&mut self) -> Result<()> {
         copy_psi_htod(
             &self.comps.c1.psi,
             &mut self.gpu.comps.c1.psi,
-            &self.gpu.exec.stream,
+            &self.gpu.state.stream,
         )
     }
 
@@ -97,7 +115,7 @@ impl Condensate<System1D1C> {
         copy_psi_dtoh(
             &self.gpu.comps.c1.psi,
             &mut self.comps.c1.psi,
-            &self.gpu.exec.stream,
+            &self.gpu.state.stream,
         )
     }
 

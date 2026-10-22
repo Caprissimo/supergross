@@ -7,7 +7,7 @@ use cudarc::driver::{
     LaunchConfig, PushKernelArg,
 };
 
-use crate::condensate::gpu::GpuExecution;
+use crate::condensate::gpu::GpuState;
 use crate::error::Result;
 
 use super::component_norm_unweighted_gpu;
@@ -47,7 +47,7 @@ pub(crate) fn compute_residual_gpu(
     h_psi: &mut CudaSlice<double2>,
     unweighted_norm: &CudaView<'_, f64>,
     workspace: &mut ResidualWorkspaceGpu,
-    exec: &GpuExecution,
+    state: &GpuState,
 ) -> Result<()> {
     let n = psi.len();
 
@@ -56,21 +56,21 @@ pub(crate) fn compute_residual_gpu(
         h_psi,
         &mut workspace.h_psi_norm_mut(),
         n as i32,
-        &exec.stream,
-        &exec.blas,
+        &state.stream,
+        &state.blas,
     )?;
 
     {
-        let (psi_ptr, _psi_guard) = psi.device_ptr(&exec.stream);
-        let (h_psi_ptr, _h_psi_guard) = h_psi.device_ptr(&exec.stream);
+        let (psi_ptr, _psi_guard) = psi.device_ptr(&state.stream);
+        let (h_psi_ptr, _h_psi_guard) = h_psi.device_ptr(&state.stream);
         let mut overlap = workspace.overlap_mut();
         let (overlap_ptr, _overlap_guard) =
-            overlap.device_ptr_mut(&exec.stream);
+            overlap.device_ptr_mut(&state.stream);
 
         // <psi|Hpsi>
         unsafe {
             cublas_sys::cublasDdot_v2_64(
-                *exec.blas.handle(),
+                *state.blas.handle(),
                 2 * psi.len() as i64,
                 psi_ptr as *const f64,
                 1,
@@ -84,13 +84,14 @@ pub(crate) fn compute_residual_gpu(
 
     // Hpsi - mu psi
     unsafe {
-        exec.stream
-            .launch_builder(&exec.kernels.subtract_chemical_potential)
+        state
+            .stream
+            .launch_builder(&state.kernels.subtract_chemical_potential)
             .arg(psi)
             .arg(&mut *h_psi)
             .arg(unweighted_norm)
             .arg(&workspace.scalars)
-            .launch(exec.launch_config)?;
+            .launch(state.launch_config)?;
     }
 
     // ||Hpsi - mu psi||
@@ -98,14 +99,15 @@ pub(crate) fn compute_residual_gpu(
         h_psi,
         &mut workspace.residual_norm_mut(),
         n as i32,
-        &exec.stream,
-        &exec.blas,
+        &state.stream,
+        &state.blas,
     )?;
 
     // ||Hpsi - mu psi|| / ||Hpsi||
     unsafe {
-        exec.stream
-            .launch_builder(&exec.kernels.relative_residual)
+        state
+            .stream
+            .launch_builder(&state.kernels.relative_residual)
             .arg(unweighted_norm)
             .arg(&mut workspace.scalars)
             .launch(LaunchConfig {

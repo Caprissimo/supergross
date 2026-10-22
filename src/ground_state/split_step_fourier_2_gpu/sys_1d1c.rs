@@ -77,8 +77,8 @@ impl Condensate<System1D1C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<()> {
-        // TODO: Remove after lazy sync/copy has been implemented
-        self.psi_htod()?;
+        self.sync_gpu()?;
+        self.gpu.state.dirty_gpu();
 
         let template = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -88,13 +88,13 @@ impl Condensate<System1D1C> {
             .replace("__TRAP_POTENTIAL__", &self.gpu.comps.c1.v_ext)
             .replace("__INTERACTION_POTENTIAL__", &self.gpu.comps.c1.v_int);
         let ptx = compile_ptx(source)?;
-        let module = self.gpu.exec.context.load_module(ptx)?;
+        let module = self.gpu.state.context.load_module(ptx)?;
         let apply_position_step_kernel =
             module.load_function("apply_position_step")?;
 
         let mut kinetic_operator = self
             .gpu
-            .exec
+            .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
         build_kinetic_operator(
@@ -102,18 +102,18 @@ impl Condensate<System1D1C> {
             &mut kinetic_operator,
             dt,
             self.gpu.comps.c1.mass_inv,
-            &self.gpu.exec.stream,
-            &self.gpu.exec.kernels.build_kinetic_operator,
-            self.gpu.exec.launch_config,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.build_kinetic_operator,
+            self.gpu.state.launch_config,
         )?;
 
-        let mut unweighted_norm = self.gpu.exec.stream.alloc_zeros::<f64>(1)?;
+        let mut unweighted_norm = self.gpu.state.stream.alloc_zeros::<f64>(1)?;
         component_norm_unweighted_gpu(
             &self.gpu.comps.c1.psi,
             &mut unweighted_norm,
             self.gpu.grid.x.n as i32,
-            &self.gpu.exec.stream,
-            &self.gpu.exec.blas,
+            &self.gpu.state.stream,
+            &self.gpu.state.blas,
         )?;
 
         let target_unweighted_norm =
@@ -121,7 +121,7 @@ impl Condensate<System1D1C> {
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut residual_workspace_gpu = convergence
-            .map(|_| ResidualWorkspaceGpu::new(&self.gpu.exec.stream))
+            .map(|_| ResidualWorkspaceGpu::new(&self.gpu.state.stream))
             .transpose()?;
 
         for iter in 1..=max_iter {
@@ -135,17 +135,17 @@ impl Condensate<System1D1C> {
                 &unweighted_norm,
                 target_unweighted_norm,
                 true,
-                &self.gpu.exec.stream,
+                &self.gpu.state.stream,
                 &apply_position_step_kernel,
-                self.gpu.exec.launch_config,
+                self.gpu.state.launch_config,
             )?;
 
             apply_momentum_step(
                 &mut self.gpu.comps.c1.psi,
                 &kinetic_operator,
-                &self.gpu.exec.stream,
+                &self.gpu.state.stream,
                 &self.gpu.kernels.apply_operator,
-                self.gpu.exec.launch_config,
+                self.gpu.state.launch_config,
                 &self.gpu.grid.x.fft,
             )?;
 
@@ -157,17 +157,17 @@ impl Condensate<System1D1C> {
                 &unweighted_norm,
                 target_unweighted_norm,
                 false,
-                &self.gpu.exec.stream,
+                &self.gpu.state.stream,
                 &apply_position_step_kernel,
-                self.gpu.exec.launch_config,
+                self.gpu.state.launch_config,
             )?;
 
             component_norm_unweighted_gpu(
                 &self.gpu.comps.c1.psi,
                 &mut unweighted_norm,
                 self.gpu.grid.x.n as i32,
-                &self.gpu.exec.stream,
-                &self.gpu.exec.blas,
+                &self.gpu.state.stream,
+                &self.gpu.state.blas,
             )?;
 
             self.imaginary_time += dt;
@@ -203,9 +203,9 @@ impl Condensate<System1D1C> {
                         &mut kinetic_operator,
                         dt,
                         self.gpu.comps.c1.mass_inv,
-                        &self.gpu.exec.stream,
-                        &self.gpu.exec.kernels.build_kinetic_operator,
-                        self.gpu.exec.launch_config,
+                        &self.gpu.state.stream,
+                        &self.gpu.state.kernels.build_kinetic_operator,
+                        self.gpu.state.launch_config,
                     )?;
                 }
             }
@@ -216,13 +216,12 @@ impl Condensate<System1D1C> {
             &mut self.gpu.comps.c1.psi,
             &unweighted_norm,
             target_unweighted_norm,
-            &self.gpu.exec.stream,
-            &self.gpu.exec.kernels.normalize_component_with,
-            self.gpu.exec.launch_config,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.normalize_component_with,
+            self.gpu.state.launch_config,
         )?;
 
-        // TODO: Remove after lazy sync/copy has been implemented
-        self.psi_dtoh()?;
+        self.sync_cpu()?;
 
         Ok(())
     }

@@ -23,31 +23,31 @@ impl GpuSystem1D1C {
         fft_z2z_into(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
-            &self.exec.stream,
+            &self.state.stream,
             &self.grid.x.fft,
             FftDirection::Forward,
         )?;
 
         unsafe {
-            self.exec
+            self.state
                 .stream
                 .launch_builder(&self.kernels.apply_kinetic_operator)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&self.comps.c1.mass_inv)
                 .arg(&n_inv)
-                .launch(self.exec.launch_config)?;
+                .launch(self.state.launch_config)?;
         }
 
         fft_z2z_in_place(
             &mut self.comps.workspace,
-            &self.exec.stream,
+            &self.state.stream,
             &self.grid.x.fft,
             FftDirection::Inverse,
         )?;
 
         unsafe {
-            self.exec
+            self.state
                 .stream
                 .launch_builder(self.kernels.gpe_potential.as_ref().unwrap())
                 .arg(&self.comps.c1.psi)
@@ -56,7 +56,7 @@ impl GpuSystem1D1C {
                 .arg(&time)
                 .arg(unweighted_norm)
                 .arg(&target_unweighted_norm)
-                .launch(self.exec.launch_config)?;
+                .launch(self.state.launch_config)?;
         }
 
         Ok(())
@@ -77,11 +77,11 @@ impl GpuSystem1D1C {
             &mut self.comps.workspace,
             unweighted_norm,
             residual_workspace_gpu,
-            &self.exec,
+            &self.state,
         )?;
 
         let mut residual = [0.0_f64];
-        self.exec.stream.memcpy_dtoh(
+        self.state.stream.memcpy_dtoh(
             &residual_workspace_gpu.residual(),
             &mut residual[..],
         )?;

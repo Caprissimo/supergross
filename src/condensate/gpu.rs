@@ -14,15 +14,31 @@ pub(crate) use sys_1d1c::GpuSystem1D1C;
 
 const DEFAULT_BLOCK_SIZE: u32 = 256;
 
-pub(crate) struct GpuExecution {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SyncState {
+    Synced,
+    CpuNewer,
+    GpuNewer,
+}
+
+pub(crate) struct GpuState {
     pub(crate) context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
     pub(crate) blas: CudaBlas,
     pub(crate) kernels: KernelsGeneral,
     pub(crate) launch_config: LaunchConfig,
+    pub(crate) sync: SyncState,
 }
 
-impl GpuExecution {
+impl GpuState {
+    pub(crate) fn dirty_cpu(&mut self) {
+        self.sync = SyncState::CpuNewer;
+    }
+
+    pub(crate) fn dirty_gpu(&mut self) {
+        self.sync = SyncState::GpuNewer;
+    }
+
     pub(crate) fn new(n: u32) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
@@ -42,6 +58,7 @@ impl GpuExecution {
             blas,
             kernels,
             launch_config,
+            sync: SyncState::Synced,
         })
     }
 }
