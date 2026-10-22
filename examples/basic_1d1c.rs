@@ -18,8 +18,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let omega = 1.0;
         0.5 * omega * omega * x * x
     }));
-    condensate.set_interaction_potential(closure!(|n, _t| 31.371 * n));
     let g = 31.371;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
 
     condensate.initialize_psi(|x| {

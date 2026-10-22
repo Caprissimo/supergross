@@ -14,7 +14,6 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
     closure.modifiers.require_empty()?;
     if closure.asyncness.is_some()
         || closure.constness.is_some()
-        || closure.capture.is_some()
         || closure.lifetimes.is_some()
         || !matches!(closure.output, syn::ReturnType::Default)
     {
@@ -58,23 +57,36 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
         .iter()
         .map(|name| (name.clone(), name.clone()))
         .collect();
-    let cuda_body = cuda_body(&closure.body, bindings)?;
+    let mut captures = Vec::new();
+    let cuda_body = cuda_body(&closure.body, bindings, &mut captures)?;
+    let capture = &closure.capture;
+    let capture_count = captures.len();
+    let values =
+        proc_macro2::Ident::new("sg_captures", proc_macro2::Span::mixed_site());
     let inputs = closure.inputs.iter();
     let body = match &*closure.body {
         Expr::Block(block) => quote!(#block),
         expression => quote!({ #expression }),
     };
     Ok(quote! {
-        (|#(#inputs: f64),*| -> f64 #body, &[#(#arguments),*] as &[&str], #cuda_body)
+        {
+            let #values: [f64; #capture_count] = [#(#captures),*];
+            (#capture |#(#inputs: f64),*| -> f64 #body,
+             &[#(#arguments),*] as &[&str], #cuda_body, #values)
+        }
     })
 }
 
 fn cuda_body(
     expr: &Expr,
     mut bindings: Vec<(String, String)>,
+    captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     let Expr::Block(block) = expr else {
-        return Ok(format!("return {};", cuda_expression(expr, &bindings)?));
+        return Ok(format!(
+            "return {};",
+            cuda_expression(expr, &bindings, captures)?
+        ));
     };
     if block.label.is_some() || !block.attrs.is_empty() {
         return Err(syn::Error::new_spanned(block, "expected a plain block"));
@@ -125,7 +137,7 @@ fn cuda_body(
                 "let-else is not supported",
             ));
         }
-        let value = cuda_expression(&init.expr, &bindings)?;
+        let value = cuda_expression(&init.expr, &bindings, captures)?;
         let mut name = format!("sg_local_{}", bindings.len());
         while bindings.iter().any(|(_, existing)| existing == &name) {
             name.push('_');
@@ -133,14 +145,17 @@ fn cuda_body(
         source.push_str(&format!("const double {name} = {value};\n"));
         bindings.push((ident.ident.to_string(), name));
     }
-    source
-        .push_str(&format!("return {};", cuda_expression(result, &bindings)?));
+    source.push_str(&format!(
+        "return {};",
+        cuda_expression(result, &bindings, captures)?
+    ));
     Ok(source)
 }
 
 fn cuda_expression(
     expr: &Expr,
     bindings: &[(String, String)],
+    captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     match expr {
         Expr::Lit(literal) => {
@@ -160,13 +175,26 @@ fn cuda_expression(
                 {
                     return Ok(cuda_name.clone());
                 }
+                let index = match captures
+                    .iter()
+                    .position(|capture| capture == ident)
+                {
+                    Some(index) => index,
+                    None => {
+                        captures.push(ident.clone());
+                        captures.len() - 1
+                    }
+                };
+                return Ok(format!("@sg_capture_{index}@"));
             }
         }
-        Expr::Paren(paren) => return cuda_expression(&paren.expr, bindings),
+        Expr::Paren(paren) => {
+            return cuda_expression(&paren.expr, bindings, captures);
+        }
         Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
             return Ok(format!(
                 "(-{})",
-                cuda_expression(&unary.expr, bindings)?
+                cuda_expression(&unary.expr, bindings, captures)?
             ));
         }
         Expr::Binary(binary) => {
@@ -184,14 +212,14 @@ fn cuda_expression(
             };
             return Ok(format!(
                 "({} {op} {})",
-                cuda_expression(&binary.left, bindings)?,
-                cuda_expression(&binary.right, bindings)?
+                cuda_expression(&binary.left, bindings, captures)?,
+                cuda_expression(&binary.right, bindings, captures)?
             ));
         }
         _ => {}
     }
     Err(syn::Error::new_spanned(
         expr,
-        "expected a floating-point literal, argument or local variable, arithmetic operation, or parenthesized expression",
+        "expected a floating-point literal, scalar variable, arithmetic operation, or parenthesized expression",
     ))
 }

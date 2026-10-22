@@ -9,8 +9,8 @@ fn ground_state_ssf2cpu() {
     let mut condensate =
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
-    condensate.set_interaction_potential(closure!(|n, _t| 31.371 * n));
     let g = 31.371;
+    condensate.set_interaction_potential(closure!(move |n, _t| 31.371 * n));
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
     condensate
         .initialize_psi(|x| (-0.5 * 0.4 * x * x).exp())
@@ -49,8 +49,8 @@ fn ground_state_ssf2gpu() {
     let mut condensate =
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
-    condensate.set_interaction_potential(closure!(|n, _t| 31.371 * n));
     let g = 31.371;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
     condensate
         .initialize_psi(|x| (-0.5 * 0.4 * x * x).exp())
