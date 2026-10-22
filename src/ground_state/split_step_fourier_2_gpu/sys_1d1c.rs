@@ -10,7 +10,8 @@ use cudarc::nvrtc::compile_ptx;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
-    ResidualController, ResidualConvergence, ResidualDecision,
+    ConvergenceStatus, ResidualController, ResidualConvergence,
+    ResidualDecision,
 };
 use crate::numerics::{
     ResidualWorkspaceGpu, component_norm_unweighted_gpu, fft_z2z_in_place,
@@ -76,7 +77,7 @@ impl Condensate<System1D1C> {
         mut dt: f64,
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
-    ) -> Result<()> {
+    ) -> Result<ConvergenceStatus> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();
 
@@ -121,6 +122,11 @@ impl Condensate<System1D1C> {
             (self.gpu.comps.c1.normalization / self.gpu.grid.x.spacing).sqrt();
 
         let mut residual_controller = convergence.map(ResidualController::new);
+        let mut status = if convergence.is_some() {
+            ConvergenceStatus::NotConverged
+        } else {
+            ConvergenceStatus::NotChecked
+        };
         let mut residual_workspace_gpu = convergence
             .map(|_| ResidualWorkspaceGpu::new(&self.gpu.state.stream))
             .transpose()?;
@@ -182,7 +188,7 @@ impl Condensate<System1D1C> {
                 continue;
             };
 
-            if !controller.should_check(dt) {
+            if !controller.should_check(dt) && iter != max_iter {
                 continue;
             }
 
@@ -196,7 +202,10 @@ impl Condensate<System1D1C> {
 
             match controller.observe(residual) {
                 ResidualDecision::Continue => {}
-                ResidualDecision::Converged => break,
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
                     build_kinetic_operator(
@@ -224,6 +233,6 @@ impl Condensate<System1D1C> {
 
         self.sync_cpu()?;
 
-        Ok(())
+        Ok(status)
     }
 }

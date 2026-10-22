@@ -6,7 +6,8 @@ use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
-    ResidualController, ResidualConvergence, ResidualDecision,
+    ConvergenceStatus, ResidualController, ResidualConvergence,
+    ResidualDecision,
 };
 use crate::numerics::normalize_component;
 use crate::operators::cpu::build_kinetic_operator;
@@ -67,7 +68,7 @@ impl Condensate<System1D2C> {
         mut dt: f64,
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
-    ) -> Result<()> {
+    ) -> Result<ConvergenceStatus> {
         normalize_component(
             &mut self.comps.c1.psi,
             self.grid.x.spacing,
@@ -95,6 +96,11 @@ impl Condensate<System1D2C> {
         );
 
         let mut residual_controller = convergence.map(ResidualController::new);
+        let mut status = if convergence.is_some() {
+            ConvergenceStatus::NotConverged
+        } else {
+            ConvergenceStatus::NotChecked
+        };
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
@@ -153,7 +159,7 @@ impl Condensate<System1D2C> {
                 continue;
             };
 
-            if !controller.should_check(dt) {
+            if !controller.should_check(dt) && iter != max_iter {
                 continue;
             }
 
@@ -165,7 +171,10 @@ impl Condensate<System1D2C> {
 
             match controller.observe(residual) {
                 ResidualDecision::Continue => {}
-                ResidualDecision::Converged => break,
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
                     build_kinetic_operator(
@@ -184,6 +193,6 @@ impl Condensate<System1D2C> {
             }
         }
 
-        Ok(())
+        Ok(status)
     }
 }

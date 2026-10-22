@@ -1,6 +1,6 @@
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
-use crate::ground_state::GroundStateMethod;
+use crate::ground_state::{ConvergenceStatus, GroundStateMethod};
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
@@ -20,7 +20,7 @@ impl Condensate<System1D2C> {
         Ok(())
     }
 
-    pub fn ground_state(&mut self) -> Result<()> {
+    pub fn ground_state(&mut self) -> Result<ConvergenceStatus> {
         let method = self
             .ground_state_method
             .as_ref()
@@ -32,14 +32,10 @@ impl Condensate<System1D2C> {
                 dt,
                 max_iter,
                 convergence,
-            } => {
-                self.ground_state_ssf2cpu(*dt, *max_iter, *convergence)?;
-            }
+            } => self.ground_state_ssf2cpu(*dt, *max_iter, *convergence),
             _ => unreachable!(
                 "unsupported ground-state method stored for System1D2C"
             ),
         }
-
-        Ok(())
     }
 }

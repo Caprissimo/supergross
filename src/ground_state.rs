@@ -12,6 +12,13 @@ use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 pub use convergence::ResidualConvergence;
 pub(crate) use convergence::{ResidualController, ResidualDecision};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConvergenceStatus {
+    Converged,
+    NotConverged,
+    NotChecked,
+}
+
 pub enum GroundStateMethod {
     SplitStepFourier2Cpu {
         dt: f64,

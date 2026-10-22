@@ -14,7 +14,9 @@ mod validation;
 pub use components::ComponentId;
 pub use condensate::Condensate;
 pub use error::SupergrossError;
-pub use ground_state::{GroundStateMethod, ResidualConvergence};
+pub use ground_state::{
+    ConvergenceStatus, GroundStateMethod, ResidualConvergence,
+};
 pub use observables::{
     ComponentObservables1D, Observables1D1C, Observables1D2C, Observables2D1C,
 };
