@@ -107,7 +107,8 @@ impl Condensate<System1D1C> {
             self.gpu.state.launch_config,
         )?;
 
-        let mut unweighted_norm = self.gpu.state.stream.alloc_zeros::<f64>(1)?;
+        let mut unweighted_norm =
+            self.gpu.state.stream.alloc_zeros::<f64>(1)?;
         component_norm_unweighted_gpu(
             &self.gpu.comps.c1.psi,
             &mut unweighted_norm,

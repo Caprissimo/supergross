@@ -60,6 +60,7 @@ impl Condensate<System1D1C> {
         })
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_trap<F>(&mut self, trap: F)
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
@@ -67,6 +68,7 @@ impl Condensate<System1D1C> {
         self.comps.c1.v_ext = Arc::new(trap);
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_interaction_potential<F>(&mut self, interaction_potential: F)
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,

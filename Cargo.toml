@@ -5,10 +5,11 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [features]
-default = []
+default = ["cuda"]
 cuda = ["dep:cudarc"]
 
 [dependencies]
+supergross-macros = { path = "supergross-macros" }
 approx = "0.5"
 cudarc = { version = "0.19",
            features = ["cuda-version-from-build-system", "cufft"],

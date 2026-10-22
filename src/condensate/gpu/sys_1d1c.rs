@@ -5,6 +5,7 @@ use cudarc::nvrtc::compile_ptx;
 use ndarray::Ix1;
 
 use super::{GpuState, SyncState};
+use crate::closure::Closure;
 use crate::components::{
     OneComponent, OneComponentGpu, copy_psi_dtoh, copy_psi_htod,
 };
@@ -119,16 +120,31 @@ impl Condensate<System1D1C> {
         )
     }
 
-    pub fn set_trap_gpu(&mut self, trap: impl Into<String>) {
-        self.gpu.comps.c1.v_ext = trap.into();
+    pub fn set_trap<F>(&mut self, trap: Closure<F>)
+    where
+        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
+    {
+        let (cpu, arguments, expression) = trap.into_parts();
+        self.comps.c1.v_ext = Arc::new(cpu);
+        self.gpu.comps.c1.v_ext = format!(
+            "__device__ double v_ext(double {}, double {}) {{ return {}; }}",
+            arguments[0], arguments[1], expression,
+        );
         self.gpu.kernels.gpe_potential = None;
     }
 
-    pub fn set_interaction_potential_gpu(
+    pub fn set_interaction_potential<F>(
         &mut self,
-        interaction_potential: impl Into<String>,
-    ) {
-        self.gpu.comps.c1.v_int = interaction_potential.into();
+        interaction_potential: Closure<F>,
+    ) where
+        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
+    {
+        let (cpu, arguments, expression) = interaction_potential.into_parts();
+        self.comps.c1.v_int = Arc::new(cpu);
+        self.gpu.comps.c1.v_int = format!(
+            "__device__ double v_int(double {}, double {}) {{ return {}; }}",
+            arguments[0], arguments[1], expression,
+        );
         self.gpu.kernels.gpe_potential = None;
     }
 }
