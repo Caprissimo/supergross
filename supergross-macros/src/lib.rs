@@ -24,33 +24,9 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
     }
 
     let mut arguments = Vec::new();
+    let mut types = Vec::new();
     for input in &closure.inputs {
-        let Pat::Ident(input) = input else {
-            return Err(syn::Error::new_spanned(
-                input,
-                "expected a plain argument name",
-            ));
-        };
-        if input.by_ref.is_some()
-            || input.mutability.is_some()
-            || input.subpat.is_some()
-        {
-            return Err(syn::Error::new_spanned(
-                input,
-                "expected a plain argument name",
-            ));
-        }
-        let name = input.ident.to_string();
-        if name.starts_with("r#")
-            || !name.is_ascii()
-            || arguments.contains(&name)
-        {
-            return Err(syn::Error::new_spanned(
-                input,
-                "expected a unique ASCII argument name without a raw identifier",
-            ));
-        }
-        arguments.push(name);
+        types.push(argument_type(input, &mut arguments)?);
     }
 
     let bindings = arguments
@@ -71,10 +47,48 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
     Ok(quote! {
         {
             let #values: [f64; #capture_count] = [#(#captures),*];
-            (#capture |#(#inputs: f64),*| -> f64 #body,
+            (#capture |#(#inputs: #types),*| -> f64 #body,
              &[#(#arguments),*] as &[&str], #cuda_body, #values)
         }
     })
+}
+
+fn argument_type(
+    input: &Pat,
+    arguments: &mut Vec<String>,
+) -> syn::Result<proc_macro2::TokenStream> {
+    if let Pat::Tuple(tuple) = input {
+        let types = tuple
+            .elems
+            .iter()
+            .map(|element| argument_type(element, arguments))
+            .collect::<syn::Result<Vec<_>>>()?;
+        return Ok(quote!((#(#types,)*)));
+    }
+    let Pat::Ident(input) = input else {
+        return Err(syn::Error::new_spanned(
+            input,
+            "expected a plain argument name or tuple pattern",
+        ));
+    };
+    if input.by_ref.is_some()
+        || input.mutability.is_some()
+        || input.subpat.is_some()
+    {
+        return Err(syn::Error::new_spanned(
+            input,
+            "expected a plain argument name",
+        ));
+    }
+    let name = input.ident.to_string();
+    if name.starts_with("r#") || !name.is_ascii() || arguments.contains(&name) {
+        return Err(syn::Error::new_spanned(
+            input,
+            "expected a unique ASCII argument name without a raw identifier",
+        ));
+    }
+    arguments.push(name);
+    Ok(quote!(f64))
 }
 
 fn cuda_body(
