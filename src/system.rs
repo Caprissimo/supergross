@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use ndarray::{Ix1, Ix2};
+use ndarray::{Ix1, Ix2, Ix3};
 
 use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
 use crate::condensate::gpu::GpuSystem1D1C;
-use crate::grid::{Grid1D, Grid2D};
+use crate::grid::{Grid1D, Grid2D, Grid3D};
 
 pub trait System {
     type Grid;
@@ -18,9 +18,11 @@ pub trait System {
 pub struct System1D1C;
 pub struct System1D2C;
 pub struct System2D1C;
+pub struct System3D1C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 pub type Trap2D = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
+pub type Trap3D = Arc<dyn Fn((f64, f64, f64), f64) -> f64 + Send + Sync>;
 pub type Interaction1C = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 pub type Interaction2C = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 
@@ -43,6 +45,14 @@ impl System for System1D2C {
 impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
+
+    #[cfg(feature = "cuda")]
+    type Gpu = ();
+}
+
+impl System for System3D1C {
+    type Grid = Grid3D;
+    type Components = OneComponent<Ix3, Trap3D, Interaction1C>;
 
     #[cfg(feature = "cuda")]
     type Gpu = ();

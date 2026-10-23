@@ -1,0 +1,41 @@
+use crate::condensate::Condensate;
+use crate::error::{Result, SupergrossError};
+use crate::ground_state::{ConvergenceStatus, GroundStateMethod};
+use crate::system::System3D1C;
+
+impl Condensate<System3D1C> {
+    pub fn set_ground_state_method(
+        &mut self,
+        method: GroundStateMethod,
+    ) -> Result<()> {
+        #[allow(unreachable_patterns)]
+        match &method {
+            GroundStateMethod::SplitStepFourier2Cpu { .. } => {}
+            _ => return Err(SupergrossError::UnsupportedGroundStateMethod),
+        }
+
+        method.validate()?;
+        self.ground_state_method = Some(method);
+
+        Ok(())
+    }
+
+    pub fn ground_state(&mut self) -> Result<ConvergenceStatus> {
+        let method = self
+            .ground_state_method
+            .as_ref()
+            .ok_or(SupergrossError::GroundStateMethodNotSet)?;
+
+        #[allow(unreachable_patterns)]
+        match method {
+            GroundStateMethod::SplitStepFourier2Cpu {
+                dt,
+                max_iter,
+                convergence,
+            } => self.ground_state_ssf2cpu(*dt, *max_iter, *convergence),
+            _ => unreachable!(
+                "unsupported ground-state method stored for System3D1C"
+            ),
+        }
+    }
+}

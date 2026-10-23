@@ -1,4 +1,4 @@
-use ndarray::{Array1, Array2, Zip};
+use ndarray::{Array1, Array2, Array3, Zip};
 use num_complex::Complex;
 
 use crate::error::Result;
@@ -39,4 +39,24 @@ where
     });
 
     normalize_component(psi, dxdy, normalization)
+}
+
+pub(super) fn initialize_psi_3d<F, R>(
+    psi: &mut Array3<Complex<f64>>,
+    x_positions: &Array1<f64>,
+    y_positions: &Array1<f64>,
+    z_positions: &Array1<f64>,
+    dxdydz: f64,
+    normalization: f64,
+    init: F,
+) -> Result<()>
+where
+    F: Fn((f64, f64, f64)) -> R + Sync,
+    R: Into<Complex<f64>>,
+{
+    Zip::indexed(&mut *psi).par_for_each(|(i, j, k), psi_ijk| {
+        *psi_ijk = init((x_positions[i], y_positions[j], z_positions[k])).into()
+    });
+
+    normalize_component(psi, dxdydz, normalization)
 }
