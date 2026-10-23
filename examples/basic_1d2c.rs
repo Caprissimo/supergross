@@ -33,9 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_trap(ComponentId::First, v_trap);
     condensate.set_trap(ComponentId::Second, v_trap);
 
-    let g11 = 20.0;
-    let g22 = 20.0;
-    let g12 = 11.371;
+    let g11 = 6.0;
+    let g22 = 6.0;
+    let g12 = 6.5484;
     condensate
         .set_interaction_potential(ComponentId::First, move |(n1, n2), _t| {
             g11 * n1 + g12 * n2
