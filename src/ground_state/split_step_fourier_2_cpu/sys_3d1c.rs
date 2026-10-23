@@ -133,7 +133,36 @@ impl Condensate<System3D1C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            // TODO: Add convergence checker
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) && iter != max_iter {
+                continue;
+            }
+
+            let residual = self.residual(self.imaginary_time);
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    build_kinetic_operator_3d(
+                        (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
+                        (
+                            &mut kinetic_operator_x,
+                            &mut kinetic_operator_y,
+                            &mut kinetic_operator_z,
+                        ),
+                        dt,
+                        self.comps.c1.mass_inv,
+                    );
+                }
+            }
         }
 
         Ok(status)
