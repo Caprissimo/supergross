@@ -80,7 +80,7 @@ impl fmt::Display for Observables2D1C {
             if index > 0 {
                 writeln!(f)?;
             }
-            write!(f, "{label:<29}")?;
+            write!(f, "{label:<23}")?;
             match value {
                 Value::Scalar(value) => {
                     write!(f, " {}", signed(*value))?;
