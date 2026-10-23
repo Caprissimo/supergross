@@ -9,7 +9,7 @@ use crate::ground_state::{
     ResidualDecision,
 };
 use crate::numerics::normalize_component;
-use crate::operators::cpu::build_kinetic_operator;
+use crate::operators::cpu::build_kinetic_operator_3d;
 use crate::system::{Interaction1C, System3D1C, Trap3D};
 
 fn apply_position_step(
@@ -23,7 +23,8 @@ fn apply_position_step(
     v_int: &Interaction1C,
 ) {
     Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
-        let v = v_ext((x[i], y[j], z[k]), time) + v_int(psi_ijk.norm_sqr(), time);
+        let v =
+            v_ext((x[i], y[j], z[k]), time) + v_int(psi_ijk.norm_sqr(), time);
         *psi_ijk *= (-step * v).exp();
     });
 }
@@ -64,23 +65,15 @@ impl Condensate<System3D1C> {
         )?;
 
         let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
-        build_kinetic_operator(
-            &self.grid.x.mom,
-            &mut kinetic_operator_x,
-            dt,
-            self.comps.c1.mass_inv,
-        );
         let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
-        build_kinetic_operator(
-            &self.grid.y.mom,
-            &mut kinetic_operator_y,
-            dt,
-            self.comps.c1.mass_inv,
-        );
         let mut kinetic_operator_z = Array1::zeros(self.grid.z.mom.len());
-        build_kinetic_operator(
-            &self.grid.z.mom,
-            &mut kinetic_operator_z,
+        build_kinetic_operator_3d(
+            (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
+            (
+                &mut kinetic_operator_x,
+                &mut kinetic_operator_y,
+                &mut kinetic_operator_z,
+            ),
             dt,
             self.comps.c1.mass_inv,
         );

@@ -20,7 +20,8 @@ impl Condensate<System3D1C> {
             let px = self.grid.x.mom[i];
             let py = self.grid.y.mom[j];
             let pz = self.grid.z.mom[k];
-            *h_psi_ijk *= 0.5 * self.comps.c1.mass_inv * (px * px + py * py + pz * pz);
+            *h_psi_ijk *=
+                0.5 * self.comps.c1.mass_inv * (px * px + py * py + pz * pz);
         });
 
         ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
@@ -31,7 +32,11 @@ impl Condensate<System3D1C> {
             |(i, j, k), h_psi_ijk, &psi_ijk| {
                 let density = psi_ijk.norm_sqr();
                 let potential = (self.comps.c1.v_ext)(
-                    (self.grid.x.pos[i], self.grid.y.pos[j], self.grid.z.pos[k]),
+                    (
+                        self.grid.x.pos[i],
+                        self.grid.y.pos[j],
+                        self.grid.z.pos[k],
+                    ),
                     time,
                 ) + (self.comps.c1.v_int)(density, time);
 

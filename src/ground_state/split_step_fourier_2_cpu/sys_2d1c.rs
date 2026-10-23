@@ -9,7 +9,7 @@ use crate::ground_state::{
     ResidualDecision,
 };
 use crate::numerics::normalize_component;
-use crate::operators::cpu::build_kinetic_operator;
+use crate::operators::cpu::build_kinetic_operator_2d;
 use crate::system::{Interaction1C, System2D1C, Trap2D};
 
 fn apply_position_step(
@@ -59,16 +59,10 @@ impl Condensate<System2D1C> {
         )?;
 
         let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
-        build_kinetic_operator(
-            &self.grid.x.mom,
-            &mut kinetic_operator_x,
-            dt,
-            self.comps.c1.mass_inv,
-        );
         let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
-        build_kinetic_operator(
-            &self.grid.y.mom,
-            &mut kinetic_operator_y,
+        build_kinetic_operator_2d(
+            (&self.grid.x.mom, &self.grid.y.mom),
+            (&mut kinetic_operator_x, &mut kinetic_operator_y),
             dt,
             self.comps.c1.mass_inv,
         );
@@ -142,15 +136,9 @@ impl Condensate<System2D1C> {
                 }
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
-                    build_kinetic_operator(
-                        &self.grid.x.mom,
-                        &mut kinetic_operator_x,
-                        dt,
-                        self.comps.c1.mass_inv,
-                    );
-                    build_kinetic_operator(
-                        &self.grid.y.mom,
-                        &mut kinetic_operator_y,
+                    build_kinetic_operator_2d(
+                        (&self.grid.x.mom, &self.grid.y.mom),
+                        (&mut kinetic_operator_x, &mut kinetic_operator_y),
                         dt,
                         self.comps.c1.mass_inv,
                     );

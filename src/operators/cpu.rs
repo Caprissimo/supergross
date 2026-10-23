@@ -4,4 +4,7 @@ mod sys_1d2c;
 mod sys_2d1c;
 mod sys_3d1c;
 
-pub(crate) use kinetic::build_kinetic_operator;
+pub(crate) use kinetic::{
+    build_kinetic_operator_1d, build_kinetic_operator_2d,
+    build_kinetic_operator_3d,
+};
