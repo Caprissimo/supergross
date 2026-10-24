@@ -10,9 +10,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nx_pow = 7;
     let lx = 16.0;
     let normalization1 = 1.0;
-    let normalization2 = 1.0;
+    let normalization2 = normalization1;
     let mass1 = 1.0;
-    let mass2 = 1.0;
+    let mass2 = mass1;
     let mut condensate = Condensate::<System1D2C>::new(
         nx_pow,
         lx,

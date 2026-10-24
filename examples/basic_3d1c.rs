@@ -8,11 +8,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
     let nx_pow = 5;
-    let ny_pow = 5;
-    let nz_pow = 5;
+    let ny_pow = nx_pow;
+    let nz_pow = nx_pow;
     let lx = 16.0;
-    let ly = 16.0;
-    let lz = 16.0;
+    let ly = lx;
+    let lz = lx;
     let normalization = 1.0;
     let mass = 1.0;
     let mut condensate = Condensate::<System3D1C>::new(

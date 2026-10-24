@@ -6,12 +6,12 @@ extern "C" __global__ void apply_position_step(
     double2* psi,
     const double* x,
     const double* y,
-    unsigned int ny_pow,
     double step,
     double time,
     const double* unweighted_norm,
     double target_unweighted_norm,
-    bool normalize
+    bool normalize,
+    unsigned int ny_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
     unsigned int idx_x = idx >> ny_pow;

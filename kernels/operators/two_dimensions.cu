@@ -2,9 +2,9 @@ extern "C" __global__ void apply_kinetic_operator(
     double2* h_psi,
     const double* px,
     const double* py,
-    unsigned int ny_pow,
     double mass_inv,
-    double n_inv
+    double n_inv,
+    unsigned int ny_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
     unsigned int idx_x = idx >> ny_pow;

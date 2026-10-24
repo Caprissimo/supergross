@@ -24,12 +24,12 @@ fn apply_position_step(
     psi: &mut CudaSlice<double2>,
     x: &CudaSlice<f64>,
     y: &CudaSlice<f64>,
-    ny_pow: u32,
     step: f64,
     time: f64,
     unweighted_norm: &CudaSlice<f64>,
     target_unweighted_norm: f64,
     normalize: bool,
+    ny_pow: u32,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
     config: LaunchConfig,
@@ -40,12 +40,12 @@ fn apply_position_step(
             .arg(psi)
             .arg(x)
             .arg(y)
-            .arg(&ny_pow)
             .arg(&step)
             .arg(&time)
             .arg(unweighted_norm)
             .arg(&target_unweighted_norm)
             .arg(&normalize)
+            .arg(&ny_pow)
             .launch(config)?;
     }
 
@@ -153,12 +153,12 @@ impl Condensate<System2D1C> {
                 &mut self.gpu.comps.c1.psi,
                 &self.gpu.grid.x.pos,
                 &self.gpu.grid.y.pos,
-                self.grid.y.n_pow,
                 0.5 * dt,
                 midpoint,
                 &unweighted_norm,
                 target_unweighted_norm,
                 true,
+                self.grid.y.n_pow,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
@@ -179,12 +179,12 @@ impl Condensate<System2D1C> {
                 &mut self.gpu.comps.c1.psi,
                 &self.gpu.grid.x.pos,
                 &self.gpu.grid.y.pos,
-                self.grid.y.n_pow,
                 0.5 * dt,
                 midpoint,
                 &unweighted_norm,
                 target_unweighted_norm,
                 false,
+                self.grid.y.n_pow,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
@@ -205,7 +205,45 @@ impl Condensate<System2D1C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            // TODO: Add convergence checker
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) && iter != max_iter {
+                continue;
+            }
+
+            let residual_workspace_gpu =
+                residual_workspace_gpu.as_mut().unwrap();
+            let residual = self.gpu.residual_to_cpu(
+                &unweighted_norm.slice(..),
+                self.imaginary_time,
+                self.comps.c1.mass_inv,
+                self.grid.n_inv,
+                target_unweighted_norm,
+                self.grid.y.n_pow,
+                residual_workspace_gpu,
+            )?;
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    build_kinetic_operator_2d(
+                        (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
+                        (&mut kinetic_operator_x, &mut kinetic_operator_y),
+                        dt,
+                        self.comps.c1.mass_inv,
+                        self.grid.n_inv,
+                        &self.gpu.state.stream,
+                        &self.gpu.state.kernels.build_kinetic_operator,
+                    )?;
+                }
+            }
         }
 
         // Needed since normalization is done at the first space step
