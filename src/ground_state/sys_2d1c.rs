@@ -11,6 +11,8 @@ impl Condensate<System2D1C> {
         #[allow(unreachable_patterns)]
         match &method {
             GroundStateMethod::SplitStepFourier2Cpu { .. } => {}
+            #[cfg(feature = "cuda")]
+            GroundStateMethod::SplitStepFourier2Gpu { .. } => {}
             _ => return Err(SupergrossError::UnsupportedGroundStateMethod),
         }
 
@@ -33,6 +35,12 @@ impl Condensate<System2D1C> {
                 max_iter,
                 convergence,
             } => self.ground_state_ssf2cpu(*dt, *max_iter, *convergence),
+            #[cfg(feature = "cuda")]
+            GroundStateMethod::SplitStepFourier2Gpu {
+                dt,
+                max_iter,
+                convergence,
+            } => self.ground_state_ssf2gpu(*dt, *max_iter, *convergence),
             _ => unreachable!(
                 "unsupported ground-state method stored for System2D1C"
             ),

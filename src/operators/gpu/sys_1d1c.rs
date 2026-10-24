@@ -15,8 +15,6 @@ impl GpuSystem1D1C {
     ) -> Result<()> {
         self.ensure_gpe_potential()?;
 
-        let n_inv = 1.0 / self.grid.x.n as f64;
-
         let target_unweighted_norm =
             (self.comps.c1.normalization / self.grid.x.spacing).sqrt();
 
@@ -24,7 +22,7 @@ impl GpuSystem1D1C {
             &self.comps.c1.psi,
             &mut self.comps.workspace,
             &self.state.stream,
-            &self.grid.x.fft,
+            &self.grid.fft,
             FftDirection::Forward,
         )?;
 
@@ -35,14 +33,14 @@ impl GpuSystem1D1C {
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&self.comps.c1.mass_inv)
-                .arg(&n_inv)
+                .arg(&self.grid.n_inv)
                 .launch(self.state.launch_config)?;
         }
 
         fft_z2z_in_place(
             &mut self.comps.workspace,
             &self.state.stream,
-            &self.grid.x.fft,
+            &self.grid.fft,
             FftDirection::Inverse,
         )?;
 

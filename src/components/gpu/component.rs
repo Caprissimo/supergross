@@ -64,6 +64,8 @@ pub(crate) struct ComponentGpu {
 impl ComponentGpu {
     pub(crate) fn new<D: Dimension, Ext, Int>(
         comp: &Component<D, Ext, Int>,
+        v_ext: String,
+        v_int: String,
         stream: &Arc<CudaStream>,
     ) -> Result<Self> {
         let mut psi = unsafe { stream.alloc::<double2>(comp.psi.len())? };
@@ -73,12 +75,8 @@ impl ComponentGpu {
             psi,
             normalization: comp.normalization,
             mass_inv: comp.mass_inv,
-            v_ext:
-                "__device__ double v_ext(double x, double time) { return 0.0; }"
-                    .into(),
-            v_int:
-                "__device__ double v_int(double n, double time) { return 0.0; }"
-                    .into(),
+            v_ext,
+            v_int,
         })
     }
 }

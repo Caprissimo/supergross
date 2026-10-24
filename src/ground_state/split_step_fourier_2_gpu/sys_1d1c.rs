@@ -103,6 +103,7 @@ impl Condensate<System1D1C> {
             &mut kinetic_operator,
             dt,
             self.gpu.comps.c1.mass_inv,
+            self.gpu.grid.n_inv,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.build_kinetic_operator,
             self.gpu.state.launch_config,
@@ -153,7 +154,7 @@ impl Condensate<System1D1C> {
                 &self.gpu.state.stream,
                 &self.gpu.kernels.apply_operator,
                 self.gpu.state.launch_config,
-                &self.gpu.grid.x.fft,
+                &self.gpu.grid.fft,
             )?;
 
             apply_position_step(
@@ -213,6 +214,7 @@ impl Condensate<System1D1C> {
                         &mut kinetic_operator,
                         dt,
                         self.gpu.comps.c1.mass_inv,
+                        self.gpu.grid.n_inv,
                         &self.gpu.state.stream,
                         &self.gpu.state.kernels.build_kinetic_operator,
                         self.gpu.state.launch_config,

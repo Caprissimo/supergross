@@ -59,9 +59,15 @@ impl GpuSystem1D1C {
     ) -> Result<Self> {
         let n = grid.x.n as u32;
         let state = GpuState::new(n)?;
+        let v_ext =
+            "__device__ double v_ext(double x, double t) { return 0.0; }"
+                .into();
+        let v_int =
+            "__device__ double v_int(double n, double t) { return 0.0; }"
+                .into();
         Ok(Self {
             grid: Grid1DGpu::new(grid, &state.stream)?,
-            comps: OneComponentGpu::new(comps, &state.stream)?,
+            comps: OneComponentGpu::new(comps, v_ext, v_int, &state.stream)?,
             kernels: Kernels1D1C::new(&state.context)?,
             state,
         })

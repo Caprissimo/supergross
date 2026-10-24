@@ -4,16 +4,6 @@ use supergross::{
     ComponentId, Condensate, GroundStateMethod, ResidualConvergence, System1D2C,
 };
 
-fn v_trap(x: f64, _t: f64) -> f64 {
-    let omega = 1.0;
-    0.5 * omega * omega * x * x
-}
-
-fn gaussian(x: f64) -> f64 {
-    let omega = 0.4;
-    (-0.5 * omega * x * x).exp()
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
@@ -30,8 +20,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (mass1, mass2),
     )?;
 
-    condensate.set_trap(ComponentId::First, v_trap);
-    condensate.set_trap(ComponentId::Second, v_trap);
+    condensate.set_trap(ComponentId::First, |x, _t| {
+        let omega = 1.0;
+        0.5 * omega * omega * x * x
+    });
+    condensate.set_trap(ComponentId::Second, |x, _t| {
+        let omega = 1.0;
+        0.5 * omega * omega * x * x
+    });
 
     let g11 = 6.0;
     let g22 = 6.0;
@@ -48,8 +44,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
     });
 
-    condensate.initialize_psi(ComponentId::First, gaussian)?;
-    condensate.initialize_psi(ComponentId::Second, gaussian)?;
+    condensate.initialize_psi(ComponentId::First, |x| {
+        let omega = 0.4;
+        (-0.5 * omega * x * x).exp()
+    })?;
+    condensate.initialize_psi(ComponentId::Second, |x| {
+        let omega = 0.4;
+        (-0.5 * omega * x * x).exp()
+    })?;
 
     let dt = 1.0e-2;
     let max_iter = 10000;

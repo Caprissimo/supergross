@@ -4,16 +4,6 @@ use supergross::{
     Condensate, GroundStateMethod, ResidualConvergence, System3D1C,
 };
 
-fn v_trap((x, y, z): (f64, f64, f64), _t: f64) -> f64 {
-    let omega = 1.0;
-    0.5 * omega * omega * (x * x + y * y + z * z)
-}
-
-fn gaussian((x, y, z): (f64, f64, f64)) -> f64 {
-    let omega = 0.4;
-    (-0.5 * omega * (x * x + y * y + z * z)).exp()
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
@@ -32,13 +22,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mass,
     )?;
 
-    condensate.set_trap(v_trap);
+    condensate.set_trap(|(x, y, z), _t| {
+        let omega = 1.0;
+        0.5 * omega * omega * (x * x + y * y + z * z)
+    });
 
     let g = 12.5484;
     condensate.set_interaction_potential(move |n, _t| g * n);
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
 
-    condensate.initialize_psi(gaussian)?;
+    condensate.initialize_psi(|(x, y, z)| {
+        let omega = 0.4;
+        (-0.5 * omega * (x * x + y * y + z * z)).exp()
+    })?;
 
     let dt = 1.0e-2;
     let max_iter = 10000;

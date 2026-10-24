@@ -7,6 +7,7 @@ extern "C" __global__ void apply_kinetic_operator(
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     double factor = 0.5 * mass_inv * p[idx] * p[idx] * n_inv;
+
     h_psi[idx].x *= factor;
     h_psi[idx].y *= factor;
 }
