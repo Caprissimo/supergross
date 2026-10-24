@@ -12,7 +12,6 @@ use super::axis::AxisGpu;
 pub struct Grid2DGpu {
     pub(crate) x: AxisGpu,
     pub(crate) y: AxisGpu,
-    pub(crate) n_inv: f64,
     pub(crate) fft: CudaFft,
 }
 
@@ -23,7 +22,6 @@ impl Grid2DGpu {
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
             y: AxisGpu::new(&grid.y, stream)?,
-            n_inv: 1.0 / (grid.x.n * grid.y.n) as f64,
             fft: CudaFft::plan_2d(
                 nx,
                 ny,

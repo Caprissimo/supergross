@@ -27,3 +27,13 @@ extern "C" __global__ void apply_position_step(
     value.y *= op;
     psi[idx] = value;
 }
+
+extern "C" __global__ void apply_momentum_step(
+    double2* psi,
+    const double* op
+) {
+    unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    psi[idx].x *= op[idx];
+    psi[idx].y *= op[idx];
+}

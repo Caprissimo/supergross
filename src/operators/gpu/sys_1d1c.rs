@@ -12,11 +12,11 @@ impl GpuSystem1D1C {
         &mut self,
         unweighted_norm: &CudaView<'_, f64>,
         time: f64,
+        mass_inv: f64,
+        n_inv: f64,
+        target_unweighted_norm: f64,
     ) -> Result<()> {
         self.ensure_gpe_potential()?;
-
-        let target_unweighted_norm =
-            (self.comps.c1.normalization / self.grid.x.spacing).sqrt();
 
         fft_z2z_into(
             &self.comps.c1.psi,
@@ -32,8 +32,8 @@ impl GpuSystem1D1C {
                 .launch_builder(&self.kernels.apply_kinetic_operator)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
-                .arg(&self.comps.c1.mass_inv)
-                .arg(&self.grid.n_inv)
+                .arg(&mass_inv)
+                .arg(&n_inv)
                 .launch(self.state.launch_config)?;
         }
 
@@ -66,9 +66,18 @@ impl GpuSystem1D1C {
         &mut self,
         unweighted_norm: &CudaView<'_, f64>,
         time: f64,
+        mass_inv: f64,
+        n_inv: f64,
+        target_unweighted_norm: f64,
         residual_workspace_gpu: &mut ResidualWorkspaceGpu,
     ) -> Result<f64> {
-        self.apply_gpe_operator_into(unweighted_norm, time)?;
+        self.apply_gpe_operator_into(
+            unweighted_norm,
+            time,
+            mass_inv,
+            n_inv,
+            target_unweighted_norm,
+        )?;
 
         compute_residual_gpu(
             &self.comps.c1.psi,

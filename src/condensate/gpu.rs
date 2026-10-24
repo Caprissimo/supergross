@@ -33,6 +33,15 @@ pub(crate) struct GpuState {
 }
 
 impl GpuState {
+    pub(crate) fn launch_config(n: u32) -> LaunchConfig {
+        let threads = DEFAULT_BLOCK_SIZE.min(n);
+        LaunchConfig {
+            grid_dim: (n / threads, 1, 1),
+            block_dim: (threads, 1, 1),
+            shared_mem_bytes: 0,
+        }
+    }
+
     pub(crate) fn dirty_cpu(&mut self) {
         self.sync = SyncState::CpuNewer;
     }
@@ -47,12 +56,7 @@ impl GpuState {
         let blas = CudaBlas::new(stream.clone())?;
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
         let kernels = KernelsGeneral::new(&context)?;
-        let threads = DEFAULT_BLOCK_SIZE.min(n);
-        let launch_config = LaunchConfig {
-            grid_dim: (n / threads, 1, 1),
-            block_dim: (threads, 1, 1),
-            shared_mem_bytes: 0,
-        };
+        let launch_config = Self::launch_config(n);
 
         Ok(Self {
             context,

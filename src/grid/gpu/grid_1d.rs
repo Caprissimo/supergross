@@ -11,7 +11,6 @@ use super::axis::AxisGpu;
 
 pub struct Grid1DGpu {
     pub(crate) x: AxisGpu,
-    pub(crate) n_inv: f64,
     pub(crate) fft: CudaFft,
 }
 
@@ -20,7 +19,6 @@ impl Grid1DGpu {
         let nx = checked_i32("nx_pow", grid.x.n)?;
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
-            n_inv: 1.0 / grid.x.n as f64,
             fft: CudaFft::plan_1d(nx, cufftType::CUFFT_Z2Z, 1, stream.clone())?,
         })
     }

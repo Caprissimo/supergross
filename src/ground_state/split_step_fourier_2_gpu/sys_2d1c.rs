@@ -17,8 +17,67 @@ use crate::numerics::{
     ResidualWorkspaceGpu, component_norm_unweighted_gpu, fft_z2z_in_place,
     normalize_component_with,
 };
-use crate::operators::gpu::build_kinetic_operator;
+use crate::operators::gpu::build_kinetic_operator_2d;
 use crate::system::System2D1C;
+
+fn apply_position_step(
+    psi: &mut CudaSlice<double2>,
+    x: &CudaSlice<f64>,
+    y: &CudaSlice<f64>,
+    ny_pow: u32,
+    step: f64,
+    time: f64,
+    unweighted_norm: &CudaSlice<f64>,
+    target_unweighted_norm: f64,
+    normalize: bool,
+    stream: &Arc<CudaStream>,
+    kernel: &CudaFunction,
+    config: LaunchConfig,
+) -> Result<()> {
+    unsafe {
+        stream
+            .launch_builder(kernel)
+            .arg(psi)
+            .arg(x)
+            .arg(y)
+            .arg(&ny_pow)
+            .arg(&step)
+            .arg(&time)
+            .arg(unweighted_norm)
+            .arg(&target_unweighted_norm)
+            .arg(&normalize)
+            .launch(config)?;
+    }
+
+    Ok(())
+}
+
+fn apply_momentum_step(
+    psi: &mut CudaSlice<double2>,
+    operator_x: &CudaSlice<f64>,
+    operator_y: &CudaSlice<f64>,
+    ny_pow: u32,
+    stream: &Arc<CudaStream>,
+    kernel: &CudaFunction,
+    config: LaunchConfig,
+    fft: &CudaFft,
+) -> Result<()> {
+    fft_z2z_in_place(psi, stream, fft, FftDirection::Forward)?;
+
+    unsafe {
+        stream
+            .launch_builder(kernel)
+            .arg(&mut *psi)
+            .arg(operator_x)
+            .arg(operator_y)
+            .arg(&ny_pow)
+            .launch(config)?;
+    }
+
+    fft_z2z_in_place(psi, stream, fft, FftDirection::Inverse)?;
+
+    Ok(())
+}
 
 impl Condensate<System2D1C> {
     pub(crate) fn ground_state_ssf2gpu(
@@ -27,6 +86,140 @@ impl Condensate<System2D1C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
-        Ok(ConvergenceStatus::NotChecked)
+        self.sync_gpu()?;
+        self.gpu.state.dirty_gpu();
+
+        let template = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/kernels/ground_state/sys_2d1c.cu"
+        ));
+        let source = template
+            .replace("__TRAP_POTENTIAL__", &self.gpu.comps.c1.v_ext)
+            .replace("__INTERACTION_POTENTIAL__", &self.gpu.comps.c1.v_int);
+        let ptx = compile_ptx(source)?;
+        let module = self.gpu.state.context.load_module(ptx)?;
+        let apply_position_step_kernel =
+            module.load_function("apply_position_step")?;
+        let apply_momentum_step_kernel =
+            module.load_function("apply_momentum_step")?;
+
+        let mut kinetic_operator_x = self
+            .gpu
+            .state
+            .stream
+            .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
+        let mut kinetic_operator_y = self
+            .gpu
+            .state
+            .stream
+            .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
+        build_kinetic_operator_2d(
+            (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
+            (&mut kinetic_operator_x, &mut kinetic_operator_y),
+            dt,
+            self.comps.c1.mass_inv,
+            self.grid.n_inv,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.build_kinetic_operator,
+        )?;
+
+        let mut unweighted_norm =
+            self.gpu.state.stream.alloc_zeros::<f64>(1)?;
+        component_norm_unweighted_gpu(
+            &self.gpu.comps.c1.psi,
+            &mut unweighted_norm,
+            self.grid.n as i32,
+            &self.gpu.state.stream,
+            &self.gpu.state.blas,
+        )?;
+
+        let target_unweighted_norm =
+            (self.comps.c1.normalization / self.grid.dxdy).sqrt();
+
+        let mut residual_controller = convergence.map(ResidualController::new);
+        let mut status = if convergence.is_some() {
+            ConvergenceStatus::NotConverged
+        } else {
+            ConvergenceStatus::NotChecked
+        };
+        let mut residual_workspace_gpu = convergence
+            .map(|_| ResidualWorkspaceGpu::new(&self.gpu.state.stream))
+            .transpose()?;
+
+        for iter in 1..=max_iter {
+            let midpoint = self.imaginary_time + 0.5 * dt;
+
+            apply_position_step(
+                &mut self.gpu.comps.c1.psi,
+                &self.gpu.grid.x.pos,
+                &self.gpu.grid.y.pos,
+                self.grid.y.n_pow,
+                0.5 * dt,
+                midpoint,
+                &unweighted_norm,
+                target_unweighted_norm,
+                true,
+                &self.gpu.state.stream,
+                &apply_position_step_kernel,
+                self.gpu.state.launch_config,
+            )?;
+
+            apply_momentum_step(
+                &mut self.gpu.comps.c1.psi,
+                &kinetic_operator_x,
+                &kinetic_operator_y,
+                self.grid.y.n_pow,
+                &self.gpu.state.stream,
+                &apply_momentum_step_kernel,
+                self.gpu.state.launch_config,
+                &self.gpu.grid.fft,
+            )?;
+
+            apply_position_step(
+                &mut self.gpu.comps.c1.psi,
+                &self.gpu.grid.x.pos,
+                &self.gpu.grid.y.pos,
+                self.grid.y.n_pow,
+                0.5 * dt,
+                midpoint,
+                &unweighted_norm,
+                target_unweighted_norm,
+                false,
+                &self.gpu.state.stream,
+                &apply_position_step_kernel,
+                self.gpu.state.launch_config,
+            )?;
+
+            component_norm_unweighted_gpu(
+                &self.gpu.comps.c1.psi,
+                &mut unweighted_norm,
+                self.grid.n as i32,
+                &self.gpu.state.stream,
+                &self.gpu.state.blas,
+            )?;
+
+            self.imaginary_time += dt;
+
+            // TODO: Add proper progress printing
+            if iter % 1000 == 0 {
+                println!("iteration {iter}/{max_iter}");
+            }
+
+            // TODO: Add convergence checker
+        }
+
+        // Needed since normalization is done at the first space step
+        normalize_component_with(
+            &mut self.gpu.comps.c1.psi,
+            &unweighted_norm,
+            target_unweighted_norm,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.normalize_component_with,
+            self.gpu.state.launch_config,
+        )?;
+
+        self.sync_cpu()?;
+
+        Ok(status)
     }
 }

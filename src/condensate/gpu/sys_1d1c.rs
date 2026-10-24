@@ -22,30 +22,21 @@ pub struct GpuSystem1D1C {
 }
 
 pub(crate) struct Kernels1D1C {
-    pub(crate) apply_operator: CudaFunction,
     pub(crate) apply_kinetic_operator: CudaFunction,
     pub(crate) gpe_potential: Option<CudaFunction>,
 }
 
 impl Kernels1D1C {
     pub(crate) fn new(context: &Arc<CudaContext>) -> Result<Self> {
-        let dimension_module = include_str!(concat!(
+        let module = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/kernels/operators/one_dimension.cu"
         ));
-        let dimension_ptx = compile_ptx(dimension_module)?;
-        let dimension_module = context.load_module(dimension_ptx)?;
-
-        let component_source = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/kernels/operators/one_component.cu"
-        ));
-        let component_ptx = compile_ptx(component_source)?;
-        let component_module = context.load_module(component_ptx)?;
+        let ptx = compile_ptx(module)?;
+        let module = context.load_module(ptx)?;
 
         Ok(Self {
-            apply_operator: component_module.load_function("apply_operator")?,
-            apply_kinetic_operator: dimension_module
+            apply_kinetic_operator: module
                 .load_function("apply_kinetic_operator")?,
             gpe_potential: None,
         })
@@ -57,7 +48,7 @@ impl GpuSystem1D1C {
         grid: &Grid1D,
         comps: &OneComponent<Ix1, Trap1D, Interaction1C>,
     ) -> Result<Self> {
-        let n = grid.x.n as u32;
+        let n = grid.n as u32;
         let state = GpuState::new(n)?;
         let v_ext =
             "__device__ double v_ext(double x, double t) { return 0.0; }"

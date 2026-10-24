@@ -17,7 +17,7 @@ use crate::numerics::{
     ResidualWorkspaceGpu, component_norm_unweighted_gpu, fft_z2z_in_place,
     normalize_component_with,
 };
-use crate::operators::gpu::build_kinetic_operator;
+use crate::operators::gpu::build_kinetic_operator_1d;
 use crate::system::System1D1C;
 
 fn apply_position_step(
@@ -92,21 +92,22 @@ impl Condensate<System1D1C> {
         let module = self.gpu.state.context.load_module(ptx)?;
         let apply_position_step_kernel =
             module.load_function("apply_position_step")?;
+        let apply_momentum_step_kernel =
+            module.load_function("apply_momentum_step")?;
 
         let mut kinetic_operator = self
             .gpu
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        build_kinetic_operator(
+        build_kinetic_operator_1d(
             &self.gpu.grid.x.mom,
             &mut kinetic_operator,
             dt,
-            self.gpu.comps.c1.mass_inv,
-            self.gpu.grid.n_inv,
+            self.comps.c1.mass_inv,
+            self.grid.n_inv,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.build_kinetic_operator,
-            self.gpu.state.launch_config,
         )?;
 
         let mut unweighted_norm =
@@ -114,13 +115,13 @@ impl Condensate<System1D1C> {
         component_norm_unweighted_gpu(
             &self.gpu.comps.c1.psi,
             &mut unweighted_norm,
-            self.gpu.grid.x.n as i32,
+            self.grid.n as i32,
             &self.gpu.state.stream,
             &self.gpu.state.blas,
         )?;
 
         let target_unweighted_norm =
-            (self.gpu.comps.c1.normalization / self.gpu.grid.x.spacing).sqrt();
+            (self.comps.c1.normalization / self.grid.x.spacing).sqrt();
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
@@ -152,7 +153,7 @@ impl Condensate<System1D1C> {
                 &mut self.gpu.comps.c1.psi,
                 &kinetic_operator,
                 &self.gpu.state.stream,
-                &self.gpu.kernels.apply_operator,
+                &apply_momentum_step_kernel,
                 self.gpu.state.launch_config,
                 &self.gpu.grid.fft,
             )?;
@@ -173,7 +174,7 @@ impl Condensate<System1D1C> {
             component_norm_unweighted_gpu(
                 &self.gpu.comps.c1.psi,
                 &mut unweighted_norm,
-                self.gpu.grid.x.n as i32,
+                self.grid.n as i32,
                 &self.gpu.state.stream,
                 &self.gpu.state.blas,
             )?;
@@ -198,6 +199,9 @@ impl Condensate<System1D1C> {
             let residual = self.gpu.residual_to_cpu(
                 &unweighted_norm.slice(..),
                 self.imaginary_time,
+                self.comps.c1.mass_inv,
+                self.grid.n_inv,
+                target_unweighted_norm,
                 residual_workspace_gpu,
             )?;
 
@@ -209,15 +213,14 @@ impl Condensate<System1D1C> {
                 }
                 ResidualDecision::ReduceStep { factor } => {
                     dt *= factor;
-                    build_kinetic_operator(
+                    build_kinetic_operator_1d(
                         &self.gpu.grid.x.mom,
                         &mut kinetic_operator,
                         dt,
-                        self.gpu.comps.c1.mass_inv,
-                        self.gpu.grid.n_inv,
+                        self.comps.c1.mass_inv,
+                        self.grid.n_inv,
                         &self.gpu.state.stream,
                         &self.gpu.state.kernels.build_kinetic_operator,
-                        self.gpu.state.launch_config,
                     )?;
                 }
             }
