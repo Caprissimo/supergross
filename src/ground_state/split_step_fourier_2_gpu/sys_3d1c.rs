@@ -9,7 +9,10 @@ use cudarc::nvrtc::compile_ptx;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::ground_state::{ConvergenceStatus, ResidualConvergence};
+use crate::ground_state::{
+    ConvergenceStatus, ResidualController, ResidualConvergence,
+    ResidualDecision,
+};
 use crate::numerics::{
     component_norm_unweighted_gpu, fft_z2z_in_place, normalize_component_with,
 };
@@ -86,7 +89,7 @@ fn apply_momentum_step(
 impl Condensate<System3D1C> {
     pub(crate) fn ground_state_ssf2gpu(
         &mut self,
-        dt: f64,
+        mut dt: f64,
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
@@ -147,6 +150,13 @@ impl Condensate<System3D1C> {
             &self.gpu.state.stream,
             &self.gpu.state.blas,
         )?;
+
+        let mut residual_controller = convergence.map(ResidualController::new);
+        let mut status = if convergence.is_some() {
+            ConvergenceStatus::NotConverged
+        } else {
+            ConvergenceStatus::NotChecked
+        };
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
@@ -213,7 +223,50 @@ impl Condensate<System3D1C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            // TODO: Add convergence checker
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) && iter != max_iter {
+                continue;
+            }
+
+            let residual = self.gpu.residual_to_cpu(
+                self.imaginary_time,
+                self.comps.c1.mass_inv,
+                self.grid.n_inv,
+                self.comps.c1.target_unweighted_norm,
+                self.grid.y.n_pow,
+                self.grid.z.n_pow,
+            )?;
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    build_kinetic_operator_3d(
+                        (
+                            &self.gpu.grid.x.mom,
+                            &self.gpu.grid.y.mom,
+                            &self.gpu.grid.z.mom,
+                        ),
+                        (
+                            &mut kinetic_operator_x,
+                            &mut kinetic_operator_y,
+                            &mut kinetic_operator_z,
+                        ),
+                        dt,
+                        self.comps.c1.mass_inv,
+                        self.grid.n_inv,
+                        &self.gpu.state.stream,
+                        &self.gpu.state.kernels.build_kinetic_operator,
+                    )?;
+                }
+            }
         }
 
         // Needed since normalization is done at the first space step
@@ -228,6 +281,6 @@ impl Condensate<System3D1C> {
 
         self.sync_cpu()?;
 
-        Ok(ConvergenceStatus::NotChecked)
+        Ok(status)
     }
 }
