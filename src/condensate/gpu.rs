@@ -8,6 +8,7 @@ use cudarc::cublas::{CudaBlas, sys::cublasPointerMode_t};
 use cudarc::driver::{CudaContext, CudaStream, LaunchConfig};
 
 use crate::error::Result;
+use crate::numerics::ResidualQuantities;
 
 use self::kernels::KernelsGeneral;
 
@@ -28,6 +29,7 @@ pub(crate) struct GpuState {
     pub(crate) stream: Arc<CudaStream>,
     pub(crate) blas: CudaBlas,
     pub(crate) kernels: KernelsGeneral,
+    pub(crate) residual_quantities: ResidualQuantities,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
 }
@@ -57,12 +59,14 @@ impl GpuState {
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
         let kernels = KernelsGeneral::new(&context)?;
         let launch_config = Self::launch_config(n);
+        let residual_quantities = ResidualQuantities::new(&stream)?;
 
         Ok(Self {
             context,
             stream,
             blas,
             kernels,
+            residual_quantities,
             launch_config,
             sync: SyncState::Synced,
         })

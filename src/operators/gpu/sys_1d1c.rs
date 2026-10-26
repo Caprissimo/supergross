@@ -3,9 +3,7 @@ use cudarc::driver::PushKernelArg;
 
 use crate::condensate::gpu::GpuSystem1D1C;
 use crate::error::{Result, SupergrossError};
-use crate::numerics::{
-    ResidualWorkspaceGpu, compute_residual_gpu, fft_z2z_in_place, fft_z2z_into,
-};
+use crate::numerics::{compute_residual_gpu, fft_z2z_in_place, fft_z2z_into};
 
 impl GpuSystem1D1C {
     pub(crate) fn apply_gpe_operator_into(
@@ -67,7 +65,6 @@ impl GpuSystem1D1C {
         mass_inv: f64,
         n_inv: f64,
         target_unweighted_norm: f64,
-        residual_workspace_gpu: &mut ResidualWorkspaceGpu,
     ) -> Result<f64> {
         self.apply_gpe_operator_into(
             time,
@@ -80,13 +77,12 @@ impl GpuSystem1D1C {
             &self.comps.c1.psi,
             &mut self.comps.workspace,
             &self.comps.c1.unweighted_norm.slice(..),
-            residual_workspace_gpu,
-            &self.state,
+            &mut self.state,
         )?;
 
         let mut residual = [0.0_f64];
         self.state.stream.memcpy_dtoh(
-            &residual_workspace_gpu.residual(),
+            &self.state.residual_quantities.residual(),
             &mut residual[..],
         )?;
 

@@ -13,32 +13,32 @@ use crate::error::Result;
 use super::component_norm_unweighted_gpu;
 
 // Quantities are unweighted and unnormalized throughout
-// scalars: ||Hpsi||, <psi|Hpsi>, ||Hpsi - mu psi||, residual.
-pub(crate) struct ResidualWorkspaceGpu {
-    scalars: CudaSlice<f64>,
+// residual_quantities: ||Hpsi||, <psi|Hpsi>, ||Hpsi - mu psi||, residual.
+pub(crate) struct ResidualQuantities {
+    residual_quantities: CudaSlice<f64>,
 }
 
-impl ResidualWorkspaceGpu {
+impl ResidualQuantities {
     pub(crate) fn new(stream: &Arc<CudaStream>) -> Result<Self> {
         Ok(Self {
-            scalars: stream.alloc_zeros(4)?,
+            residual_quantities: stream.alloc_zeros(4)?,
         })
     }
 
     pub(crate) fn h_psi_norm_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.scalars.slice_mut(0..1)
+        self.residual_quantities.slice_mut(0..1)
     }
 
     pub(crate) fn overlap_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.scalars.slice_mut(1..2)
+        self.residual_quantities.slice_mut(1..2)
     }
 
     pub(crate) fn residual_norm_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.scalars.slice_mut(2..3)
+        self.residual_quantities.slice_mut(2..3)
     }
 
     pub(crate) fn residual(&self) -> CudaView<'_, f64> {
-        self.scalars.slice(3..4)
+        self.residual_quantities.slice(3..4)
     }
 }
 
@@ -46,15 +46,14 @@ pub(crate) fn compute_residual_gpu(
     psi: &CudaSlice<double2>,
     h_psi: &mut CudaSlice<double2>,
     unweighted_norm: &CudaView<'_, f64>,
-    workspace: &mut ResidualWorkspaceGpu,
-    state: &GpuState,
+    state: &mut GpuState,
 ) -> Result<()> {
     let n = psi.len();
 
     // ||Hpsi||
     component_norm_unweighted_gpu(
         h_psi,
-        &mut workspace.h_psi_norm_mut(),
+        &mut state.residual_quantities.h_psi_norm_mut(),
         n as i32,
         &state.stream,
         &state.blas,
@@ -63,7 +62,7 @@ pub(crate) fn compute_residual_gpu(
     {
         let (psi_ptr, _psi_guard) = psi.device_ptr(&state.stream);
         let (h_psi_ptr, _h_psi_guard) = h_psi.device_ptr(&state.stream);
-        let mut overlap = workspace.overlap_mut();
+        let mut overlap = state.residual_quantities.overlap_mut();
         let (overlap_ptr, _overlap_guard) =
             overlap.device_ptr_mut(&state.stream);
 
@@ -90,14 +89,14 @@ pub(crate) fn compute_residual_gpu(
             .arg(psi)
             .arg(&mut *h_psi)
             .arg(unweighted_norm)
-            .arg(&workspace.scalars)
+            .arg(&state.residual_quantities.residual_quantities)
             .launch(state.launch_config)?;
     }
 
     // ||Hpsi - mu psi||
     component_norm_unweighted_gpu(
         h_psi,
-        &mut workspace.residual_norm_mut(),
+        &mut state.residual_quantities.residual_norm_mut(),
         n as i32,
         &state.stream,
         &state.blas,
@@ -109,7 +108,7 @@ pub(crate) fn compute_residual_gpu(
             .stream
             .launch_builder(&state.kernels.relative_residual)
             .arg(unweighted_norm)
-            .arg(&mut workspace.scalars)
+            .arg(&mut state.residual_quantities.residual_quantities)
             .launch(LaunchConfig {
                 grid_dim: (1, 1, 1),
                 block_dim: (1, 1, 1),

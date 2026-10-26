@@ -14,8 +14,7 @@ use crate::ground_state::{
     ResidualDecision,
 };
 use crate::numerics::{
-    ResidualWorkspaceGpu, component_norm_unweighted_gpu, fft_z2z_in_place,
-    normalize_component_with,
+    component_norm_unweighted_gpu, fft_z2z_in_place, normalize_component_with,
 };
 use crate::operators::gpu::build_kinetic_operator_2d;
 use crate::system::System2D1C;
@@ -137,9 +136,6 @@ impl Condensate<System2D1C> {
         } else {
             ConvergenceStatus::NotChecked
         };
-        let mut residual_workspace_gpu = convergence
-            .map(|_| ResidualWorkspaceGpu::new(&self.gpu.state.stream))
-            .transpose()?;
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
@@ -208,15 +204,12 @@ impl Condensate<System2D1C> {
                 continue;
             }
 
-            let residual_workspace_gpu =
-                residual_workspace_gpu.as_mut().unwrap();
             let residual = self.gpu.residual_to_cpu(
                 self.imaginary_time,
                 self.comps.c1.mass_inv,
                 self.grid.n_inv,
                 self.comps.c1.target_unweighted_norm,
                 self.grid.y.n_pow,
-                residual_workspace_gpu,
             )?;
 
             match controller.observe(residual) {
