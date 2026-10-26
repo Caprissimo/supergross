@@ -28,6 +28,10 @@ name = "basic_1d1c_gpu"
 required-features = ["cuda"]
 
 [[example]]
+name = "basic_1d2c_gpu"
+required-features = ["cuda"]
+
+[[example]]
 name = "basic_2d1c_gpu"
 required-features = ["cuda"]
 

@@ -1,27 +1,28 @@
 use approx::assert_relative_eq;
 
 use supergross::{
-    ComponentId, Condensate, GroundStateMethod, ResidualConvergence, System1D2C,
+    ComponentId, Condensate, GroundStateMethod, ResidualConvergence,
+    System1D2C, closure,
 };
 
 #[test]
 fn ground_state_ssf2cpu() {
     let mut condensate =
         Condensate::<System1D2C>::new(7, 16.0, (1.0, 1.0), (1.0, 1.0)).unwrap();
-    condensate.set_trap(ComponentId::First, |x, _t| 0.5 * x * x);
-    condensate.set_trap(ComponentId::Second, |x, _t| 0.5 * x * x);
+    condensate.set_trap(ComponentId::First, closure!(|x, _t| 0.5 * x * x));
+    condensate.set_trap(ComponentId::Second, closure!(|x, _t| 0.5 * x * x));
 
     let g11 = 6.0;
     let g22 = 6.0;
     let g12 = 6.5484;
-    condensate
-        .set_interaction_potential(ComponentId::First, move |(n1, n2), _t| {
-            g11 * n1 + g12 * n2
-        });
-    condensate
-        .set_interaction_potential(ComponentId::Second, move |(n1, n2), _t| {
-            g22 * n2 + g12 * n1
-        });
+    condensate.set_interaction_potential(
+        ComponentId::First,
+        closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
+    );
+    condensate.set_interaction_potential(
+        ComponentId::Second,
+        closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
+    );
     condensate.set_interaction_energy_density(move |(n1, n2), _t| {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
     });

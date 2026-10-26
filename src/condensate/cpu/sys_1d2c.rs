@@ -5,6 +5,8 @@ use num_complex::Complex;
 
 use crate::components::{ComponentId, TwoComponents};
 use crate::condensate::Condensate;
+#[cfg(feature = "cuda")]
+use crate::condensate::gpu::GpuSystem1D2C;
 use crate::error::Result;
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component;
@@ -58,17 +60,21 @@ impl Condensate<System1D2C> {
             Array1::<Complex<f64>>::zeros(nx),
         );
 
+        #[cfg(feature = "cuda")]
+        let gpu = GpuSystem1D2C::new(&grid, &comps)?;
+
         Ok(Self {
             grid,
             comps,
             #[cfg(feature = "cuda")]
-            gpu: (),
+            gpu,
             ground_state_method: None,
             imaginary_time: 0.0,
             real_time: 0.0,
         })
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_trap<F>(&mut self, component: ComponentId, trap: F)
     where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
@@ -79,6 +85,7 @@ impl Condensate<System1D2C> {
         }
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_interaction_potential<F>(
         &mut self,
         component: ComponentId,

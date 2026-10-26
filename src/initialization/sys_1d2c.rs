@@ -16,6 +16,11 @@ impl Condensate<System1D2C> {
         F: Fn(f64) -> R + Sync,
         R: Into<Complex<f64>>,
     {
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+        #[cfg(feature = "cuda")]
+        self.gpu.state.dirty_cpu();
+
         let component = match component {
             ComponentId::First => &mut self.comps.c1,
             ComponentId::Second => &mut self.comps.c2,

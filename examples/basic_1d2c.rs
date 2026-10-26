@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use supergross::{
-    ComponentId, Condensate, GroundStateMethod, ResidualConvergence, System1D2C,
+    ComponentId, Condensate, GroundStateMethod, ResidualConvergence,
+    System1D2C, closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -20,26 +21,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (mass1, mass2),
     )?;
 
-    condensate.set_trap(ComponentId::First, |x, _t| {
-        let omega = 1.0;
-        0.5 * omega * omega * x * x
-    });
-    condensate.set_trap(ComponentId::Second, |x, _t| {
-        let omega = 1.0;
-        0.5 * omega * omega * x * x
-    });
+    condensate.set_trap(
+        ComponentId::First,
+        closure!(|x, _t| {
+            let omega = 1.0;
+            0.5 * omega * omega * x * x
+        }),
+    );
+    condensate.set_trap(
+        ComponentId::Second,
+        closure!(|x, _t| {
+            let omega = 1.0;
+            0.5 * omega * omega * x * x
+        }),
+    );
 
     let g11 = 6.0;
     let g22 = 6.0;
     let g12 = 6.5484;
-    condensate
-        .set_interaction_potential(ComponentId::First, move |(n1, n2), _t| {
-            g11 * n1 + g12 * n2
-        });
-    condensate
-        .set_interaction_potential(ComponentId::Second, move |(n1, n2), _t| {
-            g22 * n2 + g12 * n1
-        });
+    condensate.set_interaction_potential(
+        ComponentId::First,
+        closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
+    );
+    condensate.set_interaction_potential(
+        ComponentId::Second,
+        closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
+    );
     condensate.set_interaction_energy_density(move |(n1, n2), _t| {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
     });

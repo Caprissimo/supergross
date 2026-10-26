@@ -69,6 +69,11 @@ impl Condensate<System1D2C> {
         max_iter: usize,
         convergence: Option<ResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+        #[cfg(feature = "cuda")]
+        self.gpu.state.dirty_cpu();
+
         normalize_component(
             &mut self.comps.c1.psi,
             self.grid.x.spacing,

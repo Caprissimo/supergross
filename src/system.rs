@@ -4,7 +4,7 @@ use ndarray::{Ix1, Ix2, Ix3};
 
 use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
-use crate::condensate::gpu::{GpuSystem1D1C, GpuSystem2D1C};
+use crate::condensate::gpu::{GpuSystem1D1C, GpuSystem1D2C, GpuSystem2D1C};
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 
 pub trait System {
@@ -39,7 +39,7 @@ impl System for System1D2C {
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
 
     #[cfg(feature = "cuda")]
-    type Gpu = ();
+    type Gpu = GpuSystem1D2C;
 }
 
 impl System for System2D1C {
