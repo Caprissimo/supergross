@@ -1,7 +1,7 @@
 use approx::assert_relative_eq;
 
 use supergross::{
-    Condensate, GroundStateMethod, ResidualConvergence, System3D1C,
+    Condensate, GroundStateMethod, ResidualConvergence, System3D1C, closure,
 };
 
 #[test]
@@ -9,9 +9,10 @@ fn ground_state_ssf2cpu() {
     let mut condensate =
         Condensate::<System3D1C>::new((5, 5, 5), (16.0, 16.0, 16.0), 1.0, 1.0)
             .unwrap();
-    condensate.set_trap(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z));
+    condensate
+        .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
     let g = 12.5484;
-    condensate.set_interaction_potential(move |n, _t| g * n);
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
     condensate
         .initialize_psi(|(x, y, z)| {

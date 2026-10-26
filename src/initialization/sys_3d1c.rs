@@ -11,6 +11,9 @@ impl Condensate<System3D1C> {
         F: Fn((f64, f64, f64)) -> R + Sync,
         R: Into<Complex<f64>>,
     {
+        #[cfg(feature = "cuda")]
+        self.gpu.state.dirty_cpu();
+
         initialize_psi_3d(
             &mut self.comps.c1.psi,
             &self.grid.x.pos,

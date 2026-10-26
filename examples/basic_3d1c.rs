@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use supergross::{
-    Condensate, GroundStateMethod, ResidualConvergence, System3D1C,
+    Condensate, GroundStateMethod, ResidualConvergence, System3D1C, closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -22,13 +22,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mass,
     )?;
 
-    condensate.set_trap(|(x, y, z), _t| {
+    condensate.set_trap(closure!(|(x, y, z), _t| {
         let omega = 1.0;
         0.5 * omega * omega * (x * x + y * y + z * z)
-    });
+    }));
 
     let g = 12.5484;
-    condensate.set_interaction_potential(move |n, _t| g * n);
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
     condensate.set_interaction_energy_density(move |n, _t| 0.5 * g * n * n);
 
     condensate.initialize_psi(|(x, y, z)| {

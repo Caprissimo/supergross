@@ -2,6 +2,7 @@ mod kernels;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
+mod sys_3d1c;
 
 use std::sync::Arc;
 
@@ -16,6 +17,7 @@ use self::kernels::KernelsGeneral;
 pub(crate) use sys_1d1c::GpuSystem1D1C;
 pub(crate) use sys_1d2c::GpuSystem1D2C;
 pub(crate) use sys_2d1c::GpuSystem2D1C;
+pub(crate) use sys_3d1c::GpuSystem3D1C;
 
 const DEFAULT_BLOCK_SIZE: u32 = 256;
 
