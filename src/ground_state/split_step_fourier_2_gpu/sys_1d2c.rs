@@ -7,6 +7,7 @@ use cudarc::driver::{
 };
 use cudarc::nvrtc::compile_ptx;
 
+use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
@@ -227,7 +228,62 @@ impl Condensate<System1D2C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            // TODO: Implement convergence checker
+            let Some(controller) = residual_controller.as_mut() else {
+                continue;
+            };
+
+            if !controller.should_check(dt) && iter != max_iter {
+                continue;
+            }
+
+            let target_unweighted_norm = (
+                self.comps.c1.target_unweighted_norm,
+                self.comps.c2.target_unweighted_norm,
+            );
+            let residual1 = self.gpu.residual_to_cpu(
+                ComponentId::First,
+                self.imaginary_time,
+                self.comps.c1.mass_inv,
+                self.grid.n_inv,
+                target_unweighted_norm,
+            )?;
+            let residual2 = self.gpu.residual_to_cpu(
+                ComponentId::Second,
+                self.imaginary_time,
+                self.comps.c2.mass_inv,
+                self.grid.n_inv,
+                target_unweighted_norm,
+            )?;
+            let residual = residual1.max(residual2);
+
+            match controller.observe(residual) {
+                ResidualDecision::Continue => {}
+                ResidualDecision::Converged => {
+                    status = ConvergenceStatus::Converged;
+                    break;
+                }
+                ResidualDecision::ReduceStep { factor } => {
+                    dt *= factor;
+                    build_kinetic_operator_1d(
+                        &self.gpu.grid.x.mom,
+                        &mut kinetic_operator_c1,
+                        dt,
+                        self.comps.c1.mass_inv,
+                        self.grid.n_inv,
+                        &self.gpu.state.stream,
+                        &self.gpu.state.kernels.build_kinetic_operator,
+                    )?;
+                    build_kinetic_operator_1d(
+                        &self.gpu.grid.x.mom,
+                        &mut kinetic_operator_c2,
+                        dt,
+                        self.comps.c2.mass_inv,
+                        self.grid.n_inv,
+                        &self.gpu.state.stream,
+                        &self.gpu.state.kernels.build_kinetic_operator,
+                    )?;
+                }
+            }
         }
 
         // Needed since normalization is done at the first space step
