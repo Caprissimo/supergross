@@ -1,5 +1,5 @@
 use cudarc::cufft::FftDirection;
-use cudarc::driver::{CudaView, PushKernelArg};
+use cudarc::driver::PushKernelArg;
 
 use crate::condensate::gpu::GpuSystem1D1C;
 use crate::error::{Result, SupergrossError};
@@ -10,7 +10,6 @@ use crate::numerics::{
 impl GpuSystem1D1C {
     pub(crate) fn apply_gpe_operator_into(
         &mut self,
-        unweighted_norm: &CudaView<'_, f64>,
         time: f64,
         mass_inv: f64,
         n_inv: f64,
@@ -52,7 +51,7 @@ impl GpuSystem1D1C {
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.pos)
                 .arg(&time)
-                .arg(unweighted_norm)
+                .arg(&self.comps.c1.unweighted_norm)
                 .arg(&target_unweighted_norm)
                 .launch(self.state.launch_config)?;
         }
@@ -64,7 +63,6 @@ impl GpuSystem1D1C {
 impl GpuSystem1D1C {
     pub(crate) fn residual_to_cpu(
         &mut self,
-        unweighted_norm: &CudaView<'_, f64>,
         time: f64,
         mass_inv: f64,
         n_inv: f64,
@@ -72,7 +70,6 @@ impl GpuSystem1D1C {
         residual_workspace_gpu: &mut ResidualWorkspaceGpu,
     ) -> Result<f64> {
         self.apply_gpe_operator_into(
-            unweighted_norm,
             time,
             mass_inv,
             n_inv,
@@ -82,7 +79,7 @@ impl GpuSystem1D1C {
         compute_residual_gpu(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
-            unweighted_norm,
+            &self.comps.c1.unweighted_norm.slice(..),
             residual_workspace_gpu,
             &self.state,
         )?;

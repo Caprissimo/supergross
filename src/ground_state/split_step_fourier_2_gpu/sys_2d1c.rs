@@ -123,18 +123,13 @@ impl Condensate<System2D1C> {
             &self.gpu.state.kernels.build_kinetic_operator,
         )?;
 
-        let mut unweighted_norm =
-            self.gpu.state.stream.alloc_zeros::<f64>(1)?;
         component_norm_unweighted_gpu(
             &self.gpu.comps.c1.psi,
-            &mut unweighted_norm,
+            &mut self.gpu.comps.c1.unweighted_norm,
             self.grid.n as i32,
             &self.gpu.state.stream,
             &self.gpu.state.blas,
         )?;
-
-        let target_unweighted_norm =
-            (self.comps.c1.normalization / self.grid.dxdy).sqrt();
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
@@ -155,8 +150,8 @@ impl Condensate<System2D1C> {
                 &self.gpu.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                &unweighted_norm,
-                target_unweighted_norm,
+                &self.gpu.comps.c1.unweighted_norm,
+                self.comps.c1.target_unweighted_norm,
                 true,
                 self.grid.y.n_pow,
                 &self.gpu.state.stream,
@@ -181,8 +176,8 @@ impl Condensate<System2D1C> {
                 &self.gpu.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                &unweighted_norm,
-                target_unweighted_norm,
+                &self.gpu.comps.c1.unweighted_norm,
+                self.comps.c1.target_unweighted_norm,
                 false,
                 self.grid.y.n_pow,
                 &self.gpu.state.stream,
@@ -192,7 +187,7 @@ impl Condensate<System2D1C> {
 
             component_norm_unweighted_gpu(
                 &self.gpu.comps.c1.psi,
-                &mut unweighted_norm,
+                &mut self.gpu.comps.c1.unweighted_norm,
                 self.grid.n as i32,
                 &self.gpu.state.stream,
                 &self.gpu.state.blas,
@@ -216,11 +211,10 @@ impl Condensate<System2D1C> {
             let residual_workspace_gpu =
                 residual_workspace_gpu.as_mut().unwrap();
             let residual = self.gpu.residual_to_cpu(
-                &unweighted_norm.slice(..),
                 self.imaginary_time,
                 self.comps.c1.mass_inv,
                 self.grid.n_inv,
-                target_unweighted_norm,
+                self.comps.c1.target_unweighted_norm,
                 self.grid.y.n_pow,
                 residual_workspace_gpu,
             )?;
@@ -249,8 +243,8 @@ impl Condensate<System2D1C> {
         // Needed since normalization is done at the first space step
         normalize_component_with(
             &mut self.gpu.comps.c1.psi,
-            &unweighted_norm,
-            target_unweighted_norm,
+            &self.gpu.comps.c1.unweighted_norm,
+            self.comps.c1.target_unweighted_norm,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.normalize_component_with,
             self.gpu.state.launch_config,

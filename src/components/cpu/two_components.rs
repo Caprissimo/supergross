@@ -22,6 +22,7 @@ where
     pub(crate) fn new(
         (psi1, psi2): (Array<Complex<f64>, D>, Array<Complex<f64>, D>),
         (normalization1, normalization2): (f64, f64),
+        #[cfg(feature = "cuda")] measure: f64,
         (mass1, mass2): (f64, f64),
         (v_ext1, v_ext2): (Ext, Ext),
         (v_int1, v_int2): (Int, Int),
@@ -29,8 +30,24 @@ where
         workspace: Array<Complex<f64>, D>,
     ) -> Self {
         Self {
-            c1: Component::new(psi1, normalization1, mass1, v_ext1, v_int1),
-            c2: Component::new(psi2, normalization2, mass2, v_ext2, v_int2),
+            c1: Component::new(
+                psi1,
+                normalization1,
+                #[cfg(feature = "cuda")]
+                measure,
+                mass1,
+                v_ext1,
+                v_int1,
+            ),
+            c2: Component::new(
+                psi2,
+                normalization2,
+                #[cfg(feature = "cuda")]
+                measure,
+                mass2,
+                v_ext2,
+                v_int2,
+            ),
             e_int,
             workspace: Mutex::new(workspace),
         }

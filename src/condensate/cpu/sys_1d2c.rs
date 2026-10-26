@@ -49,6 +49,8 @@ impl Condensate<System1D2C> {
         let comps = TwoComponents::new(
             (psi1, psi2),
             (normalization1, normalization2),
+            #[cfg(feature = "cuda")]
+            grid.x.spacing,
             (mass1, mass2),
             (v_ext1, v_ext2),
             (v_int1, v_int2),

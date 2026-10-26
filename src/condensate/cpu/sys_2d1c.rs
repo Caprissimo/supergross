@@ -48,6 +48,8 @@ impl Condensate<System2D1C> {
         let comps = OneComponent::new(
             psi,
             normalization,
+            #[cfg(feature = "cuda")]
+            grid.dxdy,
             mass,
             v_ext,
             v_int,
