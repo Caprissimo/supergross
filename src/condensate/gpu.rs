@@ -20,6 +20,7 @@ use self::kernels::Kernels;
 pub trait SystemSpecGpu: System {
     const DIMENSION_SOURCE: &'static str;
     const OPERATOR_SOURCE: &'static str;
+    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str;
 }
 
 pub(crate) struct SystemGpu<S: System> {
@@ -32,11 +33,19 @@ impl<S: SystemSpecGpu> SystemGpu<S>
 where
     S::ComponentsGpu: ComponentsGpu<S::Components>,
 {
-    pub(crate) fn ensure_gpe_potential(&mut self) -> Result<()> {
+    pub(crate) fn ensure_gp_potential(&mut self) -> Result<()> {
         self.state
             .kernels
-            .ensure_gpe_potential(&self.state.context, || {
+            .ensure_gp_potential(&self.state.context, || {
                 self.comps.operator_source(S::OPERATOR_SOURCE)
+            })
+    }
+
+    pub(crate) fn ensure_split_step_fourier_2(&mut self) -> Result<()> {
+        self.state
+            .kernels
+            .ensure_split_step_fourier_2(&self.state.context, || {
+                self.comps.operator_source(S::SPLIT_STEP_FOURIER_2_SOURCE)
             })
     }
 }
@@ -52,6 +61,7 @@ where
                 .psi_dtoh(&mut self.comps, &self.gpu.state.stream)?;
             self.gpu.state.sync = SyncState::Synced;
         }
+
         Ok(())
     }
 
@@ -62,6 +72,7 @@ where
                 .psi_htod(&self.comps, &self.gpu.state.stream)?;
             self.gpu.state.sync = SyncState::Synced;
         }
+
         Ok(())
     }
 }

@@ -8,7 +8,7 @@ use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System1D2C;
 
 impl SystemGpu<System1D2C> {
-    pub(crate) fn apply_gpe_operator_into(
+    pub(crate) fn apply_gp_operator_into(
         &mut self,
         component: ComponentId,
         time: f64,
@@ -16,7 +16,7 @@ impl SystemGpu<System1D2C> {
         n_inv: f64,
         target_unweighted_norm: (f64, f64),
     ) -> Result<()> {
-        self.ensure_gpe_potential()?;
+        self.ensure_gp_potential()?;
 
         let selected = match component {
             ComponentId::First => &self.comps.c1,
@@ -54,7 +54,7 @@ impl SystemGpu<System1D2C> {
             self.state
                 .stream
                 .launch_builder(
-                    self.state.kernels.gpe_potential.as_ref().unwrap(),
+                    self.state.kernels.gp_potential.as_ref().unwrap(),
                 )
                 .arg(&self.comps.c1.psi)
                 .arg(&self.comps.c2.psi)

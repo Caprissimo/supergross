@@ -115,7 +115,7 @@ impl Condensate<System1D2C> {
             ComponentId::First => self.comps.c1.mass_inv,
             ComponentId::Second => self.comps.c2.mass_inv,
         };
-        self.gpu.apply_gpe_operator_into(
+        self.gpu.apply_gp_operator_into(
             component,
             time,
             mass_inv,

@@ -6,7 +6,7 @@ __INTERACTION_POTENTIAL_1__
 
 __INTERACTION_POTENTIAL_2__
 
-extern "C" __global__ void add_gpe_potential(
+extern "C" __global__ void add_gp_potential(
     const double2* psi1,
     const double2* psi2,
     double2* h_psi,

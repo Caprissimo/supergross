@@ -6,7 +6,7 @@ use crate::condensate::Condensate;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
-    pub(crate) fn apply_gpe_operator_into(
+    pub(crate) fn apply_gp_operator_into(
         &self,
         psi: &Array1<Complex<f64>>,
         h_psi: &mut Array1<Complex<f64>>,

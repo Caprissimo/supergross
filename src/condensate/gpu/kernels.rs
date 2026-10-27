@@ -5,13 +5,19 @@ use cudarc::nvrtc::compile_ptx;
 
 use crate::error::Result;
 
+pub(crate) struct SplitStepFourier2Kernels {
+    pub(crate) apply_position_step: CudaFunction,
+    pub(crate) apply_momentum_step: CudaFunction,
+}
+
 pub(crate) struct Kernels {
     pub(crate) normalize_component_with: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
     pub(crate) subtract_chemical_potential: CudaFunction,
     pub(crate) relative_residual: CudaFunction,
     pub(crate) apply_kinetic_operator: CudaFunction,
-    pub(crate) gpe_potential: Option<CudaFunction>,
+    pub(crate) gp_potential: Option<CudaFunction>,
+    pub(crate) split_step_fourier_2: Option<SplitStepFourier2Kernels>,
 }
 
 impl Kernels {
@@ -39,21 +45,46 @@ impl Kernels {
             relative_residual: module.load_function("relative_residual")?,
             apply_kinetic_operator: dimension_module
                 .load_function("apply_kinetic_operator")?,
-            gpe_potential: None,
+            gp_potential: None,
+            split_step_fourier_2: None,
         })
     }
 
-    pub(crate) fn ensure_gpe_potential(
+    pub(crate) fn ensure_gp_potential(
         &mut self,
         context: &Arc<CudaContext>,
         source: impl FnOnce() -> String,
     ) -> Result<()> {
-        if self.gpe_potential.is_none() {
+        if self.gp_potential.is_none() {
             let ptx = compile_ptx(source())?;
             let module = context.load_module(ptx)?;
-            self.gpe_potential =
-                Some(module.load_function("add_gpe_potential")?);
+            self.gp_potential = Some(module.load_function("add_gp_potential")?);
         }
+
         Ok(())
+    }
+
+    pub(crate) fn ensure_split_step_fourier_2(
+        &mut self,
+        context: &Arc<CudaContext>,
+        source: impl FnOnce() -> String,
+    ) -> Result<()> {
+        if self.split_step_fourier_2.is_none() {
+            let ptx = compile_ptx(source())?;
+            let module = context.load_module(ptx)?;
+            self.split_step_fourier_2 = Some(SplitStepFourier2Kernels {
+                apply_position_step: module
+                    .load_function("apply_position_step")?,
+                apply_momentum_step: module
+                    .load_function("apply_momentum_step")?,
+            });
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn invalidate_potentials(&mut self) {
+        self.gp_potential = None;
+        self.split_step_fourier_2 = None;
     }
 }

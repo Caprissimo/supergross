@@ -2,7 +2,7 @@ __TRAP_POTENTIAL__
 
 __INTERACTION_POTENTIAL__
 
-extern "C" __global__ void add_gpe_potential(
+extern "C" __global__ void add_gp_potential(
     const double2* psi,
     double2* h_psi,
     const double* x,

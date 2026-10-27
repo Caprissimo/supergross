@@ -5,7 +5,6 @@ use cudarc::cufft::{CudaFft, FftDirection};
 use cudarc::driver::{
     CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg,
 };
-use cudarc::nvrtc::compile_ptx;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -88,19 +87,16 @@ impl Condensate<System2D1C> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();
 
-        let template = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/kernels/ground_state/sys_2d1c.cu"
-        ));
-        let source = template
-            .replace("__TRAP_POTENTIAL__", &self.gpu.comps.c1.v_ext)
-            .replace("__INTERACTION_POTENTIAL__", &self.gpu.comps.c1.v_int);
-        let ptx = compile_ptx(source)?;
-        let module = self.gpu.state.context.load_module(ptx)?;
-        let apply_position_step_kernel =
-            module.load_function("apply_position_step")?;
-        let apply_momentum_step_kernel =
-            module.load_function("apply_momentum_step")?;
+        self.gpu.ensure_split_step_fourier_2()?;
+        let kernels = self
+            .gpu
+            .state
+            .kernels
+            .split_step_fourier_2
+            .as_ref()
+            .unwrap();
+        let apply_position_step_kernel = kernels.apply_position_step.clone();
+        let apply_momentum_step_kernel = kernels.apply_momentum_step.clone();
 
         let mut kinetic_operator_x = self
             .gpu

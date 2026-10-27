@@ -19,6 +19,10 @@ impl SystemSpecGpu for System1D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/sys_1d2c.cu"
     ));
+    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/ground_state/sys_1d2c.cu"
+    ));
 }
 
 impl SystemGpu<System1D2C> {
@@ -76,7 +80,7 @@ impl Condensate<System1D2C> {
             "__device__ double {name}(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.gpu.state.kernels.gpe_potential = None;
+        self.gpu.state.kernels.invalidate_potentials();
     }
 
     pub fn set_interaction_potential<F>(
@@ -100,7 +104,7 @@ impl Condensate<System1D2C> {
             "__device__ double {name}(double {}, double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], arguments[2], body,
         );
-        self.gpu.state.kernels.gpe_potential = None;
+        self.gpu.state.kernels.invalidate_potentials();
     }
 
     pub fn set_interaction_energy_density<F>(

@@ -75,7 +75,7 @@ impl Condensate<System1D1C> {
                 &self.gpu.state.blas,
             )?;
         }
-        self.gpu.apply_gpe_operator_into(
+        self.gpu.apply_gp_operator_into(
             time,
             self.comps.c1.mass_inv,
             self.grid.n_inv,
