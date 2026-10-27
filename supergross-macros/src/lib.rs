@@ -211,6 +211,41 @@ fn cuda_expression(
                 cuda_expression(&unary.expr, bindings, captures)?
             ));
         }
+        Expr::MethodCall(call) => {
+            let (function, argument_count) = match call
+                .method
+                .to_string()
+                .as_str()
+            {
+                "sin" => ("sin", 0),
+                "cos" => ("cos", 0),
+                "exp" => ("exp", 0),
+                "ln" => ("log", 0),
+                "sqrt" => ("sqrt", 0),
+                "abs" => ("fabs", 0),
+                "powf" => ("pow", 1),
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        &call.method,
+                        "only sin, cos, exp, ln, sqrt, abs, and powf are supported",
+                    ));
+                }
+            };
+            if call.turbofish.is_some() || call.args.len() != argument_count {
+                return Err(syn::Error::new_spanned(
+                    call,
+                    format!(
+                        "expected {argument_count} arguments without generic arguments"
+                    ),
+                ));
+            }
+            let mut arguments =
+                vec![cuda_expression(&call.receiver, bindings, captures)?];
+            for argument in &call.args {
+                arguments.push(cuda_expression(argument, bindings, captures)?);
+            }
+            return Ok(format!("{function}({})", arguments.join(", ")));
+        }
         Expr::Binary(binary) => {
             let op = match binary.op {
                 BinOp::Add(_) => "+",
@@ -234,6 +269,6 @@ fn cuda_expression(
     }
     Err(syn::Error::new_spanned(
         expr,
-        "expected a floating-point literal, scalar variable, arithmetic operation, or parenthesized expression",
+        "expected a floating-point literal, scalar variable, arithmetic operation, supported mathematical method call, or parenthesized expression",
     ))
 }
