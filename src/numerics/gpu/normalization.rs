@@ -3,10 +3,10 @@ use std::sync::Arc;
 use cudarc::cublas::{CudaBlas, sys as cublas_sys};
 use cudarc::cufft::sys::double2;
 use cudarc::driver::{
-    CudaFunction, CudaSlice, CudaStream, DevicePtr, DevicePtrMut, LaunchConfig,
-    PushKernelArg,
+    CudaSlice, CudaStream, DevicePtr, DevicePtrMut, PushKernelArg,
 };
 
+use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 
 // Computes the unweighted norm = sqrt(sum |psi|²) = sqrt(||psi||^2 / measure)
@@ -16,7 +16,6 @@ use crate::error::Result;
 pub(crate) fn component_norm_unweighted_gpu(
     psi: &CudaSlice<double2>,
     unweighted_norm: &mut impl DevicePtrMut<f64>,
-    n: i32,
     stream: &Arc<CudaStream>,
     blas: &CudaBlas,
 ) -> Result<()> {
@@ -26,7 +25,7 @@ pub(crate) fn component_norm_unweighted_gpu(
     unsafe {
         cublas_sys::cublasDznrm2_v2(
             *blas.handle(),
-            n,
+            psi.len() as i32,
             psi_ptr as *const cublas_sys::cuDoubleComplex,
             1,
             norm_ptr as *mut f64,
@@ -37,21 +36,26 @@ pub(crate) fn component_norm_unweighted_gpu(
     Ok(())
 }
 
-pub(crate) fn normalize_component_with(
+pub(crate) fn normalize_component_gpu(
     psi: &mut CudaSlice<double2>,
-    unweighted_norm: &CudaSlice<f64>,
     target_unweighted_norm: f64,
-    stream: &Arc<CudaStream>,
-    kernel: &CudaFunction,
-    config: LaunchConfig,
+    state: &mut StateGpu,
 ) -> Result<()> {
+    component_norm_unweighted_gpu(
+        psi,
+        &mut state.unweighted_norm,
+        &state.stream,
+        &state.blas,
+    )?;
+
     unsafe {
-        stream
-            .launch_builder(kernel)
+        state
+            .stream
+            .launch_builder(&state.kernels.normalize_component)
             .arg(psi)
-            .arg(unweighted_norm)
+            .arg(&state.unweighted_norm)
             .arg(&target_unweighted_norm)
-            .launch(config)?;
+            .launch(state.launch_config)?;
     }
 
     Ok(())

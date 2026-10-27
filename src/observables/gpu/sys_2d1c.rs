@@ -1,6 +1,5 @@
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::component_norm_unweighted_gpu;
 use crate::system::System2D1C;
 
 use super::super::Observables2D1C;
@@ -69,32 +68,18 @@ impl Condensate<System2D1C> {
         todo!("GPU norm_sqr is not implemented")
     }
 
-    pub(crate) fn residual_gpu(
-        &mut self,
-        time: f64,
-        compute_norm: bool,
-    ) -> Result<f64> {
-        if compute_norm {
-            component_norm_unweighted_gpu(
-                &self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.c1.unweighted_norm,
-                self.grid.n as i32,
-                &self.gpu.state.stream,
-                &self.gpu.state.blas,
-            )?;
-        }
+    pub(crate) fn residual_gpu(&mut self, time: f64) -> Result<f64> {
         self.gpu.apply_gp_operator_into(
             time,
             self.comps.c1.mass_inv,
             self.grid.n_inv,
-            self.comps.c1.target_unweighted_norm,
             self.grid.y.n_pow,
         )?;
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,
             &mut self.gpu.comps.workspace,
-            &self.gpu.comps.c1.unweighted_norm.slice(..),
+            self.comps.c1.target_unweighted_norm,
             &mut self.gpu.state,
         )
     }

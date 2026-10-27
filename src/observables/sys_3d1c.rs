@@ -222,7 +222,7 @@ impl Condensate<System3D1C> {
     pub fn residual(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(time, true);
+            return self.residual_gpu(time);
         }
         Ok(self.residual_cpu(time))
     }

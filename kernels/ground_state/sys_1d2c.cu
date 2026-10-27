@@ -11,25 +11,12 @@ extern "C" __global__ void apply_position_step(
     double2* psi2,
     const double* x,
     double step,
-    double time,
-    const double* unweighted_norm1,
-    const double* unweighted_norm2,
-    double target_unweighted_norm1,
-    double target_unweighted_norm2,
-    bool normalize
+    double time
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     double2 value1 = psi1[idx];
     double2 value2 = psi2[idx];
-    if (normalize) {
-        double factor1 = target_unweighted_norm1 / unweighted_norm1[0];
-        value1.x *= factor1;
-        value1.y *= factor1;
-        double factor2 = target_unweighted_norm2 / unweighted_norm2[0];
-        value2.x *= factor2;
-        value2.y *= factor2;
-    }
     double density1 = value1.x * value1.x + value1.y * value1.y;
     double density2 = value2.x * value2.x + value2.y * value2.y;
     double op1 = v_ext1(x[idx], time) + v_int1(density1, density2, time);

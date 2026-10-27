@@ -8,8 +8,6 @@ extern "C" __global__ void add_gp_potential(
     const double* x,
     const double* y,
     double time,
-    const double* unweighted_norm,
-    double target_unweighted_norm,
     unsigned int ny_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -17,9 +15,7 @@ extern "C" __global__ void add_gp_potential(
     unsigned int idx_y = idx & ((1u << ny_pow) - 1u);
 
     double2 value = psi[idx];
-    double factor = target_unweighted_norm / unweighted_norm[0];
-    double density = (value.x * value.x + value.y * value.y)
-        * factor * factor;
+    double density = value.x * value.x + value.y * value.y;
     double potential = v_ext(x[idx_x], y[idx_y], time) + v_int(density, time);
 
     h_psi[idx].x += potential * psi[idx].x;

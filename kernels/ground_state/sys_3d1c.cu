@@ -9,9 +9,6 @@ extern "C" __global__ void apply_position_step(
     const double* z,
     double step,
     double time,
-    const double* unweighted_norm,
-    double target_unweighted_norm,
-    bool normalize,
     unsigned int ny_pow,
     unsigned int nz_pow
 ) {
@@ -21,11 +18,6 @@ extern "C" __global__ void apply_position_step(
     unsigned int idx_z = idx & ((1u << nz_pow) - 1u);
 
     double2 value = psi[idx];
-    if (normalize) {
-        double factor = target_unweighted_norm / unweighted_norm[0];
-        value.x *= factor;
-        value.y *= factor;
-    }
     double density = value.x * value.x + value.y * value.y;
     double op = v_ext(x[idx_x], y[idx_y], z[idx_z], time) + v_int(density, time);
     op = exp(-step * op);

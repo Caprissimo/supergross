@@ -11,7 +11,7 @@ pub(crate) struct SplitStepFourier2Kernels {
 }
 
 pub(crate) struct Kernels {
-    pub(crate) normalize_component_with: CudaFunction,
+    pub(crate) normalize_component: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
     pub(crate) subtract_chemical_potential: CudaFunction,
     pub(crate) relative_residual: CudaFunction,
@@ -36,8 +36,7 @@ impl Kernels {
         let dimension_module = context.load_module(ptx)?;
 
         Ok(Self {
-            normalize_component_with: module
-                .load_function("normalize_component_with")?,
+            normalize_component: module.load_function("normalize_component")?,
             build_kinetic_operator: module
                 .load_function("build_kinetic_operator")?,
             subtract_chemical_potential: module

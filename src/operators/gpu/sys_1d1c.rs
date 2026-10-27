@@ -12,7 +12,6 @@ impl SystemGpu<System1D1C> {
         time: f64,
         mass_inv: f64,
         n_inv: f64,
-        target_unweighted_norm: f64,
     ) -> Result<()> {
         self.ensure_gp_potential()?;
 
@@ -52,8 +51,6 @@ impl SystemGpu<System1D1C> {
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.pos)
                 .arg(&time)
-                .arg(&self.comps.c1.unweighted_norm)
-                .arg(&target_unweighted_norm)
                 .launch(self.state.launch_config)?;
         }
 

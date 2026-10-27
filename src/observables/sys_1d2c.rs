@@ -200,7 +200,7 @@ impl Condensate<System1D2C> {
     ) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(component, time, true);
+            return self.residual_gpu(component, time);
         }
         Ok(self.residual_cpu(component, time))
     }

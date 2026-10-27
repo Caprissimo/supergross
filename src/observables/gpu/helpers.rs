@@ -11,7 +11,6 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::{Result, SupergrossError};
 use crate::numerics::component_norm_unweighted_gpu;
 
-// Quantities are unweighted and unnormalized throughout
 // residual_quantities: ||Hpsi||, <psi|Hpsi>, ||Hpsi - mu psi||, residual.
 pub(crate) struct ResidualQuantities {
     residual_quantities: CudaSlice<f64>,
@@ -44,16 +43,15 @@ impl ResidualQuantities {
 pub(super) fn compute_residual_gpu(
     psi: &CudaSlice<double2>,
     h_psi: &mut CudaSlice<double2>,
-    unweighted_norm: &CudaView<'_, f64>,
+    target_unweighted_norm: f64,
     state: &mut StateGpu,
 ) -> Result<f64> {
-    let n = psi.len();
+    let unweighted_norm_sqr = target_unweighted_norm * target_unweighted_norm;
 
     // ||Hpsi||
     component_norm_unweighted_gpu(
         h_psi,
         &mut state.residual_quantities.h_psi_norm_mut(),
-        n as i32,
         &state.stream,
         &state.blas,
     )?;
@@ -87,7 +85,7 @@ pub(super) fn compute_residual_gpu(
             .launch_builder(&state.kernels.subtract_chemical_potential)
             .arg(psi)
             .arg(&mut *h_psi)
-            .arg(unweighted_norm)
+            .arg(&unweighted_norm_sqr)
             .arg(&state.residual_quantities.residual_quantities)
             .launch(state.launch_config)?;
     }
@@ -96,7 +94,6 @@ pub(super) fn compute_residual_gpu(
     component_norm_unweighted_gpu(
         h_psi,
         &mut state.residual_quantities.residual_norm_mut(),
-        n as i32,
         &state.stream,
         &state.blas,
     )?;
@@ -106,7 +103,6 @@ pub(super) fn compute_residual_gpu(
         state
             .stream
             .launch_builder(&state.kernels.relative_residual)
-            .arg(unweighted_norm)
             .arg(&mut state.residual_quantities.residual_quantities)
             .launch(LaunchConfig {
                 grid_dim: (1, 1, 1),

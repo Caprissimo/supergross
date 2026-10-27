@@ -1,4 +1,4 @@
-extern "C" __global__ void normalize_component_with(
+extern "C" __global__ void normalize_component(
     double2* psi,
     const double* unweighted_norm,
     double target_unweighted_norm
@@ -27,13 +27,13 @@ extern "C" __global__ void build_kinetic_operator(
 extern "C" __global__ void subtract_chemical_potential(
     const double2* psi,
     double2* h_psi,
-    const double* unweighted_norm,
+    double unweighted_norm_sqr,
     const double* residual_quantities
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    double mu = residual_quantities[1] /
-        (unweighted_norm[0] * unweighted_norm[0]);
+    double mu = residual_quantities[1] / unweighted_norm_sqr;
+
     h_psi[idx].x -= mu * psi[idx].x;
     h_psi[idx].y -= mu * psi[idx].y;
 }
@@ -41,11 +41,9 @@ extern "C" __global__ void subtract_chemical_potential(
 // residual_quantities[0] = ||Hpsi||
 // residual_quantities[2] = ||Hpsi - mu psi||
 extern "C" __global__ void relative_residual(
-    const double* unweighted_norm,
     double* residual_quantities
 ) {
-    if (!isfinite(unweighted_norm[0]) || unweighted_norm[0] <= 0.0 ||
-        !isfinite(residual_quantities[0]) || !isfinite(residual_quantities[1]) ||
+    if (!isfinite(residual_quantities[0]) || !isfinite(residual_quantities[1]) ||
         !isfinite(residual_quantities[2])) {
         residual_quantities[3] = nan("");
     } else {

@@ -55,7 +55,6 @@ pub(crate) fn copy_psi_dtoh<D: Dimension>(
 
 pub(crate) struct ComponentGpu {
     pub(crate) psi: CudaSlice<double2>,
-    pub(crate) unweighted_norm: CudaSlice<f64>,
     pub(crate) v_ext: String,
     pub(crate) v_int: String,
 }
@@ -70,11 +69,6 @@ impl ComponentGpu {
         let mut psi = unsafe { stream.alloc::<double2>(comp.psi.len())? };
         copy_psi_htod(&comp.psi, &mut psi, stream)?;
 
-        Ok(Self {
-            psi,
-            unweighted_norm: stream.alloc_zeros(1)?,
-            v_ext,
-            v_int,
-        })
+        Ok(Self { psi, v_ext, v_int })
     }
 }

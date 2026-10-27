@@ -7,7 +7,7 @@ mod sys_3d1c;
 use std::sync::Arc;
 
 use cudarc::cublas::{CudaBlas, sys::cublasPointerMode_t};
-use cudarc::driver::{CudaContext, CudaStream, LaunchConfig};
+use cudarc::driver::{CudaContext, CudaSlice, CudaStream, LaunchConfig};
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
@@ -92,6 +92,7 @@ pub(crate) struct StateGpu {
     pub(crate) blas: CudaBlas,
     pub(crate) kernels: Kernels,
     pub(crate) residual_quantities: ResidualQuantities,
+    pub(crate) unweighted_norm: CudaSlice<f64>,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
 }
@@ -122,6 +123,7 @@ impl StateGpu {
         let kernels = Kernels::new(&context, S::DIMENSION_SOURCE)?;
         let launch_config = Self::launch_config(n);
         let residual_quantities = ResidualQuantities::new(&stream)?;
+        let unweighted_norm = stream.alloc_zeros(1)?;
 
         Ok(Self {
             context,
@@ -129,6 +131,7 @@ impl StateGpu {
             blas,
             kernels,
             residual_quantities,
+            unweighted_norm,
             launch_config,
             sync: SyncState::Synced,
         })

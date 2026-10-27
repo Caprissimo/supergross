@@ -12,7 +12,6 @@ impl SystemGpu<System3D1C> {
         time: f64,
         mass_inv: f64,
         n_inv: f64,
-        target_unweighted_norm: f64,
         ny_pow: u32,
         nz_pow: u32,
     ) -> Result<()> {
@@ -60,8 +59,6 @@ impl SystemGpu<System3D1C> {
                 .arg(&self.grid.y.pos)
                 .arg(&self.grid.z.pos)
                 .arg(&time)
-                .arg(&self.comps.c1.unweighted_norm)
-                .arg(&target_unweighted_norm)
                 .arg(&ny_pow)
                 .arg(&nz_pow)
                 .launch(self.state.launch_config)?;

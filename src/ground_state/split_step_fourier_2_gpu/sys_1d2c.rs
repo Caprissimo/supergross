@@ -13,9 +13,7 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     ResidualDecision,
 };
-use crate::numerics::{
-    component_norm_unweighted_gpu, fft_z2z_in_place, normalize_component_with,
-};
+use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
 use crate::operators::gpu::build_kinetic_operator_1d;
 use crate::system::System1D2C;
 
@@ -25,11 +23,6 @@ fn apply_position_step(
     x: &CudaSlice<f64>,
     step: f64,
     time: f64,
-    unweighted_norm1: &CudaSlice<f64>,
-    unweighted_norm2: &CudaSlice<f64>,
-    target_unweighted_norm1: f64,
-    target_unweighted_norm2: f64,
-    normalize: bool,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
     config: LaunchConfig,
@@ -42,11 +35,6 @@ fn apply_position_step(
             .arg(x)
             .arg(&step)
             .arg(&time)
-            .arg(unweighted_norm1)
-            .arg(unweighted_norm2)
-            .arg(&target_unweighted_norm1)
-            .arg(&target_unweighted_norm2)
-            .arg(&normalize)
             .launch(config)?;
     }
 
@@ -132,19 +120,15 @@ impl Condensate<System1D2C> {
             &self.gpu.state.kernels.build_kinetic_operator,
         )?;
 
-        component_norm_unweighted_gpu(
-            &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.c1.unweighted_norm,
-            self.grid.n as i32,
-            &self.gpu.state.stream,
-            &self.gpu.state.blas,
+        normalize_component_gpu(
+            &mut self.gpu.comps.c1.psi,
+            self.comps.c1.target_unweighted_norm,
+            &mut self.gpu.state,
         )?;
-        component_norm_unweighted_gpu(
-            &self.gpu.comps.c2.psi,
-            &mut self.gpu.comps.c2.unweighted_norm,
-            self.grid.n as i32,
-            &self.gpu.state.stream,
-            &self.gpu.state.blas,
+        normalize_component_gpu(
+            &mut self.gpu.comps.c2.psi,
+            self.comps.c2.target_unweighted_norm,
+            &mut self.gpu.state,
         )?;
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -163,11 +147,6 @@ impl Condensate<System1D2C> {
                 &self.gpu.grid.x.pos,
                 0.5 * dt,
                 midpoint,
-                &self.gpu.comps.c1.unweighted_norm,
-                &self.gpu.comps.c2.unweighted_norm,
-                self.comps.c1.target_unweighted_norm,
-                self.comps.c2.target_unweighted_norm,
-                true,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
@@ -190,29 +169,20 @@ impl Condensate<System1D2C> {
                 &self.gpu.grid.x.pos,
                 0.5 * dt,
                 midpoint,
-                &self.gpu.comps.c1.unweighted_norm,
-                &self.gpu.comps.c2.unweighted_norm,
-                self.comps.c1.target_unweighted_norm,
-                self.comps.c2.target_unweighted_norm,
-                false,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
             )?;
 
-            component_norm_unweighted_gpu(
-                &self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.c1.unweighted_norm,
-                self.grid.n as i32,
-                &self.gpu.state.stream,
-                &self.gpu.state.blas,
+            normalize_component_gpu(
+                &mut self.gpu.comps.c1.psi,
+                self.comps.c1.target_unweighted_norm,
+                &mut self.gpu.state,
             )?;
-            component_norm_unweighted_gpu(
-                &self.gpu.comps.c2.psi,
-                &mut self.gpu.comps.c2.unweighted_norm,
-                self.grid.n as i32,
-                &self.gpu.state.stream,
-                &self.gpu.state.blas,
+            normalize_component_gpu(
+                &mut self.gpu.comps.c2.psi,
+                self.comps.c2.target_unweighted_norm,
+                &mut self.gpu.state,
             )?;
 
             self.imaginary_time += dt;
@@ -230,16 +200,10 @@ impl Condensate<System1D2C> {
                 continue;
             }
 
-            let residual1 = self.residual_gpu(
-                ComponentId::First,
-                self.imaginary_time,
-                false,
-            )?;
-            let residual2 = self.residual_gpu(
-                ComponentId::Second,
-                self.imaginary_time,
-                false,
-            )?;
+            let residual1 =
+                self.residual_gpu(ComponentId::First, self.imaginary_time)?;
+            let residual2 =
+                self.residual_gpu(ComponentId::Second, self.imaginary_time)?;
             let residual = residual1.max(residual2);
 
             match controller.observe(residual) {
@@ -271,24 +235,6 @@ impl Condensate<System1D2C> {
                 }
             }
         }
-
-        // Needed since normalization is done at the first space step
-        normalize_component_with(
-            &mut self.gpu.comps.c1.psi,
-            &self.gpu.comps.c1.unweighted_norm,
-            self.comps.c1.target_unweighted_norm,
-            &self.gpu.state.stream,
-            &self.gpu.state.kernels.normalize_component_with,
-            self.gpu.state.launch_config,
-        )?;
-        normalize_component_with(
-            &mut self.gpu.comps.c2.psi,
-            &self.gpu.comps.c2.unweighted_norm,
-            self.comps.c2.target_unweighted_norm,
-            &self.gpu.state.stream,
-            &self.gpu.state.kernels.normalize_component_with,
-            self.gpu.state.launch_config,
-        )?;
 
         self.sync_cpu()?;
 
