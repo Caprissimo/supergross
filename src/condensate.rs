@@ -10,7 +10,7 @@ pub struct Condensate<S: System> {
     pub(crate) comps: S::Components,
 
     #[cfg(feature = "cuda")]
-    pub(crate) gpu: S::Gpu,
+    pub(crate) gpu: gpu::SystemGpu<S>,
 
     pub(crate) ground_state_method: Option<GroundStateMethod>,
 

@@ -9,15 +9,62 @@ use std::sync::Arc;
 use cudarc::cublas::{CudaBlas, sys::cublasPointerMode_t};
 use cudarc::driver::{CudaContext, CudaStream, LaunchConfig};
 
+use crate::components::ComponentsGpu;
+use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::numerics::ResidualQuantities;
+use crate::system::System;
 
-use self::kernels::KernelsGeneral;
+use self::kernels::Kernels;
 
-pub(crate) use sys_1d1c::GpuSystem1D1C;
-pub(crate) use sys_1d2c::GpuSystem1D2C;
-pub(crate) use sys_2d1c::GpuSystem2D1C;
-pub(crate) use sys_3d1c::GpuSystem3D1C;
+pub trait SystemSpecGpu: System {
+    const DIMENSION_SOURCE: &'static str;
+    const OPERATOR_SOURCE: &'static str;
+}
+
+pub(crate) struct SystemGpu<S: System> {
+    pub(crate) grid: S::GridGpu,
+    pub(crate) comps: S::ComponentsGpu,
+    pub(crate) state: StateGpu,
+}
+
+impl<S: SystemSpecGpu> SystemGpu<S>
+where
+    S::ComponentsGpu: ComponentsGpu<S::Components>,
+{
+    pub(crate) fn ensure_gpe_potential(&mut self) -> Result<()> {
+        self.state
+            .kernels
+            .ensure_gpe_potential(&self.state.context, || {
+                self.comps.operator_source(S::OPERATOR_SOURCE)
+            })
+    }
+}
+
+impl<S: SystemSpecGpu> Condensate<S>
+where
+    S::ComponentsGpu: ComponentsGpu<S::Components>,
+{
+    pub(crate) fn sync_cpu(&mut self) -> Result<()> {
+        if self.gpu.state.sync == SyncState::GpuNewer {
+            self.gpu
+                .comps
+                .psi_dtoh(&mut self.comps, &self.gpu.state.stream)?;
+            self.gpu.state.sync = SyncState::Synced;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn sync_gpu(&mut self) -> Result<()> {
+        if self.gpu.state.sync == SyncState::CpuNewer {
+            self.gpu
+                .comps
+                .psi_htod(&self.comps, &self.gpu.state.stream)?;
+            self.gpu.state.sync = SyncState::Synced;
+        }
+        Ok(())
+    }
+}
 
 const DEFAULT_BLOCK_SIZE: u32 = 256;
 
@@ -28,17 +75,17 @@ pub(crate) enum SyncState {
     GpuNewer,
 }
 
-pub(crate) struct GpuState {
+pub(crate) struct StateGpu {
     pub(crate) context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
     pub(crate) blas: CudaBlas,
-    pub(crate) kernels: KernelsGeneral,
+    pub(crate) kernels: Kernels,
     pub(crate) residual_quantities: ResidualQuantities,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
 }
 
-impl GpuState {
+impl StateGpu {
     pub(crate) fn launch_config(n: u32) -> LaunchConfig {
         let threads = DEFAULT_BLOCK_SIZE.min(n);
         LaunchConfig {
@@ -56,12 +103,12 @@ impl GpuState {
         self.sync = SyncState::GpuNewer;
     }
 
-    pub(crate) fn new(n: u32) -> Result<Self> {
+    pub(crate) fn new<S: SystemSpecGpu>(n: u32) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
         let blas = CudaBlas::new(stream.clone())?;
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
-        let kernels = KernelsGeneral::new(&context)?;
+        let kernels = Kernels::new(&context, S::DIMENSION_SOURCE)?;
         let launch_config = Self::launch_config(n);
         let residual_quantities = ResidualQuantities::new(&stream)?;
 

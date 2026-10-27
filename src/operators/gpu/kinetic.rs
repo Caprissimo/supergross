@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use cudarc::driver::{CudaFunction, CudaSlice, CudaStream, PushKernelArg};
 
-use crate::condensate::gpu::GpuState;
+use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 
 pub(crate) fn build_kinetic_operator_1d(
@@ -14,7 +14,7 @@ pub(crate) fn build_kinetic_operator_1d(
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
 ) -> Result<()> {
-    let config = GpuState::launch_config(p.len() as u32);
+    let config = StateGpu::launch_config(p.len() as u32);
     unsafe {
         stream
             .launch_builder(kernel)

@@ -2,11 +2,12 @@ use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::components::ComponentId;
-use crate::condensate::gpu::GpuSystem1D2C;
+use crate::condensate::gpu::SystemGpu;
 use crate::error::{Result, SupergrossError};
 use crate::numerics::{compute_residual_gpu, fft_z2z_in_place, fft_z2z_into};
+use crate::system::System1D2C;
 
-impl GpuSystem1D2C {
+impl SystemGpu<System1D2C> {
     pub(crate) fn apply_gpe_operator_into(
         &mut self,
         component: ComponentId,
@@ -34,7 +35,7 @@ impl GpuSystem1D2C {
         unsafe {
             self.state
                 .stream
-                .launch_builder(&self.kernels.apply_kinetic_operator)
+                .launch_builder(&self.state.kernels.apply_kinetic_operator)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&mass_inv)
@@ -52,7 +53,9 @@ impl GpuSystem1D2C {
         unsafe {
             self.state
                 .stream
-                .launch_builder(self.kernels.gpe_potential.as_ref().unwrap())
+                .launch_builder(
+                    self.state.kernels.gpe_potential.as_ref().unwrap(),
+                )
                 .arg(&self.comps.c1.psi)
                 .arg(&self.comps.c2.psi)
                 .arg(&mut self.comps.workspace)
@@ -70,7 +73,7 @@ impl GpuSystem1D2C {
     }
 }
 
-impl GpuSystem1D2C {
+impl SystemGpu<System1D2C> {
     pub(crate) fn residual_to_cpu(
         &mut self,
         component: ComponentId,

@@ -6,7 +6,7 @@ use num_complex::Complex;
 use crate::components::OneComponent;
 use crate::condensate::Condensate;
 #[cfg(feature = "cuda")]
-use crate::condensate::gpu::GpuSystem1D1C;
+use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component;
@@ -49,7 +49,7 @@ impl Condensate<System1D1C> {
         );
 
         #[cfg(feature = "cuda")]
-        let gpu = GpuSystem1D1C::new(&grid, &comps)?;
+        let gpu = SystemGpu::<System1D1C>::new(&grid, &comps)?;
 
         Ok(Self {
             grid,

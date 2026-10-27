@@ -7,9 +7,10 @@ use ndarray::Dimension;
 use crate::error::Result;
 
 use super::super::cpu::OneComponent;
-use super::component::ComponentGpu;
+use super::ComponentsGpu;
+use super::component::{ComponentGpu, copy_psi_dtoh, copy_psi_htod};
 
-pub(crate) struct OneComponentGpu {
+pub struct OneComponentGpu {
     pub(crate) c1: ComponentGpu,
     pub(crate) workspace: CudaSlice<double2>,
 }
@@ -25,5 +26,31 @@ impl OneComponentGpu {
             c1: ComponentGpu::new(&comps.c1, v_ext, v_int, stream)?,
             workspace: stream.alloc_zeros(comps.c1.psi.len())?,
         })
+    }
+}
+
+impl<D: Dimension, Ext, Int> ComponentsGpu<OneComponent<D, Ext, Int>>
+    for OneComponentGpu
+{
+    fn psi_htod(
+        &mut self,
+        comps: &OneComponent<D, Ext, Int>,
+        stream: &Arc<CudaStream>,
+    ) -> Result<()> {
+        copy_psi_htod(&comps.c1.psi, &mut self.c1.psi, stream)
+    }
+
+    fn psi_dtoh(
+        &self,
+        comps: &mut OneComponent<D, Ext, Int>,
+        stream: &Arc<CudaStream>,
+    ) -> Result<()> {
+        copy_psi_dtoh(&self.c1.psi, &mut comps.c1.psi, stream)
+    }
+
+    fn operator_source(&self, template: &str) -> String {
+        template
+            .replace("__TRAP_POTENTIAL__", &self.c1.v_ext)
+            .replace("__INTERACTION_POTENTIAL__", &self.c1.v_int)
     }
 }

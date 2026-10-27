@@ -7,9 +7,10 @@ use ndarray::Dimension;
 use crate::error::Result;
 
 use super::super::cpu::TwoComponents;
-use super::component::ComponentGpu;
+use super::ComponentsGpu;
+use super::component::{ComponentGpu, copy_psi_dtoh, copy_psi_htod};
 
-pub(crate) struct TwoComponentsGpu {
+pub struct TwoComponentsGpu {
     pub(crate) c1: ComponentGpu,
     pub(crate) c2: ComponentGpu,
     pub(crate) workspace: CudaSlice<double2>,
@@ -27,5 +28,35 @@ impl TwoComponentsGpu {
             c2: ComponentGpu::new(&comps.c2, v_ext2, v_int2, stream)?,
             workspace: stream.alloc_zeros(comps.c1.psi.len())?,
         })
+    }
+}
+
+impl<D: Dimension, Ext, Int> ComponentsGpu<TwoComponents<D, Ext, Int>>
+    for TwoComponentsGpu
+{
+    fn psi_htod(
+        &mut self,
+        comps: &TwoComponents<D, Ext, Int>,
+        stream: &Arc<CudaStream>,
+    ) -> Result<()> {
+        copy_psi_htod(&comps.c1.psi, &mut self.c1.psi, stream)?;
+        copy_psi_htod(&comps.c2.psi, &mut self.c2.psi, stream)
+    }
+
+    fn psi_dtoh(
+        &self,
+        comps: &mut TwoComponents<D, Ext, Int>,
+        stream: &Arc<CudaStream>,
+    ) -> Result<()> {
+        copy_psi_dtoh(&self.c1.psi, &mut comps.c1.psi, stream)?;
+        copy_psi_dtoh(&self.c2.psi, &mut comps.c2.psi, stream)
+    }
+
+    fn operator_source(&self, template: &str) -> String {
+        template
+            .replace("__TRAP_POTENTIAL_1__", &self.c1.v_ext)
+            .replace("__INTERACTION_POTENTIAL_1__", &self.c1.v_int)
+            .replace("__TRAP_POTENTIAL_2__", &self.c2.v_ext)
+            .replace("__INTERACTION_POTENTIAL_2__", &self.c2.v_int)
     }
 }

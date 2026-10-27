@@ -4,17 +4,19 @@ use ndarray::{Ix1, Ix2, Ix3};
 
 use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
-use crate::condensate::gpu::{
-    GpuSystem1D1C, GpuSystem1D2C, GpuSystem2D1C, GpuSystem3D1C,
-};
+use crate::components::{OneComponentGpu, TwoComponentsGpu};
 use crate::grid::{Grid1D, Grid2D, Grid3D};
+#[cfg(feature = "cuda")]
+use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
 
 pub trait System {
     type Grid;
     type Components;
 
     #[cfg(feature = "cuda")]
-    type Gpu;
+    type GridGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu;
 }
 
 pub struct System1D1C;
@@ -33,7 +35,9 @@ impl System for System1D1C {
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
 
     #[cfg(feature = "cuda")]
-    type Gpu = GpuSystem1D1C;
+    type GridGpu = Grid1DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = OneComponentGpu;
 }
 
 impl System for System1D2C {
@@ -41,7 +45,9 @@ impl System for System1D2C {
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
 
     #[cfg(feature = "cuda")]
-    type Gpu = GpuSystem1D2C;
+    type GridGpu = Grid1DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = TwoComponentsGpu;
 }
 
 impl System for System2D1C {
@@ -49,7 +55,9 @@ impl System for System2D1C {
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
 
     #[cfg(feature = "cuda")]
-    type Gpu = GpuSystem2D1C;
+    type GridGpu = Grid2DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = OneComponentGpu;
 }
 
 impl System for System3D1C {
@@ -57,5 +65,7 @@ impl System for System3D1C {
     type Components = OneComponent<Ix3, Trap3D, Interaction1C>;
 
     #[cfg(feature = "cuda")]
-    type Gpu = GpuSystem3D1C;
+    type GridGpu = Grid3DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = OneComponentGpu;
 }

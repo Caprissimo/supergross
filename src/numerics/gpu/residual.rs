@@ -7,7 +7,7 @@ use cudarc::driver::{
     LaunchConfig, PushKernelArg,
 };
 
-use crate::condensate::gpu::GpuState;
+use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 
 use super::component_norm_unweighted_gpu;
@@ -46,7 +46,7 @@ pub(crate) fn compute_residual_gpu(
     psi: &CudaSlice<double2>,
     h_psi: &mut CudaSlice<double2>,
     unweighted_norm: &CudaView<'_, f64>,
-    state: &mut GpuState,
+    state: &mut StateGpu,
 ) -> Result<()> {
     let n = psi.len();
 
