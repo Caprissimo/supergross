@@ -40,12 +40,16 @@ impl SystemGpu<System1D2C> {
         let v_int2 =
             "__device__ double v_int2(double n1, double n2, double t) { return 0.0; }"
                 .into();
+        let e_int =
+            "__device__ double e_int(double n1, double n2, double t) { return 0.0; }"
+                .into();
         Ok(Self {
             grid: Grid1DGpu::new(grid, &state.stream)?,
             comps: TwoComponentsGpu::new(
                 comps,
                 (v_ext1, v_ext2),
                 (v_int1, v_int2),
+                e_int,
                 &state.stream,
             )?,
             state,
@@ -97,5 +101,19 @@ impl Condensate<System1D2C> {
             arguments[0], arguments[1], arguments[2], body,
         );
         self.gpu.state.kernels.gpe_potential = None;
+    }
+
+    pub fn set_interaction_energy_density<F>(
+        &mut self,
+        interaction_energy_density: Closure<F>,
+    ) where
+        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
+    {
+        let (cpu, arguments, body) = interaction_energy_density.into_parts();
+        self.comps.e_int = Arc::new(cpu);
+        self.gpu.comps.e_int = format!(
+            "__device__ double e_int(double {}, double {}, double {}) {{ {} }}",
+            arguments[0], arguments[1], arguments[2], body,
+        );
     }
 }

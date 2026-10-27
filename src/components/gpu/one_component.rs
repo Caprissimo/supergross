@@ -12,6 +12,7 @@ use super::component::{ComponentGpu, copy_psi_dtoh, copy_psi_htod};
 
 pub struct OneComponentGpu {
     pub(crate) c1: ComponentGpu,
+    pub(crate) e_int: String,
     pub(crate) workspace: CudaSlice<double2>,
 }
 
@@ -20,10 +21,12 @@ impl OneComponentGpu {
         comps: &OneComponent<D, Ext, Int>,
         v_ext: String,
         v_int: String,
+        e_int: String,
         stream: &Arc<CudaStream>,
     ) -> Result<Self> {
         Ok(Self {
             c1: ComponentGpu::new(&comps.c1, v_ext, v_int, stream)?,
+            e_int,
             workspace: stream.alloc_zeros(comps.c1.psi.len())?,
         })
     }

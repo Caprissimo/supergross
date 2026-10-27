@@ -103,6 +103,7 @@ impl Condensate<System1D2C> {
         }
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_interaction_energy_density<F>(
         &mut self,
         interaction_energy_density: F,

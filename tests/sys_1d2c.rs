@@ -23,9 +23,9 @@ fn ground_state_ssf2cpu() {
         ComponentId::Second,
         closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
     );
-    condensate.set_interaction_energy_density(move |(n1, n2), _t| {
+    condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
-    });
+    }));
 
     condensate
         .initialize_psi(ComponentId::First, |x| (-0.5 * 0.4 * x * x).exp())
@@ -88,9 +88,9 @@ fn ground_state_ssf2gpu() {
         ComponentId::Second,
         closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
     );
-    condensate.set_interaction_energy_density(move |(n1, n2), _t| {
+    condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
-    });
+    }));
 
     condensate
         .initialize_psi(ComponentId::First, |x| (-0.5 * 0.4 * x * x).exp())

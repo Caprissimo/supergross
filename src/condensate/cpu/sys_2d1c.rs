@@ -87,6 +87,7 @@ impl Condensate<System2D1C> {
         self.comps.c1.v_int = Arc::new(interaction_potential);
     }
 
+    #[cfg(not(feature = "cuda"))]
     pub fn set_interaction_energy_density<F>(
         &mut self,
         interaction_energy_density: F,
