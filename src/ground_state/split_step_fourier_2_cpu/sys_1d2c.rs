@@ -169,9 +169,9 @@ impl Condensate<System1D2C> {
             }
 
             let residual1 =
-                self.residual(ComponentId::First, self.imaginary_time);
+                self.residual_cpu(ComponentId::First, self.imaginary_time);
             let residual2 =
-                self.residual(ComponentId::Second, self.imaginary_time);
+                self.residual_cpu(ComponentId::Second, self.imaginary_time);
             let residual = residual1.max(residual2);
 
             match controller.observe(residual) {

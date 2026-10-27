@@ -236,23 +236,15 @@ impl Condensate<System1D2C> {
                 continue;
             }
 
-            let target_unweighted_norm = (
-                self.comps.c1.target_unweighted_norm,
-                self.comps.c2.target_unweighted_norm,
-            );
-            let residual1 = self.gpu.residual_to_cpu(
+            let residual1 = self.residual_gpu(
                 ComponentId::First,
                 self.imaginary_time,
-                self.comps.c1.mass_inv,
-                self.grid.n_inv,
-                target_unweighted_norm,
+                false,
             )?;
-            let residual2 = self.gpu.residual_to_cpu(
+            let residual2 = self.residual_gpu(
                 ComponentId::Second,
                 self.imaginary_time,
-                self.comps.c2.mass_inv,
-                self.grid.n_inv,
-                target_unweighted_norm,
+                false,
             )?;
             let residual = residual1.max(residual2);
 

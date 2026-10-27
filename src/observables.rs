@@ -1,13 +1,38 @@
-mod helpers;
-mod one_dimension;
+mod cpu;
+#[cfg(feature = "cuda")]
+mod gpu;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
 mod sys_3d1c;
-mod three_dimensions;
-mod two_dimensions;
+
+use crate::condensate::Condensate;
+use crate::system::System;
+
+#[cfg(feature = "cuda")]
+pub(crate) use gpu::ResidualQuantities;
 
 pub use sys_1d1c::Observables1D1C;
 pub use sys_1d2c::{ComponentObservables1D, Observables1D2C};
 pub use sys_2d1c::Observables2D1C;
 pub use sys_3d1c::Observables3D1C;
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum ObservablesBackend {
+    #[default]
+    Cpu,
+    #[cfg(feature = "cuda")]
+    Gpu,
+    Auto,
+}
+
+impl<S: System> Condensate<S> {
+    pub fn set_observables_backend(&mut self, backend: ObservablesBackend) {
+        #[cfg(feature = "cuda")]
+        {
+            self.observables_backend = backend;
+        }
+        #[cfg(not(feature = "cuda"))]
+        let _ = backend;
+    }
+}

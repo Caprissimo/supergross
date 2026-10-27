@@ -12,7 +12,7 @@ use cudarc::driver::{CudaContext, CudaStream, LaunchConfig};
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::ResidualQuantities;
+use crate::observables::ResidualQuantities;
 use crate::system::System;
 
 use self::kernels::Kernels;

@@ -231,14 +231,7 @@ impl Condensate<System3D1C> {
                 continue;
             }
 
-            let residual = self.gpu.residual_to_cpu(
-                self.imaginary_time,
-                self.comps.c1.mass_inv,
-                self.grid.n_inv,
-                self.comps.c1.target_unweighted_norm,
-                self.grid.y.n_pow,
-                self.grid.z.n_pow,
-            )?;
+            let residual = self.residual_gpu(self.imaginary_time, false)?;
 
             match controller.observe(residual) {
                 ResidualDecision::Continue => {}

@@ -12,6 +12,9 @@ pub struct Condensate<S: System> {
     #[cfg(feature = "cuda")]
     pub(crate) gpu: gpu::SystemGpu<S>,
 
+    #[cfg(feature = "cuda")]
+    pub(crate) observables_backend: crate::observables::ObservablesBackend,
+
     pub(crate) ground_state_method: Option<GroundStateMethod>,
 
     pub(crate) imaginary_time: f64,

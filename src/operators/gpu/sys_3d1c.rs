@@ -2,8 +2,8 @@ use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::condensate::gpu::SystemGpu;
-use crate::error::{Result, SupergrossError};
-use crate::numerics::{compute_residual_gpu, fft_z2z_in_place, fft_z2z_into};
+use crate::error::Result;
+use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System3D1C;
 
 impl SystemGpu<System3D1C> {
@@ -68,47 +68,5 @@ impl SystemGpu<System3D1C> {
         }
 
         Ok(())
-    }
-}
-
-impl SystemGpu<System3D1C> {
-    pub(crate) fn residual_to_cpu(
-        &mut self,
-        time: f64,
-        mass_inv: f64,
-        n_inv: f64,
-        target_unweighted_norm: f64,
-        ny_pow: u32,
-        nz_pow: u32,
-    ) -> Result<f64> {
-        self.apply_gpe_operator_into(
-            time,
-            mass_inv,
-            n_inv,
-            target_unweighted_norm,
-            ny_pow,
-            nz_pow,
-        )?;
-
-        compute_residual_gpu(
-            &self.comps.c1.psi,
-            &mut self.comps.workspace,
-            &self.comps.c1.unweighted_norm.slice(..),
-            &mut self.state,
-        )?;
-
-        let mut residual = [0.0_f64];
-        self.state.stream.memcpy_dtoh(
-            &self.state.residual_quantities.residual(),
-            &mut residual[..],
-        )?;
-
-        if !residual[0].is_finite() {
-            return Err(SupergrossError::ResidualComputationFailed {
-                reason: "computed residual is not finite",
-            });
-        }
-
-        Ok(residual[0])
     }
 }

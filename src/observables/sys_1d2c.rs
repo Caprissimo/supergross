@@ -1,12 +1,8 @@
 use std::fmt;
 
-use ndarray::Zip;
-
-use super::helpers::{ComponentPositionEnergy, compute_residual};
-use super::one_dimension::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
-use crate::numerics::{component_norm_sqr, integrate_map, integrate_map2};
+use crate::error::Result;
 use crate::system::System1D2C;
 
 #[derive(Debug, Clone, Copy)]
@@ -88,305 +84,124 @@ impl fmt::Display for Observables1D2C {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy)]
-struct ComponentPositionQuantities {
-    energy: ComponentPositionEnergy,
-    moments: PositionMoments,
-}
-
-impl ComponentPositionQuantities {
-    fn merge(&mut self, other: Self) {
-        self.energy.merge(other.energy);
-        self.moments.merge(other.moments);
-    }
-
-    fn scale(&mut self, weight: f64) {
-        self.energy.scale(weight);
-        self.moments.scale(weight);
-    }
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-struct PositionQuantities {
-    component1: ComponentPositionQuantities,
-    component2: ComponentPositionQuantities,
-    interaction_energy: f64,
-}
-
-fn component_observables(
-    position: ComponentPositionQuantities,
-    momentum: MomentumQuantities,
-    mass_inv: f64,
-    residual: f64,
-) -> ComponentObservables1D {
-    let kinetic_energy = 0.5 * mass_inv * momentum.momentum_sqr_integral;
-    let norm_sqr = position.moments.norm_sqr;
-
-    ComponentObservables1D {
-        kinetic_energy,
-        trap_energy: position.energy.trap,
-        chemical_potential: (kinetic_energy
-            + position.energy.trap
-            + position.energy.interaction_potential)
-            / norm_sqr,
-        position: position.moments.x / norm_sqr,
-        position_sqr: position.moments.x_sqr / norm_sqr,
-        momentum: momentum.momentum_integral / momentum.norm_sqr,
-        momentum_sqr: momentum.momentum_sqr_integral / momentum.norm_sqr,
-        norm_sqr,
-        residual,
-    }
-}
-
 impl Condensate<System1D2C> {
-    pub fn observables(&self, time: f64) -> Observables1D2C {
-        let position = self.position_quantities(time);
-        let momentum1 = self.momentum_quantities(ComponentId::First);
-        let momentum2 = self.momentum_quantities(ComponentId::Second);
-        let residual1 = self.residual(ComponentId::First, time);
-        let residual2 = self.residual(ComponentId::Second, time);
-        let component1 = component_observables(
-            position.component1,
-            momentum1,
-            self.comps.c1.mass_inv,
-            residual1,
-        );
-        let component2 = component_observables(
-            position.component2,
-            momentum2,
-            self.comps.c2.mass_inv,
-            residual2,
-        );
-
-        Observables1D2C {
-            total_energy: component1.kinetic_energy
-                + component2.kinetic_energy
-                + component1.trap_energy
-                + component2.trap_energy
-                + position.interaction_energy,
-            interaction_energy: position.interaction_energy,
-            component1,
-            component2,
+    pub fn observables(&mut self, time: f64) -> Result<Observables1D2C> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.observables_gpu(time);
         }
+        Ok(self.observables_cpu(time))
     }
 
-    pub fn kinetic_energy(&self, component: ComponentId) -> f64 {
-        let mass_inv = match component {
-            ComponentId::First => self.comps.c1.mass_inv,
-            ComponentId::Second => self.comps.c2.mass_inv,
-        };
-        0.5 * mass_inv
-            * self.momentum_quantities(component).momentum_sqr_integral
+    pub fn kinetic_energy(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.kinetic_energy_gpu(component);
+        }
+        Ok(self.kinetic_energy_cpu(component))
     }
 
-    pub fn trap_energy(&self, component: ComponentId, time: f64) -> f64 {
-        let selected = match component {
-            ComponentId::First => &self.comps.c1,
-            ComponentId::Second => &self.comps.c2,
-        };
-        integrate_map(&selected.psi, self.grid.x.spacing, |i, psi_i| {
-            (selected.v_ext)(self.grid.x.pos[i], time) * psi_i.norm_sqr()
-        })
+    pub fn trap_energy(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.trap_energy_gpu(component, time);
+        }
+        Ok(self.trap_energy_cpu(component, time))
     }
 
-    pub fn interaction_energy(&self, time: f64) -> f64 {
-        integrate_map2(
-            &self.comps.c1.psi,
-            &self.comps.c2.psi,
-            self.grid.x.spacing,
-            |_, psi1_i, psi2_i| {
-                (self.comps.e_int)((psi1_i.norm_sqr(), psi2_i.norm_sqr()), time)
-            },
-        )
+    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_energy_gpu(time);
+        }
+        Ok(self.interaction_energy_cpu(time))
     }
 
     pub fn interaction_potential_integral(
-        &self,
+        &mut self,
         component: ComponentId,
         time: f64,
-    ) -> f64 {
-        let (selected, other) = match component {
-            ComponentId::First => (&self.comps.c1, &self.comps.c2),
-            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
-        };
-        integrate_map2(
-            &selected.psi,
-            &other.psi,
-            self.grid.x.spacing,
-            |_, selected_i, other_i| {
-                let selected_density = selected_i.norm_sqr();
-                let other_density = other_i.norm_sqr();
-                let densities = match component {
-                    ComponentId::First => (selected_density, other_density),
-                    ComponentId::Second => (other_density, selected_density),
-                };
-                (selected.v_int)(densities, time) * selected_density
-            },
-        )
+    ) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_potential_integral_gpu(component, time);
+        }
+        Ok(self.interaction_potential_integral_cpu(component, time))
     }
 
-    pub fn total_energy(&self, time: f64) -> f64 {
-        let position = self.position_quantities(time);
-        let momentum1 = self.momentum_quantities(ComponentId::First);
-        let momentum2 = self.momentum_quantities(ComponentId::Second);
-        0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
-            + 0.5 * self.comps.c2.mass_inv * momentum2.momentum_sqr_integral
-            + position.component1.energy.trap
-            + position.component2.energy.trap
-            + position.interaction_energy
+    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_gpu(time);
+        }
+        Ok(self.total_energy_cpu(time))
     }
 
-    pub fn chemical_potential(&self, component: ComponentId, time: f64) -> f64 {
-        let position = self.component_position_quantities(component, time);
-        let mass_inv = match component {
-            ComponentId::First => self.comps.c1.mass_inv,
-            ComponentId::Second => self.comps.c2.mass_inv,
-        };
-        let momentum = self.momentum_quantities(component);
-        (0.5 * mass_inv * momentum.momentum_sqr_integral
-            + position.energy.trap
-            + position.energy.interaction_potential)
-            / position.moments.norm_sqr
-    }
-
-    pub fn position(&self, component: ComponentId) -> f64 {
-        let psi = match component {
-            ComponentId::First => &self.comps.c1.psi,
-            ComponentId::Second => &self.comps.c2.psi,
-        };
-        let moments = one_dimension::position_moments(psi, &self.grid);
-        moments.x / moments.norm_sqr
-    }
-
-    pub fn position_sqr(&self, component: ComponentId) -> f64 {
-        let psi = match component {
-            ComponentId::First => &self.comps.c1.psi,
-            ComponentId::Second => &self.comps.c2.psi,
-        };
-        let moments = one_dimension::position_moments(psi, &self.grid);
-        moments.x_sqr / moments.norm_sqr
-    }
-
-    pub fn momentum(&self, component: ComponentId) -> f64 {
-        let momentum = self.momentum_quantities(component);
-        momentum.momentum_integral / momentum.norm_sqr
-    }
-
-    pub fn momentum_sqr(&self, component: ComponentId) -> f64 {
-        let momentum = self.momentum_quantities(component);
-        momentum.momentum_sqr_integral / momentum.norm_sqr
-    }
-
-    pub fn norm_sqr(&self, component: ComponentId) -> f64 {
-        let psi = match component {
-            ComponentId::First => &self.comps.c1.psi,
-            ComponentId::Second => &self.comps.c2.psi,
-        };
-        component_norm_sqr(psi, self.grid.x.spacing)
-    }
-
-    pub fn residual(&self, component: ComponentId, time: f64) -> f64 {
-        let psi = match component {
-            ComponentId::First => &self.comps.c1.psi,
-            ComponentId::Second => &self.comps.c2.psi,
-        };
-        let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gpe_operator_into(psi, &mut h_psi, component, time);
-        compute_residual(psi, &mut h_psi, self.grid.x.spacing)
-    }
-
-    fn position_quantities(&self, time: f64) -> PositionQuantities {
-        let mut quantities = Zip::from(&self.comps.c1.psi)
-            .and(&self.comps.c2.psi)
-            .and(&self.grid.x.pos)
-            .par_fold(
-                PositionQuantities::default,
-                |mut quantities, psi1_i, psi2_i, &x| {
-                    let n1 = psi1_i.norm_sqr();
-                    let n2 = psi2_i.norm_sqr();
-                    let densities = (n1, n2);
-
-                    quantities.component1.energy.add(
-                        (self.comps.c1.v_ext)(x, time),
-                        (self.comps.c1.v_int)(densities, time),
-                        n1,
-                    );
-                    quantities.component2.energy.add(
-                        (self.comps.c2.v_ext)(x, time),
-                        (self.comps.c2.v_int)(densities, time),
-                        n2,
-                    );
-                    quantities.component1.moments.add(x, n1);
-                    quantities.component2.moments.add(x, n2);
-                    quantities.interaction_energy +=
-                        (self.comps.e_int)(densities, time);
-
-                    quantities
-                },
-                |mut left, right| {
-                    left.component1.merge(right.component1);
-                    left.component2.merge(right.component2);
-                    left.interaction_energy += right.interaction_energy;
-                    left
-                },
-            );
-        quantities.component1.scale(self.grid.x.spacing);
-        quantities.component2.scale(self.grid.x.spacing);
-        quantities.interaction_energy *= self.grid.x.spacing;
-
-        quantities
-    }
-
-    fn component_position_quantities(
-        &self,
+    pub fn chemical_potential(
+        &mut self,
         component: ComponentId,
         time: f64,
-    ) -> ComponentPositionQuantities {
-        let (selected, other) = match component {
-            ComponentId::First => (&self.comps.c1, &self.comps.c2),
-            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
-        };
-        let mut quantities = Zip::from(&selected.psi)
-            .and(&other.psi)
-            .and(&self.grid.x.pos)
-            .par_fold(
-                ComponentPositionQuantities::default,
-                |mut quantities, selected_i, other_i, &x| {
-                    let selected_density = selected_i.norm_sqr();
-                    let other_density = other_i.norm_sqr();
-                    let densities = match component {
-                        ComponentId::First => (selected_density, other_density),
-                        ComponentId::Second => {
-                            (other_density, selected_density)
-                        }
-                    };
-                    quantities.energy.add(
-                        (selected.v_ext)(x, time),
-                        (selected.v_int)(densities, time),
-                        selected_density,
-                    );
-                    quantities.moments.add(x, selected_density);
-                    quantities
-                },
-                |mut left, right| {
-                    left.merge(right);
-                    left
-                },
-            );
-        quantities.scale(self.grid.x.spacing);
-
-        quantities
+    ) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_gpu(component, time);
+        }
+        Ok(self.chemical_potential_cpu(component, time))
     }
 
-    fn momentum_quantities(
-        &self,
+    pub fn position(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.position_gpu(component);
+        }
+        Ok(self.position_cpu(component))
+    }
+
+    pub fn position_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.position_sqr_gpu(component);
+        }
+        Ok(self.position_sqr_cpu(component))
+    }
+
+    pub fn momentum(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.momentum_gpu(component);
+        }
+        Ok(self.momentum_cpu(component))
+    }
+
+    pub fn momentum_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.momentum_sqr_gpu(component);
+        }
+        Ok(self.momentum_sqr_cpu(component))
+    }
+
+    pub fn norm_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.norm_sqr_gpu(component);
+        }
+        Ok(self.norm_sqr_cpu(component))
+    }
+
+    pub fn residual(
+        &mut self,
         component: ComponentId,
-    ) -> MomentumQuantities {
-        let psi = match component {
-            ComponentId::First => &self.comps.c1.psi,
-            ComponentId::Second => &self.comps.c2.psi,
-        };
-        let mut workspace = self.comps.workspace.lock().unwrap();
-        one_dimension::momentum_quantities(psi, &mut workspace, &self.grid)
+        time: f64,
+    ) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.residual_gpu(component, time, true);
+        }
+        Ok(self.residual_cpu(component, time))
     }
 }

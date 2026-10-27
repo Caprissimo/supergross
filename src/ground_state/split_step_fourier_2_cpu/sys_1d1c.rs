@@ -123,7 +123,7 @@ impl Condensate<System1D1C> {
                 continue;
             }
 
-            let residual = self.residual(self.imaginary_time);
+            let residual = self.residual_cpu(self.imaginary_time);
 
             match controller.observe(residual) {
                 ResidualDecision::Continue => {}

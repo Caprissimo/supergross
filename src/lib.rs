@@ -19,6 +19,6 @@ pub use ground_state::{
 };
 pub use observables::{
     ComponentObservables1D, Observables1D1C, Observables1D2C, Observables2D1C,
-    Observables3D1C,
+    Observables3D1C, ObservablesBackend,
 };
 pub use system::{System1D1C, System1D2C, System2D1C, System3D1C};

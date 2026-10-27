@@ -8,9 +8,8 @@ use cudarc::driver::{
 };
 
 use crate::condensate::gpu::StateGpu;
-use crate::error::Result;
-
-use super::component_norm_unweighted_gpu;
+use crate::error::{Result, SupergrossError};
+use crate::numerics::component_norm_unweighted_gpu;
 
 // Quantities are unweighted and unnormalized throughout
 // residual_quantities: ||Hpsi||, <psi|Hpsi>, ||Hpsi - mu psi||, residual.
@@ -42,12 +41,12 @@ impl ResidualQuantities {
     }
 }
 
-pub(crate) fn compute_residual_gpu(
+pub(super) fn compute_residual_gpu(
     psi: &CudaSlice<double2>,
     h_psi: &mut CudaSlice<double2>,
     unweighted_norm: &CudaView<'_, f64>,
     state: &mut StateGpu,
-) -> Result<()> {
+) -> Result<f64> {
     let n = psi.len();
 
     // ||Hpsi||
@@ -116,5 +115,17 @@ pub(crate) fn compute_residual_gpu(
             })?;
     }
 
-    Ok(())
+    let mut residual = [0.0_f64];
+    state.stream.memcpy_dtoh(
+        &state.residual_quantities.residual(),
+        &mut residual[..],
+    )?;
+
+    if !residual[0].is_finite() {
+        return Err(SupergrossError::ResidualComputationFailed {
+            reason: "computed residual is not finite",
+        });
+    }
+
+    Ok(residual[0])
 }

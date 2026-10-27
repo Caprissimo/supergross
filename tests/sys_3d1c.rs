@@ -36,7 +36,7 @@ fn ground_state_ssf2cpu() {
     condensate.set_ground_state_method(method).unwrap();
     condensate.ground_state().unwrap();
 
-    let chemical_potential = condensate.chemical_potential(0.0);
+    let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
     // arXiv:0904.3131
     let chemical_potential_reference = 2.065018;
@@ -81,7 +81,7 @@ fn ground_state_ssf2gpu() {
     condensate.set_ground_state_method(method).unwrap();
     condensate.ground_state().unwrap();
 
-    let chemical_potential = condensate.chemical_potential(0.0);
+    let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
     // arXiv:0904.3131
     let chemical_potential_reference = 2.065018;
