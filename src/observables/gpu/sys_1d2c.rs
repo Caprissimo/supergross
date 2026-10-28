@@ -240,7 +240,6 @@ impl Condensate<System1D2C> {
         &mut self,
         time: f64,
     ) -> Result<PositionQuantities> {
-        self.gpu.ensure_observables()?;
         let position_quantities = &self
             .gpu
             .state
@@ -322,7 +321,6 @@ impl Condensate<System1D2C> {
         &mut self,
         component: ComponentId,
     ) -> Result<MomentumQuantities> {
-        self.gpu.ensure_observables()?;
         let momentum_quantities = &self
             .gpu
             .state

@@ -142,7 +142,6 @@ impl Condensate<System1D1C> {
         &mut self,
         time: f64,
     ) -> Result<PositionQuantities> {
-        self.gpu.ensure_observables()?;
         let position_quantities = &self
             .gpu
             .state
@@ -194,7 +193,6 @@ impl Condensate<System1D1C> {
     }
 
     fn momentum_quantities_gpu(&mut self) -> Result<MomentumQuantities> {
-        self.gpu.ensure_observables()?;
         let momentum_quantities = &self
             .gpu
             .state
