@@ -4,25 +4,25 @@ pub struct Grid2D {
     pub(crate) x: Axis,
     pub(crate) y: Axis,
     #[cfg(feature = "cuda")]
-    pub(crate) n: usize,
+    pub(crate) grid_size: usize,
     #[cfg(feature = "cuda")]
-    pub(crate) n_inv: f64,
+    pub(crate) grid_size_inv: f64,
     pub(crate) dxdy: f64,
 }
 
 impl Grid2D {
-    pub(crate) fn new(n: (usize, usize), l: (f64, f64)) -> Self {
-        let (nx, ny) = n;
+    pub(crate) fn new(shape: (usize, usize), l: (f64, f64)) -> Self {
+        let (size_x, size_y) = shape;
         let (lx, ly) = l;
-        let dxdy = (lx / nx as f64) * (ly / ny as f64);
+        let dxdy = (lx / size_x as f64) * (ly / size_y as f64);
 
         Self {
-            x: Axis::new(nx, lx),
-            y: Axis::new(ny, ly),
+            x: Axis::new(size_x, lx),
+            y: Axis::new(size_y, ly),
             #[cfg(feature = "cuda")]
-            n: nx * ny,
+            grid_size: size_x * size_y,
             #[cfg(feature = "cuda")]
-            n_inv: 1.0 / (nx * ny) as f64,
+            grid_size_inv: 1.0 / (size_x * size_y) as f64,
             dxdy,
         }
     }

@@ -85,7 +85,7 @@ pub(super) fn momentum_quantities(
         },
     );
 
-    let weight = grid.x.spacing / grid.x.n as f64;
+    let weight = grid.x.spacing / grid.x.size as f64;
     quantities.norm_sqr *= weight;
     quantities.momentum_integral *= weight;
     quantities.momentum_sqr_integral *= weight;

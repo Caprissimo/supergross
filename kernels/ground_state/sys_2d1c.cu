@@ -8,11 +8,11 @@ extern "C" __global__ void apply_position_step(
     const double* y,
     double step,
     double time,
-    unsigned int ny_pow
+    unsigned int size_y_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    unsigned int idx_x = idx >> ny_pow;
-    unsigned int idx_y = idx & ((1u << ny_pow) - 1u);
+    unsigned int idx_x = idx >> size_y_pow;
+    unsigned int idx_y = idx & ((1u << size_y_pow) - 1u);
 
     double2 value = psi[idx];
     double density = value.x * value.x + value.y * value.y;
@@ -28,11 +28,11 @@ extern "C" __global__ void apply_momentum_step(
     double2* psi,
     const double* op_x,
     const double* op_y,
-    unsigned int ny_pow
+    unsigned int size_y_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    unsigned int idx_x = idx >> ny_pow;
-    unsigned int idx_y = idx & ((1u << ny_pow) - 1u);
+    unsigned int idx_x = idx >> size_y_pow;
+    unsigned int idx_y = idx & ((1u << size_y_pow) - 1u);
 
     double factor = op_x[idx_x] * op_y[idx_y];
 

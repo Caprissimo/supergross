@@ -15,20 +15,20 @@ use crate::validation::{axis_point_count, positive_finite};
 
 impl Condensate<System2D1C> {
     pub fn new(
-        n_pow: (u32, u32),
+        shape_pow: (u32, u32),
         l: (f64, f64),
         normalization: f64,
         mass: f64,
     ) -> Result<Self> {
-        let (nx_pow, ny_pow) = n_pow;
-        let nx = axis_point_count("nx_pow", nx_pow)?;
-        let ny = axis_point_count("ny_pow", ny_pow)?;
+        let (size_x_pow, size_y_pow) = shape_pow;
+        let size_x = axis_point_count("size_x_pow", size_x_pow)?;
+        let size_y = axis_point_count("size_y_pow", size_y_pow)?;
         let (lx, ly) = l;
         positive_finite("lx", lx)?;
         positive_finite("ly", ly)?;
         positive_finite("normalization", normalization)?;
         positive_finite("mass", mass)?;
-        let grid = Grid2D::new((nx, ny), l);
+        let grid = Grid2D::new((size_x, size_y), l);
 
         let v_ext: Trap2D = Arc::new(|(_, _), _| 0.0);
         let v_int: Interaction1C = Arc::new(|_, _| 0.0);
@@ -36,7 +36,7 @@ impl Condensate<System2D1C> {
 
         let x0 = 0.1 * grid.x.length;
         let y0 = 0.1 * grid.y.length;
-        let mut psi = Zip::from(ndarray::indices((grid.x.n, grid.y.n)))
+        let mut psi = Zip::from(ndarray::indices((grid.x.size, grid.y.size)))
             .par_map_collect(|(i, j)| {
                 let x = grid.x.pos[i];
                 let y = grid.y.pos[j];
@@ -54,7 +54,7 @@ impl Condensate<System2D1C> {
             v_ext,
             v_int,
             e_int,
-            Array2::<Complex<f64>>::zeros((nx, ny)),
+            Array2::<Complex<f64>>::zeros((size_x, size_y)),
         );
 
         #[cfg(feature = "cuda")]

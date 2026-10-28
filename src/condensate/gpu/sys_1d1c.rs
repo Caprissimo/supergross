@@ -36,16 +36,16 @@ impl SystemGpu<System1D1C> {
         grid: &Grid1D,
         comps: &OneComponent<Ix1, Trap1D, Interaction1C>,
     ) -> Result<Self> {
-        let n = grid.n as u32;
-        let state = StateGpu::new::<System1D1C>(n)?;
+        let grid_size = grid.grid_size as u32;
+        let state = StateGpu::new::<System1D1C>(grid_size)?;
         let v_ext =
             "__device__ double v_ext(double x, double t) { return 0.0; }"
                 .into();
         let v_int =
-            "__device__ double v_int(double n, double t) { return 0.0; }"
+            "__device__ double v_int(double density, double t) { return 0.0; }"
                 .into();
         let e_int =
-            "__device__ double e_int(double n, double t) { return 0.0; }"
+            "__device__ double e_int(double density, double t) { return 0.0; }"
                 .into();
         Ok(Self {
             grid: Grid1DGpu::new(grid, &state.stream)?,

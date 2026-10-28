@@ -11,9 +11,9 @@ impl SystemGpu<System3D1C> {
         &mut self,
         time: f64,
         mass_inv: f64,
-        n_inv: f64,
-        ny_pow: u32,
-        nz_pow: u32,
+        grid_size_inv: f64,
+        size_y_pow: u32,
+        size_z_pow: u32,
     ) -> Result<()> {
         self.ensure_gp_potential()?;
 
@@ -34,9 +34,9 @@ impl SystemGpu<System3D1C> {
                 .arg(&self.grid.y.mom)
                 .arg(&self.grid.z.mom)
                 .arg(&mass_inv)
-                .arg(&n_inv)
-                .arg(&ny_pow)
-                .arg(&nz_pow)
+                .arg(&grid_size_inv)
+                .arg(&size_y_pow)
+                .arg(&size_z_pow)
                 .launch(self.state.launch_config)?;
         }
 
@@ -59,8 +59,8 @@ impl SystemGpu<System3D1C> {
                 .arg(&self.grid.y.pos)
                 .arg(&self.grid.z.pos)
                 .arg(&time)
-                .arg(&ny_pow)
-                .arg(&nz_pow)
+                .arg(&size_y_pow)
+                .arg(&size_z_pow)
                 .launch(self.state.launch_config)?;
         }
 

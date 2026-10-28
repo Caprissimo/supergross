@@ -101,7 +101,7 @@ pub(super) fn momentum_quantities(
         },
     );
 
-    let weight = grid.dxdy / (grid.x.n * grid.y.n) as f64;
+    let weight = grid.dxdy / (grid.x.size * grid.y.size) as f64;
     quantities.px *= weight;
     quantities.py *= weight;
     quantities.px_sqr *= weight;

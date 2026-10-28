@@ -9,13 +9,13 @@ extern "C" __global__ void add_gp_potential(
     const double* y,
     const double* z,
     double time,
-    unsigned int ny_pow,
-    unsigned int nz_pow
+    unsigned int size_y_pow,
+    unsigned int size_z_pow
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    unsigned int idx_x = idx >> (ny_pow + nz_pow);
-    unsigned int idx_y = (idx >> nz_pow) & ((1u << ny_pow) - 1u);
-    unsigned int idx_z = idx & ((1u << nz_pow) - 1u);
+    unsigned int idx_x = idx >> (size_y_pow + size_z_pow);
+    unsigned int idx_y = (idx >> size_z_pow) & ((1u << size_y_pow) - 1u);
+    unsigned int idx_z = idx & ((1u << size_z_pow) - 1u);
 
     double2 value = psi[idx];
     double density = value.x * value.x + value.y * value.y;

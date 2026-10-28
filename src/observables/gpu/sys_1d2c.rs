@@ -103,7 +103,7 @@ impl Condensate<System1D2C> {
             component,
             time,
             mass_inv,
-            self.grid.n_inv,
+            self.grid.grid_size_inv,
         )?;
 
         let selected = match component {

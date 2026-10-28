@@ -22,7 +22,7 @@ fn apply_position_step(
     y: &CudaSlice<f64>,
     step: f64,
     time: f64,
-    ny_pow: u32,
+    size_y_pow: u32,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
     config: LaunchConfig,
@@ -35,7 +35,7 @@ fn apply_position_step(
             .arg(y)
             .arg(&step)
             .arg(&time)
-            .arg(&ny_pow)
+            .arg(&size_y_pow)
             .launch(config)?;
     }
 
@@ -46,7 +46,7 @@ fn apply_momentum_step(
     psi: &mut CudaSlice<double2>,
     operator_x: &CudaSlice<f64>,
     operator_y: &CudaSlice<f64>,
-    ny_pow: u32,
+    size_y_pow: u32,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
     config: LaunchConfig,
@@ -60,7 +60,7 @@ fn apply_momentum_step(
             .arg(&mut *psi)
             .arg(operator_x)
             .arg(operator_y)
-            .arg(&ny_pow)
+            .arg(&size_y_pow)
             .launch(config)?;
     }
 
@@ -105,7 +105,7 @@ impl Condensate<System2D1C> {
             (&mut kinetic_operator_x, &mut kinetic_operator_y),
             dt,
             self.comps.c1.mass_inv,
-            self.grid.n_inv,
+            self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
@@ -132,7 +132,7 @@ impl Condensate<System2D1C> {
                 &self.gpu.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                self.grid.y.n_pow,
+                self.grid.y.size_pow,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
@@ -142,7 +142,7 @@ impl Condensate<System2D1C> {
                 &mut self.gpu.comps.c1.psi,
                 &kinetic_operator_x,
                 &kinetic_operator_y,
-                self.grid.y.n_pow,
+                self.grid.y.size_pow,
                 &self.gpu.state.stream,
                 &apply_momentum_step_kernel,
                 self.gpu.state.launch_config,
@@ -155,7 +155,7 @@ impl Condensate<System2D1C> {
                 &self.gpu.grid.y.pos,
                 0.5 * dt,
                 midpoint,
-                self.grid.y.n_pow,
+                self.grid.y.size_pow,
                 &self.gpu.state.stream,
                 &apply_position_step_kernel,
                 self.gpu.state.launch_config,
@@ -197,7 +197,7 @@ impl Condensate<System2D1C> {
                         (&mut kinetic_operator_x, &mut kinetic_operator_y),
                         dt,
                         self.comps.c1.mass_inv,
-                        self.grid.n_inv,
+                        self.grid.grid_size_inv,
                         &self.gpu.state.stream,
                         &self.gpu.state.kernels.general.build_kinetic_operator,
                     )?;

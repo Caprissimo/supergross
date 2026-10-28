@@ -72,9 +72,9 @@ impl Condensate<System3D1C> {
         self.gpu.apply_gp_operator_into(
             time,
             self.comps.c1.mass_inv,
-            self.grid.n_inv,
-            self.grid.y.n_pow,
-            self.grid.z.n_pow,
+            self.grid.grid_size_inv,
+            self.grid.y.size_pow,
+            self.grid.z.size_pow,
         )?;
 
         compute_residual_gpu(

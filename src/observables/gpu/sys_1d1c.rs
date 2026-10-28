@@ -127,7 +127,7 @@ impl Condensate<System1D1C> {
         self.gpu.apply_gp_operator_into(
             time,
             self.comps.c1.mass_inv,
-            self.grid.n_inv,
+            self.grid.grid_size_inv,
         )?;
 
         compute_residual_gpu(
@@ -152,7 +152,7 @@ impl Condensate<System1D1C> {
             .unwrap()
             .position_quantities;
         let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
-        let n = self.grid.n as u32;
+        let grid_size = self.grid.grid_size as u32;
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
         let config = workspace.launch_config;
@@ -164,7 +164,7 @@ impl Condensate<System1D1C> {
                 .arg(&self.gpu.comps.c1.psi)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&mut partials)
-                .arg(&n)
+                .arg(&grid_size)
                 .arg(&time)
                 .launch(config)?;
         }
@@ -204,7 +204,7 @@ impl Condensate<System1D1C> {
             .unwrap()
             .momentum_quantities;
         let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
-        let n = self.grid.n as u32;
+        let grid_size = self.grid.grid_size as u32;
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
         let config = workspace.launch_config;
@@ -215,7 +215,7 @@ impl Condensate<System1D1C> {
             &self.gpu.grid.fft,
             FftDirection::Forward,
         )?;
-        let weight = self.grid.x.spacing * self.grid.n_inv;
+        let weight = self.grid.x.spacing * self.grid.grid_size_inv;
         unsafe {
             let mut partials =
                 workspace.partials_mut(System1D1C::MOMENTUM_QUANTITIES_COUNT);
@@ -224,7 +224,7 @@ impl Condensate<System1D1C> {
                 .arg(&self.gpu.comps.workspace)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&mut partials)
-                .arg(&n)
+                .arg(&grid_size)
                 .launch(config)?;
         }
 

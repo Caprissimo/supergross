@@ -19,14 +19,14 @@ __device__ double block_sum(double value, double* shared) {
 extern "C" __global__ void reduce_sums(
     const double* partials,
     double* results,
-    unsigned int n_partials,
+    unsigned int partial_count,
     double measure
 ) {
     extern __shared__ double shared[];
 
     double sum = 0.0;
-    for (unsigned int i = threadIdx.x; i < n_partials; i += blockDim.x) {
-        sum += partials[blockIdx.x * n_partials + i];
+    for (unsigned int i = threadIdx.x; i < partial_count; i += blockDim.x) {
+        sum += partials[blockIdx.x * partial_count + i];
     }
 
     sum = block_sum(sum, shared);
@@ -52,12 +52,12 @@ extern "C" __global__ void build_kinetic_operator(
     double* kinetic_operator,
     double step,
     double mass_inv,
-    double n_inv
+    double grid_size_inv
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     kinetic_operator[idx] =
-        exp(-0.5 * step * mass_inv * p[idx] * p[idx]) * n_inv;
+        exp(-0.5 * step * mass_inv * p[idx] * p[idx]) * grid_size_inv;
 }
 
 // residual_quantities[1] = <psi|Hpsi>

@@ -17,14 +17,14 @@ pub struct Grid2DGpu {
 
 impl Grid2DGpu {
     pub(crate) fn new(grid: &Grid2D, stream: &Arc<CudaStream>) -> Result<Self> {
-        let nx = checked_i32("nx_pow", grid.x.n)?;
-        let ny = checked_i32("ny_pow", grid.y.n)?;
+        let size_x = checked_i32("size_x_pow", grid.x.size)?;
+        let size_y = checked_i32("size_y_pow", grid.y.size)?;
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
             y: AxisGpu::new(&grid.y, stream)?,
             fft: CudaFft::plan_2d(
-                nx,
-                ny,
+                size_x,
+                size_y,
                 cufftType::CUFFT_Z2Z,
                 stream.clone(),
             )?,

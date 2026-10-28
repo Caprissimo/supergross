@@ -3,19 +3,19 @@ use super::axis::Axis;
 pub struct Grid1D {
     pub(crate) x: Axis,
     #[cfg(feature = "cuda")]
-    pub(crate) n: usize,
+    pub(crate) grid_size: usize,
     #[cfg(feature = "cuda")]
-    pub(crate) n_inv: f64,
+    pub(crate) grid_size_inv: f64,
 }
 
 impl Grid1D {
-    pub(crate) fn new(nx: usize, lx: f64) -> Self {
+    pub(crate) fn new(size_x: usize, lx: f64) -> Self {
         Self {
-            x: Axis::new(nx, lx),
+            x: Axis::new(size_x, lx),
             #[cfg(feature = "cuda")]
-            n: nx,
+            grid_size: size_x,
             #[cfg(feature = "cuda")]
-            n_inv: 1.0 / nx as f64,
+            grid_size_inv: 1.0 / size_x as f64,
         }
     }
 }

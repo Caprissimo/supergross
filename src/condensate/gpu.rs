@@ -117,10 +117,10 @@ pub(crate) struct StateGpu {
 }
 
 impl StateGpu {
-    pub(crate) fn launch_config(n: u32) -> LaunchConfig {
-        let threads = DEFAULT_BLOCK_SIZE.min(n);
+    pub(crate) fn launch_config(grid_size: u32) -> LaunchConfig {
+        let threads = DEFAULT_BLOCK_SIZE.min(grid_size);
         LaunchConfig {
-            grid_dim: (n / threads, 1, 1),
+            grid_dim: (grid_size / threads, 1, 1),
             block_dim: (threads, 1, 1),
             shared_mem_bytes: 0,
         }
@@ -134,16 +134,16 @@ impl StateGpu {
         self.sync = SyncState::GpuNewer;
     }
 
-    pub(crate) fn new<S: SystemSpecGpu>(n: u32) -> Result<Self> {
+    pub(crate) fn new<S: SystemSpecGpu>(grid_size: u32) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
         let blas = CudaBlas::new(stream.clone())?;
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
         let kernels = Kernels::new(&context, S::DIMENSION_SOURCE)?;
-        let launch_config = Self::launch_config(n);
+        let launch_config = Self::launch_config(grid_size);
         let residual_quantities = ResidualQuantities::new(&stream)?;
         let reduction_workspace = ReductionWorkspace::new(
-            n,
+            grid_size,
             S::POSITION_QUANTITIES_COUNT.max(S::MOMENTUM_QUANTITIES_COUNT),
             &stream,
         )?;

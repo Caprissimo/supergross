@@ -18,17 +18,17 @@ pub struct Grid3DGpu {
 
 impl Grid3DGpu {
     pub(crate) fn new(grid: &Grid3D, stream: &Arc<CudaStream>) -> Result<Self> {
-        let nx = checked_i32("nx_pow", grid.x.n)?;
-        let ny = checked_i32("ny_pow", grid.y.n)?;
-        let nz = checked_i32("nz_pow", grid.z.n)?;
+        let size_x = checked_i32("size_x_pow", grid.x.size)?;
+        let size_y = checked_i32("size_y_pow", grid.y.size)?;
+        let size_z = checked_i32("size_z_pow", grid.z.size)?;
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
             y: AxisGpu::new(&grid.y, stream)?,
             z: AxisGpu::new(&grid.z, stream)?,
             fft: CudaFft::plan_3d(
-                nx,
-                ny,
-                nz,
+                size_x,
+                size_y,
+                size_z,
                 cufftType::CUFFT_Z2Z,
                 stream.clone(),
             )?,

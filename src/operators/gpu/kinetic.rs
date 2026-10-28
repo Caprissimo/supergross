@@ -10,7 +10,7 @@ pub(crate) fn build_kinetic_operator_1d(
     operator: &mut CudaSlice<f64>,
     step: f64,
     mass_inv: f64,
-    n_inv: f64,
+    grid_size_inv: f64,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
 ) -> Result<()> {
@@ -22,7 +22,7 @@ pub(crate) fn build_kinetic_operator_1d(
             .arg(operator)
             .arg(&step)
             .arg(&mass_inv)
-            .arg(&n_inv)
+            .arg(&grid_size_inv)
             .launch(config)?;
     }
 
@@ -34,12 +34,18 @@ pub(crate) fn build_kinetic_operator_2d(
     operator: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
     step: f64,
     mass_inv: f64,
-    n_inv: f64,
+    grid_size_inv: f64,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
 ) -> Result<()> {
     build_kinetic_operator_1d(
-        p.0, operator.0, step, mass_inv, n_inv, stream, kernel,
+        p.0,
+        operator.0,
+        step,
+        mass_inv,
+        grid_size_inv,
+        stream,
+        kernel,
     )?;
     build_kinetic_operator_1d(
         p.1, operator.1, step, mass_inv, 1.0, stream, kernel,
@@ -55,12 +61,18 @@ pub(crate) fn build_kinetic_operator_3d(
     ),
     step: f64,
     mass_inv: f64,
-    n_inv: f64,
+    grid_size_inv: f64,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
 ) -> Result<()> {
     build_kinetic_operator_1d(
-        p.0, operator.0, step, mass_inv, n_inv, stream, kernel,
+        p.0,
+        operator.0,
+        step,
+        mass_inv,
+        grid_size_inv,
+        stream,
+        kernel,
     )?;
     build_kinetic_operator_1d(
         p.1, operator.1, step, mass_inv, 1.0, stream, kernel,

@@ -16,10 +16,15 @@ pub struct Grid1DGpu {
 
 impl Grid1DGpu {
     pub(crate) fn new(grid: &Grid1D, stream: &Arc<CudaStream>) -> Result<Self> {
-        let nx = checked_i32("nx_pow", grid.x.n)?;
+        let size_x = checked_i32("size_x_pow", grid.x.size)?;
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
-            fft: CudaFft::plan_1d(nx, cufftType::CUFFT_Z2Z, 1, stream.clone())?,
+            fft: CudaFft::plan_1d(
+                size_x,
+                cufftType::CUFFT_Z2Z,
+                1,
+                stream.clone(),
+            )?,
         })
     }
 }

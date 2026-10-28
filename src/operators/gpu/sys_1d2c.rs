@@ -13,7 +13,7 @@ impl SystemGpu<System1D2C> {
         component: ComponentId,
         time: f64,
         mass_inv: f64,
-        n_inv: f64,
+        grid_size_inv: f64,
     ) -> Result<()> {
         self.ensure_gp_potential()?;
 
@@ -38,7 +38,7 @@ impl SystemGpu<System1D2C> {
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&mass_inv)
-                .arg(&n_inv)
+                .arg(&grid_size_inv)
                 .launch(self.state.launch_config)?;
         }
 

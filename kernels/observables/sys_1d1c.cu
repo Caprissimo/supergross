@@ -8,7 +8,7 @@ extern "C" __global__ void position_quantities(
     const double2* psi,
     const double* x,
     double* partials,
-    unsigned int n,
+    unsigned int grid_size,
     double time
 ) {
     extern __shared__ double shared[];
@@ -21,7 +21,7 @@ extern "C" __global__ void position_quantities(
     double interaction_potential = 0.0;
     double position = 0.0;
     double position_sqr = 0.0;
-    for (unsigned int i = idx; i < n; i += blockDim.x * gridDim.x) {
+    for (unsigned int i = idx; i < grid_size; i += blockDim.x * gridDim.x) {
         double2 value = psi[i];
         double density = value.x * value.x + value.y * value.y;
         norm += density;
@@ -52,7 +52,7 @@ extern "C" __global__ void momentum_quantities(
     const double2* psi_p,
     const double* p,
     double* partials,
-    unsigned int n
+    unsigned int grid_size
 ) {
     extern __shared__ double shared[];
 
@@ -61,7 +61,7 @@ extern "C" __global__ void momentum_quantities(
     double norm = 0.0;
     double momentum = 0.0;
     double momentum_sqr = 0.0;
-    for (unsigned int i = idx; i < n; i += blockDim.x * gridDim.x) {
+    for (unsigned int i = idx; i < grid_size; i += blockDim.x * gridDim.x) {
         double2 value = psi_p[i];
         double density = value.x * value.x + value.y * value.y;
         norm += density;

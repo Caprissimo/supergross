@@ -5,26 +5,30 @@ pub struct Grid3D {
     pub(crate) y: Axis,
     pub(crate) z: Axis,
     #[cfg(feature = "cuda")]
-    pub(crate) n: usize,
+    pub(crate) grid_size: usize,
     #[cfg(feature = "cuda")]
-    pub(crate) n_inv: f64,
+    pub(crate) grid_size_inv: f64,
     pub(crate) dxdydz: f64,
 }
 
 impl Grid3D {
-    pub(crate) fn new(n: (usize, usize, usize), l: (f64, f64, f64)) -> Self {
-        let (nx, ny, nz) = n;
+    pub(crate) fn new(
+        shape: (usize, usize, usize),
+        l: (f64, f64, f64),
+    ) -> Self {
+        let (size_x, size_y, size_z) = shape;
         let (lx, ly, lz) = l;
-        let dxdydz = (lx / nx as f64) * (ly / ny as f64) * (lz / nz as f64);
+        let dxdydz =
+            (lx / size_x as f64) * (ly / size_y as f64) * (lz / size_z as f64);
 
         Self {
-            x: Axis::new(nx, lx),
-            y: Axis::new(ny, ly),
-            z: Axis::new(nz, lz),
+            x: Axis::new(size_x, lx),
+            y: Axis::new(size_y, ly),
+            z: Axis::new(size_z, lz),
             #[cfg(feature = "cuda")]
-            n: nx * ny * nz,
+            grid_size: size_x * size_y * size_z,
             #[cfg(feature = "cuda")]
-            n_inv: 1.0 / (nx * ny * nz) as f64,
+            grid_size_inv: 1.0 / (size_x * size_y * size_z) as f64,
             dxdydz,
         }
     }

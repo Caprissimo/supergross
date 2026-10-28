@@ -101,7 +101,7 @@ impl Condensate<System1D2C> {
             &mut kinetic_operator_c1,
             dt,
             self.comps.c1.mass_inv,
-            self.grid.n_inv,
+            self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
@@ -115,7 +115,7 @@ impl Condensate<System1D2C> {
             &mut kinetic_operator_c2,
             dt,
             self.comps.c2.mass_inv,
-            self.grid.n_inv,
+            self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
@@ -219,7 +219,7 @@ impl Condensate<System1D2C> {
                         &mut kinetic_operator_c1,
                         dt,
                         self.comps.c1.mass_inv,
-                        self.grid.n_inv,
+                        self.grid.grid_size_inv,
                         &self.gpu.state.stream,
                         &self.gpu.state.kernels.general.build_kinetic_operator,
                     )?;
@@ -228,7 +228,7 @@ impl Condensate<System1D2C> {
                         &mut kinetic_operator_c2,
                         dt,
                         self.comps.c2.mass_inv,
-                        self.grid.n_inv,
+                        self.grid.grid_size_inv,
                         &self.gpu.state.stream,
                         &self.gpu.state.kernels.general.build_kinetic_operator,
                     )?;

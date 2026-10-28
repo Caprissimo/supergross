@@ -32,8 +32,8 @@ impl SystemGpu<System1D2C> {
         grid: &Grid1D,
         comps: &TwoComponents<Ix1, Trap1D, Interaction2C>,
     ) -> Result<Self> {
-        let n = grid.n as u32;
-        let state = StateGpu::new::<System1D2C>(n)?;
+        let grid_size = grid.grid_size as u32;
+        let state = StateGpu::new::<System1D2C>(grid_size)?;
         let v_ext1 =
             "__device__ double v_ext1(double x, double t) { return 0.0; }"
                 .into();

@@ -22,11 +22,13 @@ pub(crate) struct ReductionWorkspace {
 
 impl ReductionWorkspace {
     pub(crate) fn new(
-        n: u32,
+        grid_size: u32,
         quantity_capacity: usize,
         stream: &Arc<CudaStream>,
     ) -> Result<Self> {
-        let blocks = n.div_ceil(REDUCTION_BLOCK_SIZE).min(REDUCTION_MAX_BLOCKS);
+        let blocks = grid_size
+            .div_ceil(REDUCTION_BLOCK_SIZE)
+            .min(REDUCTION_MAX_BLOCKS);
         Ok(Self {
             partials: stream
                 .alloc_zeros(quantity_capacity * blocks as usize)?,
@@ -48,14 +50,14 @@ impl ReductionWorkspace {
             .slice_mut(0..quantities * self.launch_config.grid_dim.0 as usize)
     }
 
-    pub(crate) fn reduce<const N: usize>(
+    pub(crate) fn reduce<const QUANTITY_COUNT: usize>(
         &mut self,
         kernel: &CudaFunction,
         measure: f64,
         stream: &Arc<CudaStream>,
-    ) -> Result<[f64; N]> {
+    ) -> Result<[f64; QUANTITY_COUNT]> {
         let blocks = self.launch_config.grid_dim.0;
-        let mut results = self.results.slice_mut(0..N);
+        let mut results = self.results.slice_mut(0..QUANTITY_COUNT);
         unsafe {
             stream
                 .launch_builder(kernel)
@@ -64,12 +66,12 @@ impl ReductionWorkspace {
                 .arg(&blocks)
                 .arg(&measure)
                 .launch(LaunchConfig {
-                    grid_dim: (N as u32, 1, 1),
+                    grid_dim: (QUANTITY_COUNT as u32, 1, 1),
                     ..self.launch_config
                 })?;
         }
 
-        let mut quantities = [0.0; N];
+        let mut quantities = [0.0; QUANTITY_COUNT];
         stream.memcpy_dtoh(&results, &mut quantities)?;
         Ok(quantities)
     }

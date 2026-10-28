@@ -15,12 +15,12 @@ use crate::validation::{axis_point_count, positive_finite};
 
 impl Condensate<System1D2C> {
     pub fn new(
-        nx_pow: u32,
+        size_x_pow: u32,
         lx: f64,
         normalization: (f64, f64),
         mass: (f64, f64),
     ) -> Result<Self> {
-        let nx = axis_point_count("nx_pow", nx_pow)?;
+        let size_x = axis_point_count("size_x_pow", size_x_pow)?;
         positive_finite("lx", lx)?;
         let (normalization1, normalization2) = normalization;
         positive_finite("normalization1", normalization1)?;
@@ -28,7 +28,7 @@ impl Condensate<System1D2C> {
         let (mass1, mass2) = mass;
         positive_finite("mass1", mass1)?;
         positive_finite("mass2", mass2)?;
-        let grid = Grid1D::new(nx, lx);
+        let grid = Grid1D::new(size_x, lx);
 
         let v_ext1: Trap1D = Arc::new(|_, _| 0.0);
         let v_ext2: Trap1D = Arc::new(|_, _| 0.0);
@@ -57,7 +57,7 @@ impl Condensate<System1D2C> {
             (v_ext1, v_ext2),
             (v_int1, v_int2),
             e_int,
-            Array1::<Complex<f64>>::zeros(nx),
+            Array1::<Complex<f64>>::zeros(size_x),
         );
 
         #[cfg(feature = "cuda")]
