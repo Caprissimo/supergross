@@ -94,7 +94,7 @@ impl Condensate<System1D1C> {
             self.comps.c1.mass_inv,
             self.grid.n_inv,
             &self.gpu.state.stream,
-            &self.gpu.state.kernels.build_kinetic_operator,
+            &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
 
         normalize_component_gpu(
@@ -180,7 +180,7 @@ impl Condensate<System1D1C> {
                         self.comps.c1.mass_inv,
                         self.grid.n_inv,
                         &self.gpu.state.stream,
-                        &self.gpu.state.kernels.build_kinetic_operator,
+                        &self.gpu.state.kernels.general.build_kinetic_operator,
                     )?;
                 }
             }

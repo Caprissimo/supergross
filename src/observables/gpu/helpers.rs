@@ -146,7 +146,7 @@ pub(super) fn compute_residual_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.subtract_chemical_potential)
+            .launch_builder(&state.kernels.general.subtract_chemical_potential)
             .arg(psi)
             .arg(&mut *h_psi)
             .arg(&unweighted_norm_sqr)
@@ -166,7 +166,7 @@ pub(super) fn compute_residual_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.relative_residual)
+            .launch_builder(&state.kernels.general.relative_residual)
             .arg(&mut state.residual_quantities.residual_quantities)
             .launch(LaunchConfig {
                 grid_dim: (1, 1, 1),

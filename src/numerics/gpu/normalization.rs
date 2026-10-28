@@ -51,7 +51,7 @@ pub(crate) fn normalize_component_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.normalize_component)
+            .launch_builder(&state.kernels.general.normalize_component)
             .arg(psi)
             .arg(&state.unweighted_norm)
             .arg(&target_unweighted_norm)

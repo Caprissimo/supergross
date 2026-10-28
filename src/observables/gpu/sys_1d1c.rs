@@ -151,7 +151,7 @@ impl Condensate<System1D1C> {
             .as_ref()
             .unwrap()
             .position_quantities;
-        let reduce_sums = &self.gpu.state.kernels.reduce_sums;
+        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
         let n = self.grid.n as u32;
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
@@ -203,7 +203,7 @@ impl Condensate<System1D1C> {
             .as_ref()
             .unwrap()
             .momentum_quantities;
-        let reduce_sums = &self.gpu.state.kernels.reduce_sums;
+        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
         let n = self.grid.n as u32;
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
