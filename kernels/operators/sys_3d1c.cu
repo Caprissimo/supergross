@@ -17,8 +17,7 @@ extern "C" __global__ void add_gp_potential(
     unsigned int idx_y = (idx >> size_z_pow) & ((1u << size_y_pow) - 1u);
     unsigned int idx_z = idx & ((1u << size_z_pow) - 1u);
 
-    double2 value = psi[idx];
-    double density = value.x * value.x + value.y * value.y;
+    double density = psi[idx].x * psi[idx].x + psi[idx].y * psi[idx].y;
     double potential = v_ext(x[idx_x], y[idx_y], z[idx_z], time) + v_int(density, time);
 
     h_psi[idx].x += potential * psi[idx].x;

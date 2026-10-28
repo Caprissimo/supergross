@@ -15,21 +15,17 @@ extern "C" __global__ void apply_position_step(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    double2 value1 = psi1[idx];
-    double2 value2 = psi2[idx];
-    double density1 = value1.x * value1.x + value1.y * value1.y;
-    double density2 = value2.x * value2.x + value2.y * value2.y;
+    double density1 = psi1[idx].x * psi1[idx].x + psi1[idx].y * psi1[idx].y;
+    double density2 = psi2[idx].x * psi2[idx].x + psi2[idx].y * psi2[idx].y;
     double op1 = v_ext1(x[idx], time) + v_int1(density1, density2, time);
     op1 = exp(-step * op1);
     double op2 = v_ext2(x[idx], time) + v_int2(density1, density2, time);
     op2 = exp(-step * op2);
 
-    value1.x *= op1;
-    value1.y *= op1;
-    psi1[idx] = value1;
-    value2.x *= op2;
-    value2.y *= op2;
-    psi2[idx] = value2;
+    psi1[idx].x *= op1;
+    psi1[idx].y *= op1;
+    psi2[idx].x *= op2;
+    psi2[idx].y *= op2;
 }
 
 extern "C" __global__ void apply_momentum_step(

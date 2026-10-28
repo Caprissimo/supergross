@@ -32,10 +32,8 @@ extern "C" __global__ void position_quantities(
     double position_sqr2 = 0.0;
     double interaction_energy = 0.0;
     for (unsigned int i = idx; i < grid_size; i += blockDim.x * gridDim.x) {
-        double2 value1 = psi1[i];
-        double2 value2 = psi2[i];
-        double density1 = value1.x * value1.x + value1.y * value1.y;
-        double density2 = value2.x * value2.x + value2.y * value2.y;
+        double density1 = psi1[i].x * psi1[i].x + psi1[i].y * psi1[i].y;
+        double density2 = psi2[i].x * psi2[i].x + psi2[i].y * psi2[i].y;
         norm1 += density1;
         trap1 += v_ext1(x[i], time) * density1;
         interaction_potential1 += v_int1(density1, density2, time) * density1;
@@ -89,8 +87,7 @@ extern "C" __global__ void momentum_quantities(
     double momentum = 0.0;
     double momentum_sqr = 0.0;
     for (unsigned int i = idx; i < grid_size; i += blockDim.x * gridDim.x) {
-        double2 value = psi_p[i];
-        double density = value.x * value.x + value.y * value.y;
+        double density = psi_p[i].x * psi_p[i].x + psi_p[i].y * psi_p[i].y;
         norm += density;
         momentum += p[i] * density;
         momentum_sqr += p[i] * p[i] * density;

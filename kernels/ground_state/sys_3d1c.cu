@@ -17,14 +17,12 @@ extern "C" __global__ void apply_position_step(
     unsigned int idx_y = (idx >> size_z_pow) & ((1u << size_y_pow) - 1u);
     unsigned int idx_z = idx & ((1u << size_z_pow) - 1u);
 
-    double2 value = psi[idx];
-    double density = value.x * value.x + value.y * value.y;
+    double density = psi[idx].x * psi[idx].x + psi[idx].y * psi[idx].y;
     double op = v_ext(x[idx_x], y[idx_y], z[idx_z], time) + v_int(density, time);
     op = exp(-step * op);
 
-    value.x *= op;
-    value.y *= op;
-    psi[idx] = value;
+    psi[idx].x *= op;
+    psi[idx].y *= op;
 }
 
 extern "C" __global__ void apply_momentum_step(

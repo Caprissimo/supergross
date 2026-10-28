@@ -16,15 +16,13 @@ extern "C" __global__ void add_gp_potential(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    double2 value1 = psi1[idx];
-    double2 value2 = psi2[idx];
-    double density1 = value1.x * value1.x + value1.y * value1.y;
-    double density2 = value2.x * value2.x + value2.y * value2.y;
+    double density1 = psi1[idx].x * psi1[idx].x + psi1[idx].y * psi1[idx].y;
+    double density2 = psi2[idx].x * psi2[idx].x + psi2[idx].y * psi2[idx].y;
     double potential = first
         ? v_ext1(x[idx], time) + v_int1(density1, density2, time)
         : v_ext2(x[idx], time) + v_int2(density1, density2, time);
-    double2 value = first ? value1 : value2;
+    double2 psi = first ? psi1[idx] : psi2[idx];
 
-    h_psi[idx].x += potential * value.x;
-    h_psi[idx].y += potential * value.y;
+    h_psi[idx].x += potential * psi.x;
+    h_psi[idx].y += potential * psi.y;
 }

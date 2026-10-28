@@ -10,8 +10,7 @@ extern "C" __global__ void add_gp_potential(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    double2 value = psi[idx];
-    double density = value.x * value.x + value.y * value.y;
+    double density = psi[idx].x * psi[idx].x + psi[idx].y * psi[idx].y;
     double potential = v_ext(x[idx], time) + v_int(density, time);
 
     h_psi[idx].x += potential * psi[idx].x;

@@ -29,8 +29,7 @@ extern "C" __global__ void position_quantities(
         unsigned int idx_x = i >> size_y_pow;
         unsigned int idx_y = i & ((1u << size_y_pow) - 1u);
 
-        double2 value = psi[i];
-        double density = value.x * value.x + value.y * value.y;
+        double density = psi[i].x * psi[i].x + psi[i].y * psi[i].y;
         norm += density;
         trap += v_ext(x[idx_x], y[idx_y], time) * density;
         interaction_energy += e_int(density, time);
@@ -81,8 +80,7 @@ extern "C" __global__ void momentum_quantities(
     for (unsigned int i = idx; i < grid_size; i += blockDim.x * gridDim.x) {
         unsigned int idx_x = i >> size_y_pow;
         unsigned int idx_y = i & ((1u << size_y_pow) - 1u);
-        double2 value = psi_p[i];
-        double density = value.x * value.x + value.y * value.y;
+        double density = psi_p[i].x * psi_p[i].x + psi_p[i].y * psi_p[i].y;
         norm += density;
         momentum_x += px[idx_x] * density;
         momentum_y += py[idx_y] * density;
