@@ -21,7 +21,7 @@ pub trait SystemSpecGpu: System {
     const DIMENSION_SOURCE: &'static str;
     const OPERATOR_SOURCE: &'static str;
     const SPLIT_STEP_FOURIER_2_SOURCE: &'static str;
-    const OBSERVABLES_SOURCE: &'static str = "";
+    const OBSERVABLES_SOURCE: &'static str;
     const POSITION_QUANTITIES_COUNT: usize;
     const MOMENTUM_QUANTITIES_COUNT: usize;
 }

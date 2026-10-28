@@ -23,6 +23,10 @@ impl SystemSpecGpu for System1D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/ground_state/sys_1d2c.cu"
     ));
+    const OBSERVABLES_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/observables/sys_1d2c.cu"
+    ));
     const POSITION_QUANTITIES_COUNT: usize = 11;
     const MOMENTUM_QUANTITIES_COUNT: usize = 3;
 }
