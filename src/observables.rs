@@ -19,10 +19,10 @@ pub use sys_3d1c::Observables3D1C;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ObservablesBackend {
-    #[default]
     Cpu,
     #[cfg(feature = "cuda")]
     Gpu,
+    #[default]
     Auto,
 }
 
