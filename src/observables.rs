@@ -10,7 +10,7 @@ use crate::condensate::Condensate;
 use crate::system::System;
 
 #[cfg(feature = "cuda")]
-pub(crate) use gpu::ResidualQuantities;
+pub(crate) use gpu::{ReductionWorkspace, ResidualQuantities};
 
 pub use sys_1d1c::Observables1D1C;
 pub use sys_1d2c::{ComponentObservables1D, Observables1D2C};

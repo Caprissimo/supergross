@@ -55,11 +55,12 @@ impl<D: Dimension, Ext, Int> ComponentsGpu<TwoComponents<D, Ext, Int>>
         copy_psi_dtoh(&self.c2.psi, &mut comps.c2.psi, stream)
     }
 
-    fn operator_source(&self, template: &str) -> String {
+    fn kernel_source(&self, template: &str) -> String {
         template
             .replace("__TRAP_POTENTIAL_1__", &self.c1.v_ext)
             .replace("__INTERACTION_POTENTIAL_1__", &self.c1.v_int)
             .replace("__TRAP_POTENTIAL_2__", &self.c2.v_ext)
             .replace("__INTERACTION_POTENTIAL_2__", &self.c2.v_int)
+            .replace("__INTERACTION_ENERGY_DENSITY__", &self.e_int)
     }
 }

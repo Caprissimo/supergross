@@ -22,5 +22,5 @@ pub trait ComponentsGpu<Host> {
         comps: &mut Host,
         stream: &Arc<CudaStream>,
     ) -> Result<()>;
-    fn operator_source(&self, template: &str) -> String;
+    fn kernel_source(&self, template: &str) -> String;
 }

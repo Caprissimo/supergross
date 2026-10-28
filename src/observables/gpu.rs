@@ -9,7 +9,7 @@ use crate::condensate::Condensate;
 use crate::condensate::gpu::{SyncState, SystemSpecGpu};
 use crate::error::Result;
 
-pub(crate) use helpers::ResidualQuantities;
+pub(crate) use helpers::{ReductionWorkspace, ResidualQuantities};
 
 use super::ObservablesBackend;
 

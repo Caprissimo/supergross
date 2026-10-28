@@ -12,7 +12,7 @@ use cudarc::driver::{CudaContext, CudaSlice, CudaStream, LaunchConfig};
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::observables::ResidualQuantities;
+use crate::observables::{ReductionWorkspace, ResidualQuantities};
 use crate::system::System;
 
 use self::kernels::Kernels;
@@ -21,6 +21,9 @@ pub trait SystemSpecGpu: System {
     const DIMENSION_SOURCE: &'static str;
     const OPERATOR_SOURCE: &'static str;
     const SPLIT_STEP_FOURIER_2_SOURCE: &'static str;
+    const OBSERVABLES_SOURCE: &'static str = "";
+    const POSITION_QUANTITIES_COUNT: usize;
+    const MOMENTUM_QUANTITIES_COUNT: usize;
 }
 
 pub(crate) struct SystemGpu<S: System> {
@@ -37,7 +40,7 @@ where
         self.state
             .kernels
             .ensure_gp_potential(&self.state.context, || {
-                self.comps.operator_source(S::OPERATOR_SOURCE)
+                self.comps.kernel_source(S::OPERATOR_SOURCE)
             })
     }
 
@@ -45,7 +48,22 @@ where
         self.state
             .kernels
             .ensure_split_step_fourier_2(&self.state.context, || {
-                self.comps.operator_source(S::SPLIT_STEP_FOURIER_2_SOURCE)
+                self.comps.kernel_source(S::SPLIT_STEP_FOURIER_2_SOURCE)
+            })
+    }
+
+    pub(crate) fn ensure_observables(&mut self) -> Result<()> {
+        self.state
+            .kernels
+            .ensure_observables(&self.state.context, || {
+                format!(
+                    "{}\n{}",
+                    include_str!(concat!(
+                        env!("CARGO_MANIFEST_DIR"),
+                        "/kernels/general.cu"
+                    )),
+                    self.comps.kernel_source(S::OBSERVABLES_SOURCE),
+                )
             })
     }
 }
@@ -92,6 +110,7 @@ pub(crate) struct StateGpu {
     pub(crate) blas: CudaBlas,
     pub(crate) kernels: Kernels,
     pub(crate) residual_quantities: ResidualQuantities,
+    pub(crate) reduction_workspace: ReductionWorkspace,
     pub(crate) unweighted_norm: CudaSlice<f64>,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
@@ -123,6 +142,11 @@ impl StateGpu {
         let kernels = Kernels::new(&context, S::DIMENSION_SOURCE)?;
         let launch_config = Self::launch_config(n);
         let residual_quantities = ResidualQuantities::new(&stream)?;
+        let reduction_workspace = ReductionWorkspace::new(
+            n,
+            S::POSITION_QUANTITIES_COUNT.max(S::MOMENTUM_QUANTITIES_COUNT),
+            &stream,
+        )?;
         let unweighted_norm = stream.alloc_zeros(1)?;
 
         Ok(Self {
@@ -131,6 +155,7 @@ impl StateGpu {
             blas,
             kernels,
             residual_quantities,
+            reduction_workspace,
             unweighted_norm,
             launch_config,
             sync: SyncState::Synced,

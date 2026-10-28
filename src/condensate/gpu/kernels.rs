@@ -10,14 +10,21 @@ pub(crate) struct SplitStepFourier2Kernels {
     pub(crate) apply_momentum_step: CudaFunction,
 }
 
+pub(crate) struct ObservablesKernels {
+    pub(crate) position_quantities: CudaFunction,
+    pub(crate) momentum_quantities: CudaFunction,
+}
+
 pub(crate) struct Kernels {
     pub(crate) normalize_component: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
     pub(crate) subtract_chemical_potential: CudaFunction,
     pub(crate) relative_residual: CudaFunction,
     pub(crate) apply_kinetic_operator: CudaFunction,
+    pub(crate) reduce_sums: CudaFunction,
     pub(crate) gp_potential: Option<CudaFunction>,
     pub(crate) split_step_fourier_2: Option<SplitStepFourier2Kernels>,
+    pub(crate) observables: Option<ObservablesKernels>,
 }
 
 impl Kernels {
@@ -42,10 +49,12 @@ impl Kernels {
             subtract_chemical_potential: module
                 .load_function("subtract_chemical_potential")?,
             relative_residual: module.load_function("relative_residual")?,
+            reduce_sums: module.load_function("reduce_sums")?,
             apply_kinetic_operator: dimension_module
                 .load_function("apply_kinetic_operator")?,
             gp_potential: None,
             split_step_fourier_2: None,
+            observables: None,
         })
     }
 
@@ -82,8 +91,28 @@ impl Kernels {
         Ok(())
     }
 
-    pub(crate) fn invalidate_potentials(&mut self) {
+    pub(crate) fn ensure_observables(
+        &mut self,
+        context: &Arc<CudaContext>,
+        source: impl FnOnce() -> String,
+    ) -> Result<()> {
+        if self.observables.is_none() {
+            let ptx = compile_ptx(source())?;
+            let module = context.load_module(ptx)?;
+            self.observables = Some(ObservablesKernels {
+                position_quantities: module
+                    .load_function("position_quantities")?,
+                momentum_quantities: module
+                    .load_function("momentum_quantities")?,
+            });
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn invalidate_kernels(&mut self) {
         self.gp_potential = None;
         self.split_step_fourier_2 = None;
+        self.observables = None;
     }
 }

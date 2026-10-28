@@ -23,6 +23,8 @@ impl SystemSpecGpu for System3D1C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/ground_state/sys_3d1c.cu"
     ));
+    const POSITION_QUANTITIES_COUNT: usize = 10;
+    const MOMENTUM_QUANTITIES_COUNT: usize = 7;
 }
 
 impl SystemGpu<System3D1C> {
@@ -64,7 +66,7 @@ impl Condensate<System3D1C> {
             "__device__ double v_ext(double {}, double {}, double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], arguments[2], arguments[3], body,
         );
-        self.gpu.state.kernels.invalidate_potentials();
+        self.gpu.state.kernels.invalidate_kernels();
     }
 
     pub fn set_interaction_potential<F>(
@@ -79,7 +81,7 @@ impl Condensate<System3D1C> {
             "__device__ double v_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.gpu.state.kernels.invalidate_potentials();
+        self.gpu.state.kernels.invalidate_kernels();
     }
 
     pub fn set_interaction_energy_density<F>(
@@ -94,5 +96,6 @@ impl Condensate<System3D1C> {
             "__device__ double e_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
+        self.gpu.state.kernels.observables = None;
     }
 }

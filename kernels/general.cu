@@ -1,3 +1,40 @@
+__device__ double block_sum(double value, double* shared) {
+    unsigned int tid = threadIdx.x;
+    shared[tid] = value;
+    __syncthreads();
+
+    for (unsigned int stride = blockDim.x / 2; stride > 0; stride /= 2) {
+        if (tid < stride) {
+            shared[tid] += shared[tid + stride];
+        }
+        __syncthreads();
+    }
+
+    double sum = shared[0];
+    __syncthreads();
+
+    return sum;
+}
+
+extern "C" __global__ void reduce_sums(
+    const double* partials,
+    double* results,
+    unsigned int n_partials,
+    double measure
+) {
+    extern __shared__ double shared[];
+
+    double sum = 0.0;
+    for (unsigned int i = threadIdx.x; i < n_partials; i += blockDim.x) {
+        sum += partials[blockIdx.x * n_partials + i];
+    }
+
+    sum = block_sum(sum, shared);
+    if (threadIdx.x == 0) {
+        results[blockIdx.x] = sum * measure;
+    }
+}
+
 extern "C" __global__ void normalize_component(
     double2* psi,
     const double* unweighted_norm,
