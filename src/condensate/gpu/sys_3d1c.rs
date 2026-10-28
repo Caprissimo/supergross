@@ -23,6 +23,10 @@ impl SystemSpecGpu for System3D1C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/ground_state/sys_3d1c.cu"
     ));
+    const OBSERVABLES_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/observables/sys_3d1c.cu"
+    ));
     const POSITION_QUANTITIES_COUNT: usize = 10;
     const MOMENTUM_QUANTITIES_COUNT: usize = 7;
 }
