@@ -24,8 +24,8 @@ impl SystemSpecGpu for System2D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/observables/sys_2d2c.cu"
     ));
-    const POSITION_QUANTITIES_COUNT: usize = 0;
-    const MOMENTUM_QUANTITIES_COUNT: usize = 0;
+    const POSITION_QUANTITIES_COUNT: usize = 15;
+    const MOMENTUM_QUANTITIES_COUNT: usize = 5;
 }
 
 impl SystemGpu<System2D2C> {
