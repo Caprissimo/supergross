@@ -11,7 +11,7 @@ use cudarc::driver::{CudaContext, CudaSlice, CudaStream, LaunchConfig};
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
-use crate::error::Result;
+use crate::error::{Result, SupergrossError};
 use crate::observables::{ReductionWorkspace, ResidualQuantities};
 use crate::system::System;
 
@@ -112,11 +112,27 @@ pub(crate) struct StateGpu {
     pub(crate) residual_quantities: ResidualQuantities,
     pub(crate) reduction_workspace: ReductionWorkspace,
     pub(crate) unweighted_norm: CudaSlice<f64>,
+    pub(crate) normalization_error: CudaSlice<u32>,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
 }
 
 impl StateGpu {
+    pub(crate) fn check_normalization_error_gpu(&self) -> Result<()> {
+        let mut error = [0_u32];
+        self.stream
+            .memcpy_dtoh(&self.normalization_error, &mut error)?;
+
+        let reason = match error[0] {
+            0 => return Ok(()),
+            1 => "computed norm must be finite and positive",
+            2 => "normalization factor must be finite and positive",
+            _ => "unknown GPU normalization error",
+        };
+
+        Err(SupergrossError::NormalizationFailed { reason })
+    }
+
     pub(crate) fn launch_config(grid_size: u32) -> LaunchConfig {
         let threads = DEFAULT_BLOCK_SIZE.min(grid_size);
         LaunchConfig {
@@ -148,6 +164,7 @@ impl StateGpu {
             &stream,
         )?;
         let unweighted_norm = stream.alloc_zeros(1)?;
+        let normalization_error = stream.alloc_zeros(1)?;
 
         Ok(Self {
             context,
@@ -157,6 +174,7 @@ impl StateGpu {
             residual_quantities,
             reduction_workspace,
             unweighted_norm,
+            normalization_error,
             launch_config,
             sync: SyncState::Synced,
         })

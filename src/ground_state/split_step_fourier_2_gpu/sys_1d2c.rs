@@ -236,6 +236,7 @@ impl Condensate<System1D2C> {
             }
         }
 
+        self.gpu.state.check_normalization_error_gpu()?;
         Ok(status)
     }
 }

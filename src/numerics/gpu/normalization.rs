@@ -55,6 +55,7 @@ pub(crate) fn normalize_component_gpu(
             .arg(psi)
             .arg(&state.unweighted_norm)
             .arg(&target_unweighted_norm)
+            .arg(&mut state.normalization_error)
             .launch(state.launch_config)?;
     }
 

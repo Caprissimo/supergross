@@ -59,7 +59,8 @@ pub(super) fn initialize_psi_1d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)
+    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    state.check_normalization_error_gpu()
 }
 
 pub(super) fn initialize_psi_2d<F>(
@@ -90,7 +91,8 @@ pub(super) fn initialize_psi_2d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)
+    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    state.check_normalization_error_gpu()
 }
 
 pub(super) fn initialize_psi_3d<F>(
@@ -124,5 +126,6 @@ pub(super) fn initialize_psi_3d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)
+    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    state.check_normalization_error_gpu()
 }

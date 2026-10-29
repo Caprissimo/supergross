@@ -38,11 +38,20 @@ extern "C" __global__ void reduce_sums(
 extern "C" __global__ void normalize_component(
     double2* psi,
     const double* unweighted_norm,
-    double target_unweighted_norm
+    double target_unweighted_norm,
+    unsigned int* normalization_error
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     double factor = target_unweighted_norm / unweighted_norm[0];
+    // 0: Ok, 1: invalid norm, 2: invalid factor
+    if (idx == 0 && normalization_error[0] == 0) {
+        if (!isfinite(unweighted_norm[0]) || unweighted_norm[0] <= 0.0) {
+            normalization_error[0] = 1;
+        } else if (!isfinite(factor) || factor <= 0.0) {
+            normalization_error[0] = 2;
+        }
+    }
     psi[idx].x *= factor;
     psi[idx].y *= factor;
 }
