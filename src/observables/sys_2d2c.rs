@@ -127,84 +127,140 @@ impl fmt::Display for Observables2D2C {
 }
 
 impl Condensate<System2D2C> {
-    pub fn observables(&mut self, _time: f64) -> Result<Observables2D2C> {
-        Ok(Observables2D2C::default())
+    pub fn observables(&mut self, time: f64) -> Result<Observables2D2C> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.observables_gpu(time);
+        }
+        Ok(self.observables_cpu(time))
     }
 
-    pub fn kinetic_energy(&mut self, _component: ComponentId) -> Result<f64> {
-        Ok(0.0)
+    pub fn kinetic_energy(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.kinetic_energy_gpu(component);
+        }
+        Ok(self.kinetic_energy_cpu(component))
     }
 
     pub fn trap_energy(
         &mut self,
-        _component: ComponentId,
-        _time: f64,
+        component: ComponentId,
+        time: f64,
     ) -> Result<f64> {
-        Ok(0.0)
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.trap_energy_gpu(component, time);
+        }
+        Ok(self.trap_energy_cpu(component, time))
     }
 
-    pub fn interaction_energy(&mut self, _time: f64) -> Result<f64> {
-        Ok(0.0)
+    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_energy_gpu(time);
+        }
+        Ok(self.interaction_energy_cpu(time))
     }
 
     pub fn interaction_potential_integral(
         &mut self,
-        _component: ComponentId,
-        _time: f64,
+        component: ComponentId,
+        time: f64,
     ) -> Result<f64> {
-        Ok(0.0)
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_potential_integral_gpu(component, time);
+        }
+        Ok(self.interaction_potential_integral_cpu(component, time))
     }
 
-    pub fn total_energy(&mut self, _time: f64) -> Result<f64> {
-        Ok(0.0)
+    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_gpu(time);
+        }
+        Ok(self.total_energy_cpu(time))
     }
 
     pub fn chemical_potential(
         &mut self,
-        _component: ComponentId,
-        _time: f64,
+        component: ComponentId,
+        time: f64,
     ) -> Result<f64> {
-        Ok(0.0)
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_gpu(component, time);
+        }
+        Ok(self.chemical_potential_cpu(component, time))
     }
 
     pub fn position_axes(
         &mut self,
-        _component: ComponentId,
+        component: ComponentId,
     ) -> Result<(f64, f64)> {
-        Ok((0.0, 0.0))
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.position_axes_gpu(component);
+        }
+        Ok(self.position_axes_cpu(component))
     }
 
     pub fn position_sqr_axes(
         &mut self,
-        _component: ComponentId,
+        component: ComponentId,
     ) -> Result<(f64, f64)> {
-        Ok((0.0, 0.0))
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.position_sqr_axes_gpu(component);
+        }
+        Ok(self.position_sqr_axes_cpu(component))
     }
 
-    pub fn position_sqr(&mut self, _component: ComponentId) -> Result<f64> {
-        Ok(0.0)
+    pub fn position_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.position_sqr_gpu(component);
+        }
+        Ok(self.position_sqr_cpu(component))
     }
 
     pub fn momentum_axes(
         &mut self,
-        _component: ComponentId,
+        component: ComponentId,
     ) -> Result<(f64, f64)> {
-        Ok((0.0, 0.0))
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.momentum_axes_gpu(component);
+        }
+        Ok(self.momentum_axes_cpu(component))
     }
 
     pub fn momentum_sqr_axes(
         &mut self,
-        _component: ComponentId,
+        component: ComponentId,
     ) -> Result<(f64, f64)> {
-        Ok((0.0, 0.0))
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.momentum_sqr_axes_gpu(component);
+        }
+        Ok(self.momentum_sqr_axes_cpu(component))
     }
 
-    pub fn momentum_sqr(&mut self, _component: ComponentId) -> Result<f64> {
-        Ok(0.0)
+    pub fn momentum_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.momentum_sqr_gpu(component);
+        }
+        Ok(self.momentum_sqr_cpu(component))
     }
 
-    pub fn norm_sqr(&mut self, _component: ComponentId) -> Result<f64> {
-        Ok(0.0)
+    pub fn norm_sqr(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.norm_sqr_gpu(component);
+        }
+        Ok(self.norm_sqr_cpu(component))
     }
 
     pub fn residual(
@@ -213,24 +269,9 @@ impl Condensate<System2D2C> {
         time: f64,
     ) -> Result<f64> {
         #[cfg(feature = "cuda")]
-        {
-            use super::ObservablesBackend;
-            use crate::condensate::gpu::SyncState;
-
-            let use_gpu = match self.observables_backend {
-                ObservablesBackend::Cpu => false,
-                ObservablesBackend::Gpu => true,
-                ObservablesBackend::Auto => {
-                    self.gpu.state.sync != SyncState::CpuNewer
-                }
-            };
-            if use_gpu {
-                self.sync_gpu()?;
-                return self.residual_gpu(component, time);
-            }
-            self.sync_cpu()?;
+        if self.use_gpu_for_observables()? {
+            return self.residual_gpu(component, time);
         }
-
         Ok(self.residual_cpu(component, time))
     }
 }

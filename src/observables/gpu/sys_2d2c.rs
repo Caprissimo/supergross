@@ -1,3 +1,4 @@
+use super::super::Observables2D2C;
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -6,6 +7,101 @@ use crate::system::System2D2C;
 use super::helpers::compute_residual_gpu;
 
 impl Condensate<System2D2C> {
+    pub(crate) fn observables_gpu(
+        &mut self,
+        _time: f64,
+    ) -> Result<Observables2D2C> {
+        Ok(Observables2D2C::default())
+    }
+
+    pub(crate) fn kinetic_energy_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn trap_energy_gpu(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn interaction_energy_gpu(&mut self, _time: f64) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn interaction_potential_integral_gpu(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn total_energy_gpu(&mut self, _time: f64) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn chemical_potential_gpu(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn position_axes_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub(crate) fn position_sqr_axes_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub(crate) fn position_sqr_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn momentum_axes_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub(crate) fn momentum_sqr_axes_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub(crate) fn momentum_sqr_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub(crate) fn norm_sqr_gpu(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
     pub(crate) fn residual_gpu(
         &mut self,
         component: ComponentId,
