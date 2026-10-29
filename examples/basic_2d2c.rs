@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     condensate.set_ground_state_method(method)?;
 
-    // condensate.ground_state()?;
+    condensate.ground_state()?;
 
     let observables = condensate.observables(0.0)?;
     println!("{observables}");

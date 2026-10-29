@@ -209,9 +209,12 @@ impl Condensate<System2D2C> {
 
     pub fn residual(
         &mut self,
-        _component: ComponentId,
-        _time: f64,
+        component: ComponentId,
+        time: f64,
     ) -> Result<f64> {
-        Ok(0.0)
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+
+        Ok(self.residual_cpu(component, time))
     }
 }
