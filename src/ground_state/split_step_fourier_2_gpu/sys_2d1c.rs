@@ -79,16 +79,11 @@ impl Condensate<System2D1C> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();
 
-        self.gpu.ensure_split_step_fourier_2()?;
-        let kernels = self
-            .gpu
-            .state
-            .kernels
-            .split_step_fourier_2
-            .as_ref()
-            .unwrap();
-        let apply_position_step_kernel = kernels.apply_position_step.clone();
-        let apply_momentum_step_kernel = kernels.apply_momentum_step.clone();
+        normalize_component_gpu(
+            &mut self.gpu.comps.c1.psi,
+            self.comps.c1.target_unweighted_norm,
+            &mut self.gpu.state,
+        )?;
 
         let mut kinetic_operator_x = self
             .gpu
@@ -110,18 +105,23 @@ impl Condensate<System2D1C> {
             &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
 
-        normalize_component_gpu(
-            &mut self.gpu.comps.c1.psi,
-            self.comps.c1.target_unweighted_norm,
-            &mut self.gpu.state,
-        )?;
-
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
             ConvergenceStatus::NotConverged
         } else {
             ConvergenceStatus::NotChecked
         };
+
+        self.gpu.ensure_split_step_fourier_2()?;
+        let kernels = self
+            .gpu
+            .state
+            .kernels
+            .split_step_fourier_2
+            .as_ref()
+            .unwrap();
+        let apply_position_step_kernel = kernels.apply_position_step.clone();
+        let apply_momentum_step_kernel = kernels.apply_momentum_step.clone();
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
