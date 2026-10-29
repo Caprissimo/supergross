@@ -205,8 +205,6 @@ impl Condensate<System2D1C> {
             }
         }
 
-        self.sync_cpu()?;
-
         Ok(status)
     }
 }

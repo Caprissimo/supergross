@@ -92,11 +92,14 @@ impl Condensate<System1D1C> {
         self.comps.e_int = Arc::new(interaction_energy_density);
     }
 
-    pub fn order_parameter(&self) -> ArrayView1<'_, Complex<f64>> {
-        self.comps.c1.psi.view()
+    pub fn order_parameter(&mut self) -> Result<ArrayView1<'_, Complex<f64>>> {
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+
+        Ok(self.comps.c1.psi.view())
     }
 
-    pub fn order_parameter_owned(&self) -> Array1<Complex<f64>> {
-        self.comps.c1.psi.to_owned()
+    pub fn order_parameter_owned(&mut self) -> Result<Array1<Complex<f64>>> {
+        Ok(self.order_parameter()?.to_owned())
     }
 }

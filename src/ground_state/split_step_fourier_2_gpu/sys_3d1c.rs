@@ -240,8 +240,6 @@ impl Condensate<System3D1C> {
             }
         }
 
-        self.sync_cpu()?;
-
         Ok(status)
     }
 }

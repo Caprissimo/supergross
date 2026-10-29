@@ -118,22 +118,22 @@ impl Condensate<System1D2C> {
     }
 
     pub fn order_parameter(
-        &self,
+        &mut self,
         component: ComponentId,
-    ) -> ArrayView1<'_, Complex<f64>> {
-        match component {
+    ) -> Result<ArrayView1<'_, Complex<f64>>> {
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+
+        Ok(match component {
             ComponentId::First => self.comps.c1.psi.view(),
             ComponentId::Second => self.comps.c2.psi.view(),
-        }
+        })
     }
 
     pub fn order_parameter_owned(
-        &self,
+        &mut self,
         component: ComponentId,
-    ) -> Array1<Complex<f64>> {
-        match component {
-            ComponentId::First => self.comps.c1.psi.to_owned(),
-            ComponentId::Second => self.comps.c2.psi.to_owned(),
-        }
+    ) -> Result<Array1<Complex<f64>>> {
+        Ok(self.order_parameter(component)?.to_owned())
     }
 }

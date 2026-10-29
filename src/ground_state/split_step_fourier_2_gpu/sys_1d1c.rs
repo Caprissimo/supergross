@@ -186,9 +186,6 @@ impl Condensate<System1D1C> {
             }
         }
 
-        // TODO: Remove everywhere
-        self.sync_cpu()?;
-
         Ok(status)
     }
 }
