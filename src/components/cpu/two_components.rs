@@ -1,5 +1,3 @@
-use std::sync::Mutex;
-
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
@@ -12,7 +10,7 @@ where
     pub(crate) c1: Component<D, Ext, Int>,
     pub(crate) c2: Component<D, Ext, Int>,
     pub(crate) e_int: Int,
-    pub(crate) workspace: Mutex<Array<Complex<f64>, D>>,
+    pub(crate) workspace: Array<Complex<f64>, D>,
 }
 
 impl<D, Ext, Int> TwoComponents<D, Ext, Int>
@@ -49,7 +47,7 @@ where
                 v_int2,
             ),
             e_int,
-            workspace: Mutex::new(workspace),
+            workspace,
         }
     }
 }

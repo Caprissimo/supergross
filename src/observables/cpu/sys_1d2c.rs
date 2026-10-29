@@ -59,7 +59,7 @@ fn component_observables(
 }
 
 impl Condensate<System1D2C> {
-    pub(crate) fn observables_cpu(&self, time: f64) -> Observables1D2C {
+    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables1D2C {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
@@ -90,7 +90,7 @@ impl Condensate<System1D2C> {
         }
     }
 
-    pub(crate) fn kinetic_energy_cpu(&self, component: ComponentId) -> f64 {
+    pub(crate) fn kinetic_energy_cpu(&mut self, component: ComponentId) -> f64 {
         let mass_inv = match component {
             ComponentId::First => self.comps.c1.mass_inv,
             ComponentId::Second => self.comps.c2.mass_inv,
@@ -149,7 +149,7 @@ impl Condensate<System1D2C> {
         )
     }
 
-    pub(crate) fn total_energy_cpu(&self, time: f64) -> f64 {
+    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
@@ -161,7 +161,7 @@ impl Condensate<System1D2C> {
     }
 
     pub(crate) fn chemical_potential_cpu(
-        &self,
+        &mut self,
         component: ComponentId,
         time: f64,
     ) -> f64 {
@@ -195,12 +195,12 @@ impl Condensate<System1D2C> {
         moments.x_sqr / moments.norm_sqr
     }
 
-    pub(crate) fn momentum_cpu(&self, component: ComponentId) -> f64 {
+    pub(crate) fn momentum_cpu(&mut self, component: ComponentId) -> f64 {
         let momentum = self.momentum_quantities(component);
         momentum.momentum_integral / momentum.norm_sqr
     }
 
-    pub(crate) fn momentum_sqr_cpu(&self, component: ComponentId) -> f64 {
+    pub(crate) fn momentum_sqr_cpu(&mut self, component: ComponentId) -> f64 {
         let momentum = self.momentum_quantities(component);
         momentum.momentum_sqr_integral / momentum.norm_sqr
     }
@@ -214,17 +214,17 @@ impl Condensate<System1D2C> {
     }
 
     pub(crate) fn residual_cpu(
-        &self,
+        &mut self,
         component: ComponentId,
         time: f64,
     ) -> f64 {
+        self.apply_gp_operator(component, time);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gp_operator_into(psi, &mut h_psi, component, time);
-        compute_residual(psi, &mut h_psi, self.grid.x.spacing)
+        let h_psi = &mut self.comps.workspace;
+        compute_residual(psi, h_psi, self.grid.x.spacing)
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
@@ -311,14 +311,14 @@ impl Condensate<System1D2C> {
     }
 
     fn momentum_quantities(
-        &self,
+        &mut self,
         component: ComponentId,
     ) -> MomentumQuantities {
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let mut workspace = self.comps.workspace.lock().unwrap();
-        one_dimension::momentum_quantities(psi, &mut workspace, &self.grid)
+        let workspace = &mut self.comps.workspace;
+        one_dimension::momentum_quantities(psi, workspace, &self.grid)
     }
 }

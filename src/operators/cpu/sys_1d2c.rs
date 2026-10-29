@@ -1,16 +1,13 @@
-use ndarray::{Array1, Zip};
+use ndarray::Zip;
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
-use num_complex::Complex;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
-    pub(crate) fn apply_gp_operator_into(
-        &self,
-        psi: &Array1<Complex<f64>>,
-        h_psi: &mut Array1<Complex<f64>>,
+    pub(crate) fn apply_gp_operator(
+        &mut self,
         component: ComponentId,
         time: f64,
     ) {
@@ -18,6 +15,9 @@ impl Condensate<System1D2C> {
             ComponentId::First => (&self.comps.c1, &self.comps.c2),
             ComponentId::Second => (&self.comps.c2, &self.comps.c1),
         };
+
+        let psi = &selected.psi;
+        let h_psi = &mut self.comps.workspace;
 
         ndfft_par(psi, h_psi, &self.grid.x.fft, 0);
 

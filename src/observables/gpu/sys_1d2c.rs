@@ -217,7 +217,7 @@ impl Condensate<System1D2C> {
         };
         let mass_inv = selected.mass_inv;
         let target_unweighted_norm = selected.target_unweighted_norm;
-        self.gpu.apply_gp_operator_into(
+        self.gpu.apply_gp_operator(
             component,
             time,
             mass_inv,

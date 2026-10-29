@@ -124,7 +124,7 @@ impl Condensate<System1D1C> {
     }
 
     pub(crate) fn residual_gpu(&mut self, time: f64) -> Result<f64> {
-        self.gpu.apply_gp_operator_into(
+        self.gpu.apply_gp_operator(
             time,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,

@@ -7,7 +7,7 @@ use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System1D1C;
 
 impl SystemGpu<System1D1C> {
-    pub(crate) fn apply_gp_operator_into(
+    pub(crate) fn apply_gp_operator(
         &mut self,
         time: f64,
         mass_inv: f64,

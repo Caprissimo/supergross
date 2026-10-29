@@ -1,17 +1,14 @@
-use ndarray::{Array3, Zip};
+use ndarray::Zip;
 use ndrustfft::{ndfft_inplace_par, ndfft_par, ndifft_inplace_par};
-use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
-    pub(crate) fn apply_gp_operator_into(
-        &self,
-        psi: &Array3<Complex<f64>>,
-        h_psi: &mut Array3<Complex<f64>>,
-        time: f64,
-    ) {
+    pub(crate) fn apply_gp_operator(&mut self, time: f64) {
+        let psi = &self.comps.c1.psi;
+        let h_psi = &mut self.comps.workspace;
+
         ndfft_par(psi, h_psi, &self.grid.z.fft, 2);
         ndfft_inplace_par(h_psi, &self.grid.y.fft, 1);
         ndfft_inplace_par(h_psi, &self.grid.x.fft, 0);

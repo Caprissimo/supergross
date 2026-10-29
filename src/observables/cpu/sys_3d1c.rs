@@ -15,7 +15,7 @@ struct PositionQuantities {
 }
 
 impl Condensate<System3D1C> {
-    pub(crate) fn observables_cpu(&self, time: f64) -> Observables3D1C {
+    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables3D1C {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let kinetic_energy = 0.5
@@ -69,7 +69,7 @@ impl Condensate<System3D1C> {
         }
     }
 
-    pub(crate) fn kinetic_energy_cpu(&self) -> f64 {
+    pub(crate) fn kinetic_energy_cpu(&mut self) -> f64 {
         let momentum = self.momentum_quantities();
         0.5 * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
@@ -104,7 +104,7 @@ impl Condensate<System3D1C> {
         })
     }
 
-    pub(crate) fn total_energy_cpu(&self, time: f64) -> f64 {
+    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         0.5 * self.comps.c1.mass_inv
@@ -113,7 +113,7 @@ impl Condensate<System3D1C> {
             + position.interaction_energy
     }
 
-    pub(crate) fn chemical_potential_cpu(&self, time: f64) -> f64 {
+    pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         (0.5 * self.comps.c1.mass_inv
@@ -149,7 +149,7 @@ impl Condensate<System3D1C> {
         (moments.x_sqr + moments.y_sqr + moments.z_sqr) / moments.norm_sqr
     }
 
-    pub(crate) fn momentum_axes_cpu(&self) -> (f64, f64, f64) {
+    pub(crate) fn momentum_axes_cpu(&mut self) -> (f64, f64, f64) {
         let momentum = self.momentum_quantities();
         (
             momentum.px / momentum.norm_sqr,
@@ -158,7 +158,7 @@ impl Condensate<System3D1C> {
         )
     }
 
-    pub(crate) fn momentum_sqr_axes_cpu(&self) -> (f64, f64, f64) {
+    pub(crate) fn momentum_sqr_axes_cpu(&mut self) -> (f64, f64, f64) {
         let momentum = self.momentum_quantities();
         (
             momentum.px_sqr / momentum.norm_sqr,
@@ -167,7 +167,7 @@ impl Condensate<System3D1C> {
         )
     }
 
-    pub(crate) fn momentum_sqr_cpu(&self) -> f64 {
+    pub(crate) fn momentum_sqr_cpu(&mut self) -> f64 {
         let momentum = self.momentum_quantities();
         (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             / momentum.norm_sqr
@@ -177,10 +177,10 @@ impl Condensate<System3D1C> {
         component_norm_sqr(&self.comps.c1.psi, self.grid.dxdydz)
     }
 
-    pub(crate) fn residual_cpu(&self, time: f64) -> f64 {
-        let mut h_psi = self.comps.workspace.lock().unwrap();
-        self.apply_gp_operator_into(&self.comps.c1.psi, &mut h_psi, time);
-        compute_residual(&self.comps.c1.psi, &mut h_psi, self.grid.dxdydz)
+    pub(crate) fn residual_cpu(&mut self, time: f64) -> f64 {
+        self.apply_gp_operator(time);
+        let h_psi = &mut self.comps.workspace;
+        compute_residual(&self.comps.c1.psi, h_psi, self.grid.dxdydz)
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
@@ -223,11 +223,11 @@ impl Condensate<System3D1C> {
         quantities
     }
 
-    fn momentum_quantities(&self) -> MomentumQuantities {
-        let mut psi_p = self.comps.workspace.lock().unwrap();
+    fn momentum_quantities(&mut self) -> MomentumQuantities {
+        let psi_p = &mut self.comps.workspace;
         three_dimensions::momentum_quantities(
             &self.comps.c1.psi,
-            &mut psi_p,
+            psi_p,
             &self.grid,
         )
     }
