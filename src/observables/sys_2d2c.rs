@@ -213,7 +213,23 @@ impl Condensate<System2D2C> {
         time: f64,
     ) -> Result<f64> {
         #[cfg(feature = "cuda")]
-        self.sync_cpu()?;
+        {
+            use super::ObservablesBackend;
+            use crate::condensate::gpu::SyncState;
+
+            let use_gpu = match self.observables_backend {
+                ObservablesBackend::Cpu => false,
+                ObservablesBackend::Gpu => true,
+                ObservablesBackend::Auto => {
+                    self.gpu.state.sync != SyncState::CpuNewer
+                }
+            };
+            if use_gpu {
+                self.sync_gpu()?;
+                return self.residual_gpu(component, time);
+            }
+            self.sync_cpu()?;
+        }
 
         Ok(self.residual_cpu(component, time))
     }

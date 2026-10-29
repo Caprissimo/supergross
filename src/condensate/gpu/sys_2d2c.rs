@@ -12,8 +12,14 @@ impl SystemSpecGpu for System2D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/two_dimensions.cu"
     ));
-    const OPERATOR_SOURCE: &'static str = "";
-    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str = "";
+    const OPERATOR_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/operators/sys_2d2c.cu"
+    ));
+    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/ground_state/sys_2d2c.cu"
+    ));
     const OBSERVABLES_SOURCE: &'static str = "";
     const POSITION_QUANTITIES_COUNT: usize = 0;
     const MOMENTUM_QUANTITIES_COUNT: usize = 0;
