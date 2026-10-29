@@ -22,6 +22,7 @@ pub trait System {
 pub struct System1D1C;
 pub struct System1D2C;
 pub struct System2D1C;
+pub struct System2D2C;
 pub struct System3D1C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
@@ -58,6 +59,16 @@ impl System for System2D1C {
     type GridGpu = Grid2DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = OneComponentGpu;
+}
+
+impl System for System2D2C {
+    type Grid = Grid2D;
+    type Components = TwoComponents<Ix2, Trap2D, Interaction2C>;
+
+    #[cfg(feature = "cuda")]
+    type GridGpu = Grid2DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = TwoComponentsGpu;
 }
 
 impl System for System3D1C {

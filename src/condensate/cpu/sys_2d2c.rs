@@ -1,0 +1,94 @@
+use std::sync::Arc;
+
+use ndarray::{Array2, Zip};
+use num_complex::Complex;
+
+use crate::components::TwoComponents;
+use crate::condensate::Condensate;
+#[cfg(feature = "cuda")]
+use crate::condensate::gpu::SystemGpu;
+use crate::error::Result;
+use crate::grid::Grid2D;
+use crate::numerics::normalize_component;
+use crate::system::{Interaction2C, System2D2C, Trap2D};
+use crate::validation::{axis_point_count, positive_finite};
+
+impl Condensate<System2D2C> {
+    pub fn new(
+        shape_pow: (u32, u32),
+        l: (f64, f64),
+        normalization: (f64, f64),
+        mass: (f64, f64),
+    ) -> Result<Self> {
+        let (size_x_pow, size_y_pow) = shape_pow;
+        let size_x = axis_point_count("size_x_pow", size_x_pow)?;
+        let size_y = axis_point_count("size_y_pow", size_y_pow)?;
+        let (lx, ly) = l;
+        positive_finite("lx", lx)?;
+        positive_finite("ly", ly)?;
+        let (normalization1, normalization2) = normalization;
+        positive_finite("normalization1", normalization1)?;
+        positive_finite("normalization2", normalization2)?;
+        let (mass1, mass2) = mass;
+        positive_finite("mass1", mass1)?;
+        positive_finite("mass2", mass2)?;
+        let grid = Grid2D::new((size_x, size_y), l);
+
+        let v_ext1: Trap2D = Arc::new(|(_, _), _| 0.0);
+        let v_ext2: Trap2D = Arc::new(|(_, _), _| 0.0);
+        let v_int1: Interaction2C = Arc::new(|_, _| 0.0);
+        let v_int2: Interaction2C = Arc::new(|_, _| 0.0);
+        let e_int: Interaction2C = Arc::new(|_, _| 0.0);
+
+        let x0 = 0.1 * grid.x.length;
+        let y0 = 0.1 * grid.y.length;
+        let mut psi1 = Zip::from(ndarray::indices((grid.x.size, grid.y.size)))
+            .par_map_collect(|(i, j)| {
+                let x = grid.x.pos[i];
+                let y = grid.y.pos[j];
+                let exponent = -0.5 * ((x / x0).powi(2) + (y / y0).powi(2));
+                Complex::new(exponent.exp(), 0.0)
+            });
+        normalize_component(&mut psi1, grid.dxdy, normalization1)?;
+
+        let x0 = 0.1 * grid.x.length;
+        let y0 = 0.1 * grid.y.length;
+        let mut psi2 = Zip::from(ndarray::indices((grid.x.size, grid.y.size)))
+            .par_map_collect(|(i, j)| {
+                let x = grid.x.pos[i];
+                let y = grid.y.pos[j];
+                let exponent = -0.5 * ((x / x0).powi(2) + (y / y0).powi(2));
+                Complex::new(exponent.exp(), 0.0)
+            });
+        normalize_component(&mut psi2, grid.dxdy, normalization2)?;
+
+        let comps = TwoComponents::new(
+            (psi1, psi2),
+            (normalization1, normalization2),
+            #[cfg(feature = "cuda")]
+            grid.dxdy,
+            (mass1, mass2),
+            (v_ext1, v_ext2),
+            (v_int1, v_int2),
+            e_int,
+            Array2::<Complex<f64>>::zeros((size_x, size_y)),
+        );
+
+        #[cfg(feature = "cuda")]
+        let gpu = SystemGpu::<System2D2C>::new(&grid, &comps)?;
+
+        Ok(Self {
+            grid,
+            comps,
+            #[cfg(feature = "cuda")]
+            gpu,
+            #[cfg(feature = "cuda")]
+            initialization_backend: Default::default(),
+            #[cfg(feature = "cuda")]
+            observables_backend: Default::default(),
+            ground_state_method: None,
+            imaginary_time: 0.0,
+            real_time: 0.0,
+        })
+    }
+}

@@ -4,6 +4,7 @@ pub(crate) mod gpu;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
+mod sys_2d2c;
 mod sys_3d1c;
 
 use crate::ground_state::GroundStateMethod;

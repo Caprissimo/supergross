@@ -4,6 +4,7 @@ mod gpu;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
+mod sys_2d2c;
 mod sys_3d1c;
 
 use crate::condensate::Condensate;
@@ -15,6 +16,7 @@ pub(crate) use gpu::{ReductionWorkspace, ResidualQuantities};
 pub use sys_1d1c::Observables1D1C;
 pub use sys_1d2c::{ComponentObservables1D, Observables1D2C};
 pub use sys_2d1c::Observables2D1C;
+pub use sys_2d2c::{ComponentObservables2D, Observables2D2C};
 pub use sys_3d1c::Observables3D1C;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

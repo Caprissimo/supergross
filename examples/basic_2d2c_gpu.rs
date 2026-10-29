@@ -1,0 +1,93 @@
+use std::time::Instant;
+
+use supergross::{
+    ComponentId, Condensate, GroundStateMethod, ResidualConvergence,
+    System2D2C, closure,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let start = Instant::now();
+
+    let nx_pow = 6;
+    let ny_pow = nx_pow;
+    let lx = 16.0;
+    let ly = lx;
+    let normalization1 = 1.0;
+    let normalization2 = normalization1;
+    let mass1 = 1.0;
+    let mass2 = mass1;
+    let mut condensate = Condensate::<System2D2C>::new(
+        (nx_pow, ny_pow),
+        (lx, ly),
+        (normalization1, normalization2),
+        (mass1, mass2),
+    )?;
+
+    condensate.set_trap(
+        ComponentId::First,
+        closure!(|(x, y), _t| {
+            let omega = 1.0;
+            0.5 * omega * omega * (x * x + y * y)
+        }),
+    );
+    condensate.set_trap(
+        ComponentId::Second,
+        closure!(|(x, y), _t| {
+            let omega = 1.0;
+            0.5 * omega * omega * (x * x + y * y)
+        }),
+    );
+
+    let g11 = 6.0;
+    let g22 = 6.0;
+    let g12 = 6.5484;
+    condensate.set_interaction_potential(
+        ComponentId::First,
+        closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
+    );
+    condensate.set_interaction_potential(
+        ComponentId::Second,
+        closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
+    );
+    condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
+        0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
+    }));
+
+    condensate.initialize_psi(
+        ComponentId::First,
+        closure!(|(x, y)| {
+            let omega = 0.4;
+            (-0.5 * omega * (x * x + y * y)).exp()
+        }),
+    )?;
+    condensate.initialize_psi(
+        ComponentId::Second,
+        closure!(|(x, y)| {
+            let omega = 0.4;
+            (-0.5 * omega * (x * x + y * y)).exp()
+        }),
+    )?;
+
+    let dt = 1.0e-2;
+    let max_iter = 10000;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-4,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Gpu {
+        dt,
+        max_iter,
+        convergence,
+    };
+    condensate.set_ground_state_method(method)?;
+
+    // condensate.ground_state()?;
+
+    let observables = condensate.observables(0.0)?;
+    println!("{observables}");
+    let elapsed = start.elapsed();
+    println!("Time: {elapsed:?}");
+
+    Ok(())
+}

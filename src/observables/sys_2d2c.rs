@@ -1,0 +1,217 @@
+use std::fmt;
+
+use crate::components::ComponentId;
+use crate::condensate::Condensate;
+use crate::error::Result;
+use crate::system::System2D2C;
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ComponentObservables2D {
+    pub kinetic_energy: f64,
+    pub trap_energy: f64,
+    pub chemical_potential: f64,
+    pub position_axes: (f64, f64),
+    pub position_sqr_axes: (f64, f64),
+    pub position_sqr: f64,
+    pub momentum_axes: (f64, f64),
+    pub momentum_sqr_axes: (f64, f64),
+    pub momentum_sqr: f64,
+    pub norm_sqr: f64,
+    pub residual: f64,
+}
+
+impl fmt::Display for ComponentObservables2D {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        enum Value {
+            Scalar(f64),
+            Pair((f64, f64)),
+        }
+
+        let decimals = f.precision().unwrap_or(6);
+        let entries = [
+            ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
+            ("Trap energy:", Value::Scalar(self.trap_energy)),
+            (
+                "Chemical potential:",
+                Value::Scalar(self.chemical_potential),
+            ),
+            ("Position axes:", Value::Pair(self.position_axes)),
+            (
+                "Position squared axes:",
+                Value::Pair(self.position_sqr_axes),
+            ),
+            ("Position squared:", Value::Scalar(self.position_sqr)),
+            ("Momentum axes:", Value::Pair(self.momentum_axes)),
+            (
+                "Momentum squared axes:",
+                Value::Pair(self.momentum_sqr_axes),
+            ),
+            ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
+            ("Norm squared:", Value::Scalar(self.norm_sqr)),
+            ("Residual:", Value::Scalar(self.residual)),
+        ];
+        let signed = |value: f64| {
+            if value.is_sign_negative() {
+                format!("{value:.decimals$e}")
+            } else {
+                format!(" {value:.decimals$e}")
+            }
+        };
+        let first_width = entries
+            .iter()
+            .filter_map(|(_, value)| match value {
+                Value::Pair((x, _)) => Some(signed(*x).len()),
+                Value::Scalar(_) => None,
+            })
+            .max()
+            .unwrap_or(0);
+
+        for (index, (label, value)) in entries.iter().enumerate() {
+            if index > 0 {
+                writeln!(f)?;
+            }
+            write!(f, "{label:<23}")?;
+            match value {
+                Value::Scalar(value) => {
+                    write!(f, " {}", signed(*value))?;
+                }
+                Value::Pair((x, y)) => {
+                    write!(
+                        f,
+                        "({:<first_width$}, {})",
+                        signed(*x),
+                        signed(*y)
+                    )?;
+                }
+            }
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Observables2D2C {
+    pub component1: ComponentObservables2D,
+    pub component2: ComponentObservables2D,
+    pub interaction_energy: f64,
+    pub total_energy: f64,
+}
+
+impl fmt::Display for Observables2D2C {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let decimals = f.precision().unwrap_or(6);
+        write!(
+            f,
+            "Component 1:\n{:.decimals$}\n\nComponent 2:\n{:.decimals$}",
+            self.component1, self.component2
+        )?;
+        let entries = [
+            ("Interaction energy:", self.interaction_energy),
+            ("Total energy:", self.total_energy),
+        ];
+        for (index, (label, value)) in entries.iter().enumerate() {
+            if index == 0 {
+                writeln!(f)?;
+            }
+            writeln!(f)?;
+            write!(f, "{label:<20}")?;
+            if !value.is_sign_negative() {
+                write!(f, " ")?;
+            }
+            write!(f, "{value:.decimals$e}")?;
+        }
+
+        Ok(())
+    }
+}
+
+impl Condensate<System2D2C> {
+    pub fn observables(&mut self, _time: f64) -> Result<Observables2D2C> {
+        Ok(Observables2D2C::default())
+    }
+
+    pub fn kinetic_energy(&mut self, _component: ComponentId) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn trap_energy(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn interaction_energy(&mut self, _time: f64) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn interaction_potential_integral(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn total_energy(&mut self, _time: f64) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn chemical_potential(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn position_axes(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub fn position_sqr_axes(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub fn position_sqr(&mut self, _component: ComponentId) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn momentum_axes(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub fn momentum_sqr_axes(
+        &mut self,
+        _component: ComponentId,
+    ) -> Result<(f64, f64)> {
+        Ok((0.0, 0.0))
+    }
+
+    pub fn momentum_sqr(&mut self, _component: ComponentId) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn norm_sqr(&mut self, _component: ComponentId) -> Result<f64> {
+        Ok(0.0)
+    }
+
+    pub fn residual(
+        &mut self,
+        _component: ComponentId,
+        _time: f64,
+    ) -> Result<f64> {
+        Ok(0.0)
+    }
+}
