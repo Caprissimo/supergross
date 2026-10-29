@@ -47,7 +47,7 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
     Ok(quote! {
         {
             let #values: [f64; #capture_count] = [#(#captures),*];
-            (#capture |#(#inputs: #types),*| -> f64 #body,
+            (#capture |#(#inputs: #types),*| #body,
              &[#(#arguments),*] as &[&str], #cuda_body, #values)
         }
     })
@@ -110,7 +110,7 @@ fn cuda_body(
     else {
         return Err(syn::Error::new_spanned(
             block,
-            "expected a final expression without a semicolon",
+            "expected a final expression without 'return'",
         ));
     };
     let mut source = String::new();
@@ -156,7 +156,7 @@ fn cuda_body(
         while bindings.iter().any(|(_, existing)| existing == &name) {
             name.push('_');
         }
-        source.push_str(&format!("const double {name} = {value};\n"));
+        source.push_str(&format!("const auto {name} = {value};\n"));
         bindings.push((ident.ident.to_string(), name));
     }
     source.push_str(&format!(
@@ -172,6 +172,12 @@ fn cuda_expression(
     captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     match expr {
+        Expr::Return(_) => {
+            return Err(syn::Error::new_spanned(
+                expr,
+                "explicit 'return' is not supported",
+            ));
+        }
         Expr::Lit(literal) => {
             if let Lit::Float(value) = &literal.lit {
                 if value.suffix().is_empty() || value.suffix() == "f64" {
@@ -204,6 +210,27 @@ fn cuda_expression(
         }
         Expr::Paren(paren) => {
             return cuda_expression(&paren.expr, bindings, captures);
+        }
+        Expr::Call(call) => {
+            if let Expr::Path(path) = &*call.func {
+                if path.qself.is_none()
+                    && path.path.segments.len() == 2
+                    && path.path.segments[0].ident == "Complex"
+                    && path.path.segments[1].ident == "new"
+                    && path
+                        .path
+                        .segments
+                        .iter()
+                        .all(|segment| segment.arguments.is_empty())
+                    && call.args.len() == 2
+                {
+                    return Ok(format!(
+                        "make_double2({}, {})",
+                        cuda_expression(&call.args[0], bindings, captures)?,
+                        cuda_expression(&call.args[1], bindings, captures)?,
+                    ));
+                }
+            }
         }
         Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
             return Ok(format!(
@@ -269,6 +296,6 @@ fn cuda_expression(
     }
     Err(syn::Error::new_spanned(
         expr,
-        "expected a floating-point literal, scalar variable, arithmetic operation, supported mathematical method call, or parenthesized expression",
+        "expected an expression evaluating to f64 or Complex<f64>; supported expressions are floating-point literals, f64 captures, local variables, scalar arithmetic, supported mathematical method calls, Complex::new(re, im) with f64 components, and parenthesized expressions",
     ))
 }
