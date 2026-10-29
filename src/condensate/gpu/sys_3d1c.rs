@@ -1,11 +1,8 @@
-use std::sync::Arc;
-
 use ndarray::Ix3;
 
 use super::{StateGpu, SystemGpu, SystemSpecGpu};
 use crate::closure::Closure;
 use crate::components::{OneComponent, OneComponentGpu};
-use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::system::{Interaction1C, System3D1C, Trap3D};
@@ -57,49 +54,40 @@ impl SystemGpu<System3D1C> {
             state,
         })
     }
-}
 
-impl Condensate<System3D1C> {
-    pub fn set_trap<F>(&mut self, trap: Closure<F>)
-    where
-        F: Fn((f64, f64, f64), f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = trap.into_parts();
-        self.comps.c1.v_ext = Arc::new(cpu);
-        self.gpu.comps.c1.v_ext = format!(
+    pub(crate) fn set_trap<F>(&mut self, trap: &Closure<F>) {
+        let arguments = trap.arguments();
+        let body = trap.cuda_body();
+        self.comps.c1.v_ext = format!(
             "__device__ double v_ext(double {}, double {}, double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], arguments[2], arguments[3], body,
         );
-        self.gpu.state.kernels.invalidate_kernels();
+        self.state.kernels.invalidate_kernels();
     }
 
-    pub fn set_interaction_potential<F>(
+    pub(crate) fn set_interaction_potential<F>(
         &mut self,
-        interaction_potential: Closure<F>,
-    ) where
-        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = interaction_potential.into_parts();
-        self.comps.c1.v_int = Arc::new(cpu);
-        self.gpu.comps.c1.v_int = format!(
+        interaction_potential: &Closure<F>,
+    ) {
+        let arguments = interaction_potential.arguments();
+        let body = interaction_potential.cuda_body();
+        self.comps.c1.v_int = format!(
             "__device__ double v_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.gpu.state.kernels.invalidate_kernels();
+        self.state.kernels.invalidate_kernels();
     }
 
-    pub fn set_interaction_energy_density<F>(
+    pub(crate) fn set_interaction_energy_density<F>(
         &mut self,
-        interaction_energy_density: Closure<F>,
-    ) where
-        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = interaction_energy_density.into_parts();
-        self.comps.e_int = Arc::new(cpu);
-        self.gpu.comps.e_int = format!(
+        interaction_energy_density: &Closure<F>,
+    ) {
+        let arguments = interaction_energy_density.arguments();
+        let body = interaction_energy_density.cuda_body();
+        self.comps.e_int = format!(
             "__device__ double e_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.gpu.state.kernels.observables = None;
+        self.state.kernels.observables = None;
     }
 }

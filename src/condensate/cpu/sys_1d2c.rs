@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use ndarray::{Array1, ArrayView1, Zip};
+use ndarray::{Array1, Zip};
 use num_complex::Complex;
 
-use crate::components::{ComponentId, TwoComponents};
+use crate::components::TwoComponents;
 use crate::condensate::Condensate;
 #[cfg(feature = "cuda")]
 use crate::condensate::gpu::SystemGpu;
@@ -76,64 +76,5 @@ impl Condensate<System1D2C> {
             imaginary_time: 0.0,
             real_time: 0.0,
         })
-    }
-
-    #[cfg(not(feature = "cuda"))]
-    pub fn set_trap<F>(&mut self, component: ComponentId, trap: F)
-    where
-        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
-    {
-        match component {
-            ComponentId::First => self.comps.c1.v_ext = Arc::new(trap),
-            ComponentId::Second => self.comps.c2.v_ext = Arc::new(trap),
-        }
-    }
-
-    #[cfg(not(feature = "cuda"))]
-    pub fn set_interaction_potential<F>(
-        &mut self,
-        component: ComponentId,
-        interaction_potential: F,
-    ) where
-        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
-    {
-        match component {
-            ComponentId::First => {
-                self.comps.c1.v_int = Arc::new(interaction_potential)
-            }
-            ComponentId::Second => {
-                self.comps.c2.v_int = Arc::new(interaction_potential)
-            }
-        }
-    }
-
-    #[cfg(not(feature = "cuda"))]
-    pub fn set_interaction_energy_density<F>(
-        &mut self,
-        interaction_energy_density: F,
-    ) where
-        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
-    {
-        self.comps.e_int = Arc::new(interaction_energy_density);
-    }
-
-    pub fn order_parameter(
-        &mut self,
-        component: ComponentId,
-    ) -> Result<ArrayView1<'_, Complex<f64>>> {
-        #[cfg(feature = "cuda")]
-        self.sync_cpu()?;
-
-        Ok(match component {
-            ComponentId::First => self.comps.c1.psi.view(),
-            ComponentId::Second => self.comps.c2.psi.view(),
-        })
-    }
-
-    pub fn order_parameter_owned(
-        &mut self,
-        component: ComponentId,
-    ) -> Result<Array1<Complex<f64>>> {
-        Ok(self.order_parameter(component)?.to_owned())
     }
 }

@@ -1,11 +1,8 @@
-use std::sync::Arc;
-
 use ndarray::Ix1;
 
 use super::{StateGpu, SystemGpu, SystemSpecGpu};
 use crate::closure::Closure;
 use crate::components::{ComponentId, TwoComponents, TwoComponentsGpu};
-use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::grid::{Grid1D, Grid1DGpu};
 use crate::system::{Interaction2C, System1D2C, Trap1D};
@@ -65,66 +62,53 @@ impl SystemGpu<System1D2C> {
             state,
         })
     }
-}
 
-impl Condensate<System1D2C> {
-    pub fn set_trap<F>(&mut self, component: ComponentId, trap: Closure<F>)
-    where
-        F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = trap.into_parts();
-        let (comp, gpu_comp, name) = match component {
-            ComponentId::First => {
-                (&mut self.comps.c1, &mut self.gpu.comps.c1, "v_ext1")
-            }
-            ComponentId::Second => {
-                (&mut self.comps.c2, &mut self.gpu.comps.c2, "v_ext2")
-            }
+    pub(crate) fn set_trap<F>(
+        &mut self,
+        component: ComponentId,
+        trap: &Closure<F>,
+    ) {
+        let arguments = trap.arguments();
+        let body = trap.cuda_body();
+        let (gpu_comp, name) = match component {
+            ComponentId::First => (&mut self.comps.c1, "v_ext1"),
+            ComponentId::Second => (&mut self.comps.c2, "v_ext2"),
         };
-        comp.v_ext = Arc::new(cpu);
         gpu_comp.v_ext = format!(
             "__device__ double {name}(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.gpu.state.kernels.invalidate_kernels();
+        self.state.kernels.invalidate_kernels();
     }
 
-    pub fn set_interaction_potential<F>(
+    pub(crate) fn set_interaction_potential<F>(
         &mut self,
         component: ComponentId,
-        interaction_potential: Closure<F>,
-    ) where
-        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = interaction_potential.into_parts();
-        let (comp, gpu_comp, name) = match component {
-            ComponentId::First => {
-                (&mut self.comps.c1, &mut self.gpu.comps.c1, "v_int1")
-            }
-            ComponentId::Second => {
-                (&mut self.comps.c2, &mut self.gpu.comps.c2, "v_int2")
-            }
+        interaction_potential: &Closure<F>,
+    ) {
+        let arguments = interaction_potential.arguments();
+        let body = interaction_potential.cuda_body();
+        let (gpu_comp, name) = match component {
+            ComponentId::First => (&mut self.comps.c1, "v_int1"),
+            ComponentId::Second => (&mut self.comps.c2, "v_int2"),
         };
-        comp.v_int = Arc::new(cpu);
         gpu_comp.v_int = format!(
             "__device__ double {name}(double {}, double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], arguments[2], body,
         );
-        self.gpu.state.kernels.invalidate_kernels();
+        self.state.kernels.invalidate_kernels();
     }
 
-    pub fn set_interaction_energy_density<F>(
+    pub(crate) fn set_interaction_energy_density<F>(
         &mut self,
-        interaction_energy_density: Closure<F>,
-    ) where
-        F: Fn((f64, f64), f64) -> f64 + Send + Sync + 'static,
-    {
-        let (cpu, arguments, body) = interaction_energy_density.into_parts();
-        self.comps.e_int = Arc::new(cpu);
-        self.gpu.comps.e_int = format!(
+        interaction_energy_density: &Closure<F>,
+    ) {
+        let arguments = interaction_energy_density.arguments();
+        let body = interaction_energy_density.cuda_body();
+        self.comps.e_int = format!(
             "__device__ double e_int(double {}, double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], arguments[2], body,
         );
-        self.gpu.state.kernels.observables = None;
+        self.state.kernels.observables = None;
     }
 }
