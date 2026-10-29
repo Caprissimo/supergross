@@ -75,6 +75,8 @@ impl Condensate<System3D1C> {
             #[cfg(feature = "cuda")]
             gpu,
             #[cfg(feature = "cuda")]
+            initialization_backend: Default::default(),
+            #[cfg(feature = "cuda")]
             observables_backend: Default::default(),
             ground_state_method: None,
             imaginary_time: 0.0,

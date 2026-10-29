@@ -28,10 +28,16 @@ fn ground_state_ssf2cpu() {
     }));
 
     condensate
-        .initialize_psi(ComponentId::First, |x| (-0.5 * 0.4 * x * x).exp())
+        .initialize_psi(
+            ComponentId::First,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
         .unwrap();
     condensate
-        .initialize_psi(ComponentId::Second, |x| (-0.5 * 0.4 * x * x).exp())
+        .initialize_psi(
+            ComponentId::Second,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
         .unwrap();
 
     let dt = 1.0e-2;
@@ -95,10 +101,16 @@ fn ground_state_ssf2gpu() {
     }));
 
     condensate
-        .initialize_psi(ComponentId::First, |x| (-0.5 * 0.4 * x * x).exp())
+        .initialize_psi(
+            ComponentId::First,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
         .unwrap();
     condensate
-        .initialize_psi(ComponentId::Second, |x| (-0.5 * 0.4 * x * x).exp())
+        .initialize_psi(
+            ComponentId::Second,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
         .unwrap();
 
     let dt = 1.0e-2;

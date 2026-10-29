@@ -51,14 +51,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
     }));
 
-    condensate.initialize_psi(ComponentId::First, |x| {
-        let omega = 0.4;
-        (-0.5 * omega * x * x).exp()
-    })?;
-    condensate.initialize_psi(ComponentId::Second, |x| {
-        let omega = 0.4;
-        (-0.5 * omega * x * x).exp()
-    })?;
+    condensate.initialize_psi(
+        ComponentId::First,
+        closure!(|x| {
+            let omega = 0.4;
+            (-0.5 * omega * x * x).exp()
+        }),
+    )?;
+    condensate.initialize_psi(
+        ComponentId::Second,
+        closure!(|x| {
+            let omega = 0.4;
+            (-0.5 * omega * x * x).exp()
+        }),
+    )?;
 
     let dt = 1.0e-2;
     let max_iter = 10000;

@@ -14,7 +14,7 @@ fn ground_state_ssf2cpu() {
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
-        .initialize_psi(|(x, y)| (-0.5 * 0.4 * (x * x + y * y)).exp())
+        .initialize_psi(closure!(|(x, y)| (-0.5 * 0.4 * (x * x + y * y)).exp()))
         .unwrap();
 
     let dt = 1.0e-2;
@@ -55,7 +55,7 @@ fn ground_state_ssf2gpu() {
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
-        .initialize_psi(|(x, y)| (-0.5 * 0.4 * (x * x + y * y)).exp())
+        .initialize_psi(closure!(|(x, y)| (-0.5 * 0.4 * (x * x + y * y)).exp()))
         .unwrap();
 
     let dt = 1.0e-2;

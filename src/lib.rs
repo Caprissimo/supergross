@@ -17,6 +17,7 @@ pub use error::SupergrossError;
 pub use ground_state::{
     ConvergenceStatus, GroundStateMethod, ResidualConvergence,
 };
+pub use initialization::InitializationBackend;
 pub use observables::{
     ComponentObservables1D, Observables1D1C, Observables1D2C, Observables2D1C,
     Observables3D1C, ObservablesBackend,

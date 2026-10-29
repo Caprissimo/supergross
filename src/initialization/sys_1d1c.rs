@@ -1,25 +1,29 @@
 use num_complex::Complex;
 
-use super::helpers::initialize_psi_1d;
+#[cfg(feature = "cuda")]
+use crate::closure::Closure;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
-    pub fn initialize_psi<F, R>(&mut self, init: F) -> Result<()>
+    pub fn initialize_psi<F, R>(
+        &mut self,
+        #[cfg(feature = "cuda")] init: Closure<F>,
+        #[cfg(not(feature = "cuda"))] init: F,
+    ) -> Result<()>
     where
         F: Fn(f64) -> R + Sync,
         R: Into<Complex<f64>>,
     {
         #[cfg(feature = "cuda")]
-        self.gpu.state.dirty_cpu();
+        let init = {
+            if self.use_gpu_for_initialization(false)? {
+                return self.initialize_psi_gpu(init);
+            }
+            init.into_parts().0
+        };
 
-        initialize_psi_1d(
-            &mut self.comps.c1.psi,
-            &self.grid.x.pos,
-            self.grid.x.spacing,
-            self.comps.c1.normalization,
-            init,
-        )
+        self.initialize_psi_cpu(init)
     }
 }

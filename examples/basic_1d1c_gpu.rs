@@ -24,10 +24,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
 
-    condensate.initialize_psi(|x| {
+    condensate.initialize_psi(closure!(|x| {
         let omega = 0.4;
         (-0.5 * omega * x * x).exp()
-    })?;
+    }))?;
 
     let dt = 1.0e-2;
     let max_iter = 10000;
