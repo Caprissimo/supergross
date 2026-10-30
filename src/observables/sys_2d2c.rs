@@ -115,7 +115,7 @@ impl fmt::Display for Observables2D2C {
                 writeln!(f)?;
             }
             writeln!(f)?;
-            write!(f, "{label:<20}")?;
+            write!(f, "{label:<23} ")?;
             if !value.is_sign_negative() {
                 write!(f, " ")?;
             }

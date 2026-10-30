@@ -4,6 +4,7 @@ mod sys_1d2c;
 mod sys_2d1c;
 mod sys_2d2c;
 mod sys_3d1c;
+mod sys_3d2c;
 
 use std::sync::Arc;
 

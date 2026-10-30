@@ -24,6 +24,7 @@ pub struct System1D2C;
 pub struct System2D1C;
 pub struct System2D2C;
 pub struct System3D1C;
+pub struct System3D2C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;
 pub type Trap2D = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
@@ -79,4 +80,14 @@ impl System for System3D1C {
     type GridGpu = Grid3DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = OneComponentGpu;
+}
+
+impl System for System3D2C {
+    type Grid = Grid3D;
+    type Components = TwoComponents<Ix3, Trap3D, Interaction2C>;
+
+    #[cfg(feature = "cuda")]
+    type GridGpu = Grid3DGpu;
+    #[cfg(feature = "cuda")]
+    type ComponentsGpu = TwoComponentsGpu;
 }

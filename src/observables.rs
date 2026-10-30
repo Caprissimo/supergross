@@ -6,6 +6,7 @@ mod sys_1d2c;
 mod sys_2d1c;
 mod sys_2d2c;
 mod sys_3d1c;
+mod sys_3d2c;
 
 use crate::condensate::Condensate;
 use crate::system::System;
@@ -18,6 +19,7 @@ pub use sys_1d2c::{ComponentObservables1D, Observables1D2C};
 pub use sys_2d1c::Observables2D1C;
 pub use sys_2d2c::{ComponentObservables2D, Observables2D2C};
 pub use sys_3d1c::Observables3D1C;
+pub use sys_3d2c::{ComponentObservables3D, Observables3D2C};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ObservablesBackend {
