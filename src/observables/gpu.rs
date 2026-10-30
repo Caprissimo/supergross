@@ -1,9 +1,12 @@
 mod helpers;
+mod one_dimension;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
 mod sys_2d2c;
 mod sys_3d1c;
+mod three_dimensions;
+mod two_dimensions;
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;

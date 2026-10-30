@@ -1,15 +1,14 @@
-use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemSpecGpu;
 use crate::error::Result;
-use crate::numerics::fft_z2z_into;
 use crate::system::System2D2C;
 
 use super::super::{ComponentObservables2D, Observables2D2C};
 use super::helpers::compute_residual_gpu;
+use super::two_dimensions::{self, MomentumQuantities};
 
 #[derive(Debug, Default, Clone, Copy)]
 struct ComponentPositionQuantities {
@@ -27,15 +26,6 @@ struct PositionQuantities {
     component1: ComponentPositionQuantities,
     component2: ComponentPositionQuantities,
     interaction_energy: f64,
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-struct MomentumQuantities {
-    norm_sqr: f64,
-    px: f64,
-    py: f64,
-    px_sqr: f64,
-    py_sqr: f64,
 }
 
 fn component_observables(
@@ -377,58 +367,16 @@ impl Condensate<System2D2C> {
         &mut self,
         component: ComponentId,
     ) -> Result<MomentumQuantities> {
-        let momentum_quantities = &self
-            .gpu
-            .state
-            .kernels
-            .observables
-            .as_ref()
-            .unwrap()
-            .momentum_quantities;
-        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
-        let grid_size = self.grid.grid_size as u32;
-        let stream = &self.gpu.state.stream;
-        let workspace = &mut self.gpu.state.reduction_workspace;
-        let config = workspace.launch_config;
         let selected = match component {
             ComponentId::First => &self.gpu.comps.c1,
             ComponentId::Second => &self.gpu.comps.c2,
         };
-        fft_z2z_into(
+        two_dimensions::momentum_quantities(
             &selected.psi,
             &mut self.gpu.comps.workspace,
-            stream,
-            &self.gpu.grid.fft,
-            FftDirection::Forward,
-        )?;
-        let weight = self.grid.dxdy * self.grid.grid_size_inv;
-        unsafe {
-            let mut partials =
-                workspace.partials_mut(System2D2C::MOMENTUM_QUANTITIES_COUNT);
-            stream
-                .launch_builder(momentum_quantities)
-                .arg(&self.gpu.comps.workspace)
-                .arg(&self.gpu.grid.x.mom)
-                .arg(&self.gpu.grid.y.mom)
-                .arg(&mut partials)
-                .arg(&grid_size)
-                .arg(&self.grid.y.size_pow)
-                .launch(config)?;
-        }
-
-        let quantities = workspace
-            .reduce::<{ System2D2C::MOMENTUM_QUANTITIES_COUNT }>(
-                reduce_sums,
-                weight,
-                stream,
-            )?;
-        let [norm_sqr, px, py, px_sqr, py_sqr] = quantities;
-        Ok(MomentumQuantities {
-            norm_sqr,
-            px,
-            py,
-            px_sqr,
-            py_sqr,
-        })
+            &self.grid,
+            &self.gpu.grid,
+            &mut self.gpu.state,
+        )
     }
 }

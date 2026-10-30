@@ -1,14 +1,13 @@
-use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemSpecGpu;
 use crate::error::Result;
-use crate::numerics::fft_z2z_into;
 use crate::system::System3D1C;
 
 use super::super::Observables3D1C;
 use super::helpers::compute_residual_gpu;
+use super::three_dimensions::{self, MomentumQuantities};
 
 #[derive(Debug, Default, Clone, Copy)]
 struct PositionQuantities {
@@ -22,17 +21,6 @@ struct PositionQuantities {
     x_sqr: f64,
     y_sqr: f64,
     z_sqr: f64,
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-struct MomentumQuantities {
-    norm_sqr: f64,
-    px: f64,
-    py: f64,
-    pz: f64,
-    px_sqr: f64,
-    py_sqr: f64,
-    pz_sqr: f64,
 }
 
 impl Condensate<System3D1C> {
@@ -266,58 +254,12 @@ impl Condensate<System3D1C> {
     }
 
     fn momentum_quantities_gpu(&mut self) -> Result<MomentumQuantities> {
-        let momentum_quantities = &self
-            .gpu
-            .state
-            .kernels
-            .observables
-            .as_ref()
-            .unwrap()
-            .momentum_quantities;
-        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
-        let grid_size = self.grid.grid_size as u32;
-        let stream = &self.gpu.state.stream;
-        let workspace = &mut self.gpu.state.reduction_workspace;
-        let config = workspace.launch_config;
-        fft_z2z_into(
+        three_dimensions::momentum_quantities(
             &self.gpu.comps.c1.psi,
             &mut self.gpu.comps.workspace,
-            stream,
-            &self.gpu.grid.fft,
-            FftDirection::Forward,
-        )?;
-        let weight = self.grid.dxdydz * self.grid.grid_size_inv;
-        unsafe {
-            let mut partials =
-                workspace.partials_mut(System3D1C::MOMENTUM_QUANTITIES_COUNT);
-            stream
-                .launch_builder(momentum_quantities)
-                .arg(&self.gpu.comps.workspace)
-                .arg(&self.gpu.grid.x.mom)
-                .arg(&self.gpu.grid.y.mom)
-                .arg(&self.gpu.grid.z.mom)
-                .arg(&mut partials)
-                .arg(&grid_size)
-                .arg(&self.grid.y.size_pow)
-                .arg(&self.grid.z.size_pow)
-                .launch(config)?;
-        }
-
-        let quantities = workspace
-            .reduce::<{ System3D1C::MOMENTUM_QUANTITIES_COUNT }>(
-                reduce_sums,
-                weight,
-                stream,
-            )?;
-        let [norm_sqr, px, py, pz, px_sqr, py_sqr, pz_sqr] = quantities;
-        Ok(MomentumQuantities {
-            norm_sqr,
-            px,
-            py,
-            pz,
-            px_sqr,
-            py_sqr,
-            pz_sqr,
-        })
+            &self.grid,
+            &self.gpu.grid,
+            &mut self.gpu.state,
+        )
     }
 }

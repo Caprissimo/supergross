@@ -1,14 +1,13 @@
-use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemSpecGpu;
 use crate::error::Result;
-use crate::numerics::fft_z2z_into;
 use crate::system::System1D1C;
 
 use super::super::Observables1D1C;
 use super::helpers::compute_residual_gpu;
+use super::one_dimension::{self, MomentumQuantities};
 
 #[derive(Debug, Default, Clone, Copy)]
 struct PositionQuantities {
@@ -18,13 +17,6 @@ struct PositionQuantities {
     interaction_potential: f64,
     x: f64,
     x_sqr: f64,
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-struct MomentumQuantities {
-    norm_sqr: f64,
-    momentum_integral: f64,
-    momentum_sqr_integral: f64,
 }
 
 impl Condensate<System1D1C> {
@@ -193,50 +185,12 @@ impl Condensate<System1D1C> {
     }
 
     fn momentum_quantities_gpu(&mut self) -> Result<MomentumQuantities> {
-        let momentum_quantities = &self
-            .gpu
-            .state
-            .kernels
-            .observables
-            .as_ref()
-            .unwrap()
-            .momentum_quantities;
-        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
-        let grid_size = self.grid.grid_size as u32;
-        let stream = &self.gpu.state.stream;
-        let workspace = &mut self.gpu.state.reduction_workspace;
-        let config = workspace.launch_config;
-        fft_z2z_into(
+        one_dimension::momentum_quantities(
             &self.gpu.comps.c1.psi,
             &mut self.gpu.comps.workspace,
-            stream,
-            &self.gpu.grid.fft,
-            FftDirection::Forward,
-        )?;
-        let weight = self.grid.x.spacing * self.grid.grid_size_inv;
-        unsafe {
-            let mut partials =
-                workspace.partials_mut(System1D1C::MOMENTUM_QUANTITIES_COUNT);
-            stream
-                .launch_builder(momentum_quantities)
-                .arg(&self.gpu.comps.workspace)
-                .arg(&self.gpu.grid.x.mom)
-                .arg(&mut partials)
-                .arg(&grid_size)
-                .launch(config)?;
-        }
-
-        let quantities = workspace
-            .reduce::<{ System1D1C::MOMENTUM_QUANTITIES_COUNT }>(
-                reduce_sums,
-                weight,
-                stream,
-            )?;
-        let [norm_sqr, momentum_integral, momentum_sqr_integral] = quantities;
-        Ok(MomentumQuantities {
-            norm_sqr,
-            momentum_integral,
-            momentum_sqr_integral,
-        })
+            &self.grid,
+            &self.gpu.grid,
+            &mut self.gpu.state,
+        )
     }
 }
