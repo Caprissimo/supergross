@@ -1,9 +1,290 @@
-use super::helpers::compute_residual;
+use ndarray::Zip;
+
+use super::super::{ComponentObservables3D, Observables3D2C};
+use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
+use crate::numerics::{component_norm_sqr, integrate_map, integrate_map2};
 use crate::system::System3D2C;
 
+#[derive(Debug, Default, Clone, Copy)]
+struct ComponentPositionQuantities {
+    energy: ComponentPositionEnergy,
+    moments: PositionMoments,
+}
+
+impl ComponentPositionQuantities {
+    fn merge(&mut self, other: Self) {
+        self.energy.merge(other.energy);
+        self.moments.merge(other.moments);
+    }
+
+    fn scale(&mut self, weight: f64) {
+        self.energy.scale(weight);
+        self.moments.scale(weight);
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+struct PositionQuantities {
+    component1: ComponentPositionQuantities,
+    component2: ComponentPositionQuantities,
+    interaction_energy: f64,
+}
+
+fn component_observables(
+    position: ComponentPositionQuantities,
+    momentum: MomentumQuantities,
+    mass_inv: f64,
+    residual: f64,
+) -> ComponentObservables3D {
+    let kinetic_energy =
+        0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
+    let norm_sqr = position.moments.norm_sqr;
+
+    ComponentObservables3D {
+        kinetic_energy,
+        trap_energy: position.energy.trap,
+        chemical_potential: (kinetic_energy
+            + position.energy.trap
+            + position.energy.interaction_potential)
+            / norm_sqr,
+        position_axes: (
+            position.moments.x / norm_sqr,
+            position.moments.y / norm_sqr,
+            position.moments.z / norm_sqr,
+        ),
+        position_sqr_axes: (
+            position.moments.x_sqr / norm_sqr,
+            position.moments.y_sqr / norm_sqr,
+            position.moments.z_sqr / norm_sqr,
+        ),
+        position_sqr: (position.moments.x_sqr
+            + position.moments.y_sqr
+            + position.moments.z_sqr)
+            / norm_sqr,
+        momentum_axes: (
+            momentum.px / momentum.norm_sqr,
+            momentum.py / momentum.norm_sqr,
+            momentum.pz / momentum.norm_sqr,
+        ),
+        momentum_sqr_axes: (
+            momentum.px_sqr / momentum.norm_sqr,
+            momentum.py_sqr / momentum.norm_sqr,
+            momentum.pz_sqr / momentum.norm_sqr,
+        ),
+        momentum_sqr: (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
+            / momentum.norm_sqr,
+        norm_sqr,
+        residual,
+    }
+}
+
 impl Condensate<System3D2C> {
+    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables3D2C {
+        let position = self.position_quantities(time);
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        let residual1 = self.residual_cpu(ComponentId::First, time);
+        let residual2 = self.residual_cpu(ComponentId::Second, time);
+        let component1 = component_observables(
+            position.component1,
+            momentum1,
+            self.comps.c1.mass_inv,
+            residual1,
+        );
+        let component2 = component_observables(
+            position.component2,
+            momentum2,
+            self.comps.c2.mass_inv,
+            residual2,
+        );
+
+        Observables3D2C {
+            total_energy: component1.kinetic_energy
+                + component2.kinetic_energy
+                + component1.trap_energy
+                + component2.trap_energy
+                + position.interaction_energy,
+            interaction_energy: position.interaction_energy,
+            component1,
+            component2,
+        }
+    }
+
+    pub(crate) fn kinetic_energy_cpu(&mut self, component: ComponentId) -> f64 {
+        let mass_inv = match component {
+            ComponentId::First => self.comps.c1.mass_inv,
+            ComponentId::Second => self.comps.c2.mass_inv,
+        };
+        let momentum = self.momentum_quantities(component);
+        0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
+    }
+
+    pub(crate) fn trap_energy_cpu(
+        &self,
+        component: ComponentId,
+        time: f64,
+    ) -> f64 {
+        let selected = match component {
+            ComponentId::First => &self.comps.c1,
+            ComponentId::Second => &self.comps.c2,
+        };
+        integrate_map(&selected.psi, self.grid.dxdydz, |(i, j, k), psi_ijk| {
+            (selected.v_ext)(
+                (self.grid.x.pos[i], self.grid.y.pos[j], self.grid.z.pos[k]),
+                time,
+            ) * psi_ijk.norm_sqr()
+        })
+    }
+
+    pub(crate) fn interaction_energy_cpu(&self, time: f64) -> f64 {
+        integrate_map2(
+            &self.comps.c1.psi,
+            &self.comps.c2.psi,
+            self.grid.dxdydz,
+            |_, psi1_i, psi2_i| {
+                (self.comps.e_int)((psi1_i.norm_sqr(), psi2_i.norm_sqr()), time)
+            },
+        )
+    }
+
+    pub(crate) fn interaction_potential_integral_cpu(
+        &self,
+        component: ComponentId,
+        time: f64,
+    ) -> f64 {
+        let (selected, other) = match component {
+            ComponentId::First => (&self.comps.c1, &self.comps.c2),
+            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
+        };
+        integrate_map2(
+            &selected.psi,
+            &other.psi,
+            self.grid.dxdydz,
+            |_, selected_i, other_i| {
+                let selected_density = selected_i.norm_sqr();
+                let other_density = other_i.norm_sqr();
+                let densities = match component {
+                    ComponentId::First => (selected_density, other_density),
+                    ComponentId::Second => (other_density, selected_density),
+                };
+                (selected.v_int)(densities, time) * selected_density
+            },
+        )
+    }
+
+    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
+        let position = self.position_quantities(time);
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        0.5 * self.comps.c1.mass_inv
+            * (momentum1.px_sqr + momentum1.py_sqr + momentum1.pz_sqr)
+            + 0.5
+                * self.comps.c2.mass_inv
+                * (momentum2.px_sqr + momentum2.py_sqr + momentum2.pz_sqr)
+            + position.component1.energy.trap
+            + position.component2.energy.trap
+            + position.interaction_energy
+    }
+
+    pub(crate) fn chemical_potential_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> f64 {
+        let position = self.component_position_quantities(component, time);
+        let mass_inv = match component {
+            ComponentId::First => self.comps.c1.mass_inv,
+            ComponentId::Second => self.comps.c2.mass_inv,
+        };
+        let momentum = self.momentum_quantities(component);
+        (0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
+            + position.energy.trap
+            + position.energy.interaction_potential)
+            / position.moments.norm_sqr
+    }
+
+    pub(crate) fn position_axes_cpu(
+        &self,
+        component: ComponentId,
+    ) -> (f64, f64, f64) {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        let moments = three_dimensions::position_moments(psi, &self.grid);
+        (
+            moments.x / moments.norm_sqr,
+            moments.y / moments.norm_sqr,
+            moments.z / moments.norm_sqr,
+        )
+    }
+
+    pub(crate) fn position_sqr_axes_cpu(
+        &self,
+        component: ComponentId,
+    ) -> (f64, f64, f64) {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        let moments = three_dimensions::position_moments(psi, &self.grid);
+        (
+            moments.x_sqr / moments.norm_sqr,
+            moments.y_sqr / moments.norm_sqr,
+            moments.z_sqr / moments.norm_sqr,
+        )
+    }
+
+    pub(crate) fn position_sqr_cpu(&self, component: ComponentId) -> f64 {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        let moments = three_dimensions::position_moments(psi, &self.grid);
+        (moments.x_sqr + moments.y_sqr + moments.z_sqr) / moments.norm_sqr
+    }
+
+    pub(crate) fn momentum_axes_cpu(
+        &mut self,
+        component: ComponentId,
+    ) -> (f64, f64, f64) {
+        let momentum = self.momentum_quantities(component);
+        (
+            momentum.px / momentum.norm_sqr,
+            momentum.py / momentum.norm_sqr,
+            momentum.pz / momentum.norm_sqr,
+        )
+    }
+
+    pub(crate) fn momentum_sqr_axes_cpu(
+        &mut self,
+        component: ComponentId,
+    ) -> (f64, f64, f64) {
+        let momentum = self.momentum_quantities(component);
+        (
+            momentum.px_sqr / momentum.norm_sqr,
+            momentum.py_sqr / momentum.norm_sqr,
+            momentum.pz_sqr / momentum.norm_sqr,
+        )
+    }
+
+    pub(crate) fn momentum_sqr_cpu(&mut self, component: ComponentId) -> f64 {
+        let momentum = self.momentum_quantities(component);
+        (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
+            / momentum.norm_sqr
+    }
+
+    pub(crate) fn norm_sqr_cpu(&self, component: ComponentId) -> f64 {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        component_norm_sqr(psi, self.grid.dxdydz)
+    }
+
     pub(crate) fn residual_cpu(
         &mut self,
         component: ComponentId,
@@ -16,5 +297,103 @@ impl Condensate<System3D2C> {
         };
         let h_psi = &mut self.comps.workspace;
         compute_residual(psi, h_psi, self.grid.dxdydz)
+    }
+
+    fn position_quantities(&self, time: f64) -> PositionQuantities {
+        let mut quantities = Zip::indexed(&self.comps.c1.psi)
+            .and(&self.comps.c2.psi)
+            .par_fold(
+                PositionQuantities::default,
+                |mut quantities, (i, j, k), psi1_i, psi2_i| {
+                    let x = self.grid.x.pos[i];
+                    let y = self.grid.y.pos[j];
+                    let z = self.grid.z.pos[k];
+                    let n1 = psi1_i.norm_sqr();
+                    let n2 = psi2_i.norm_sqr();
+                    let densities = (n1, n2);
+
+                    quantities.component1.energy.add(
+                        (self.comps.c1.v_ext)((x, y, z), time),
+                        (self.comps.c1.v_int)(densities, time),
+                        n1,
+                    );
+                    quantities.component2.energy.add(
+                        (self.comps.c2.v_ext)((x, y, z), time),
+                        (self.comps.c2.v_int)(densities, time),
+                        n2,
+                    );
+                    quantities.component1.moments.add(x, y, z, n1);
+                    quantities.component2.moments.add(x, y, z, n2);
+                    quantities.interaction_energy +=
+                        (self.comps.e_int)(densities, time);
+
+                    quantities
+                },
+                |mut left, right| {
+                    left.component1.merge(right.component1);
+                    left.component2.merge(right.component2);
+                    left.interaction_energy += right.interaction_energy;
+                    left
+                },
+            );
+        quantities.component1.scale(self.grid.dxdydz);
+        quantities.component2.scale(self.grid.dxdydz);
+        quantities.interaction_energy *= self.grid.dxdydz;
+
+        quantities
+    }
+
+    fn component_position_quantities(
+        &self,
+        component: ComponentId,
+        time: f64,
+    ) -> ComponentPositionQuantities {
+        let (selected, other) = match component {
+            ComponentId::First => (&self.comps.c1, &self.comps.c2),
+            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
+        };
+        let mut quantities =
+            Zip::indexed(&selected.psi).and(&other.psi).par_fold(
+                ComponentPositionQuantities::default,
+                |mut quantities, (i, j, k), selected_i, other_i| {
+                    let x = self.grid.x.pos[i];
+                    let y = self.grid.y.pos[j];
+                    let z = self.grid.z.pos[k];
+                    let selected_density = selected_i.norm_sqr();
+                    let other_density = other_i.norm_sqr();
+                    let densities = match component {
+                        ComponentId::First => (selected_density, other_density),
+                        ComponentId::Second => {
+                            (other_density, selected_density)
+                        }
+                    };
+                    quantities.energy.add(
+                        (selected.v_ext)((x, y, z), time),
+                        (selected.v_int)(densities, time),
+                        selected_density,
+                    );
+                    quantities.moments.add(x, y, z, selected_density);
+                    quantities
+                },
+                |mut left, right| {
+                    left.merge(right);
+                    left
+                },
+            );
+        quantities.scale(self.grid.dxdydz);
+
+        quantities
+    }
+
+    fn momentum_quantities(
+        &mut self,
+        component: ComponentId,
+    ) -> MomentumQuantities {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        let workspace = &mut self.comps.workspace;
+        three_dimensions::momentum_quantities(psi, workspace, &self.grid)
     }
 }

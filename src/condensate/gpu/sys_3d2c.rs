@@ -20,7 +20,10 @@ impl SystemSpecGpu for System3D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/ground_state/sys_3d2c.cu"
     ));
-    const OBSERVABLES_SOURCE: &'static str = "";
+    const OBSERVABLES_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/observables/sys_3d2c.cu"
+    ));
     const POSITION_QUANTITIES_COUNT: usize = 19;
     const MOMENTUM_QUANTITIES_COUNT: usize = 7;
 }
