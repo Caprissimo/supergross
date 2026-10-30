@@ -1,7 +1,7 @@
 use ndarray::{Array, Dimension, NdIndex, Zip};
 use num_complex::Complex;
 
-use crate::numerics::{component_norm_sqr, integrate_map};
+use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct ComponentPositionEnergy {
@@ -40,12 +40,12 @@ where
     D: Dimension + Copy,
     D::Pattern: NdIndex<D> + Send,
 {
-    let psi_norm_sqr = component_norm_sqr(psi, measure);
+    let psi_norm_sqr = component_norm_sqr_cpu(psi, measure);
     let chemical_potential = integrate_map(psi, measure, |index, psi_i| {
         (psi_i.conj() * h_psi[index]).re
     }) / psi_norm_sqr;
 
-    let h_psi_norm_sqr = component_norm_sqr(h_psi, measure);
+    let h_psi_norm_sqr = component_norm_sqr_cpu(h_psi, measure);
 
     Zip::from(h_psi.view_mut())
         .and(psi)
@@ -53,7 +53,7 @@ where
             *h_psi_i -= chemical_potential * psi_i;
         });
 
-    let residual_norm_sqr = component_norm_sqr(h_psi, measure);
+    let residual_norm_sqr = component_norm_sqr_cpu(h_psi, measure);
     if h_psi_norm_sqr == 0.0 {
         0.0
     } else {

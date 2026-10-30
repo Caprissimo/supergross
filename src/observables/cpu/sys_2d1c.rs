@@ -4,7 +4,7 @@ use super::super::Observables2D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual};
 use super::two_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
-use crate::numerics::{component_norm_sqr, integrate_map};
+use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 use crate::system::System2D1C;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -147,7 +147,7 @@ impl Condensate<System2D1C> {
     }
 
     pub(crate) fn norm_sqr_cpu(&self) -> f64 {
-        component_norm_sqr(&self.comps.c1.psi, self.grid.dxdy)
+        component_norm_sqr_cpu(&self.comps.c1.psi, self.grid.dxdy)
     }
 
     pub(crate) fn residual_cpu(&mut self, time: f64) -> f64 {

@@ -9,7 +9,7 @@ use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
 use crate::grid::Grid3D;
-use crate::numerics::normalize_component;
+use crate::numerics::normalize_component_cpu;
 use crate::system::{Interaction2C, System3D2C, Trap3D};
 use crate::validation::{axis_point_count, positive_finite};
 
@@ -58,7 +58,7 @@ impl Condensate<System3D2C> {
                 -0.5 * ((x / x0).powi(2) + (y / y0).powi(2) + (z / z0).powi(2));
             Complex::new(exponent.exp(), 0.0)
         });
-        normalize_component(&mut psi1, grid.dxdydz, normalization1)?;
+        normalize_component_cpu(&mut psi1, grid.dxdydz, normalization1)?;
 
         let x0 = 0.1 * grid.x.length;
         let y0 = 0.1 * grid.y.length;
@@ -76,7 +76,7 @@ impl Condensate<System3D2C> {
                 -0.5 * ((x / x0).powi(2) + (y / y0).powi(2) + (z / z0).powi(2));
             Complex::new(exponent.exp(), 0.0)
         });
-        normalize_component(&mut psi2, grid.dxdydz, normalization2)?;
+        normalize_component_cpu(&mut psi2, grid.dxdydz, normalization2)?;
 
         let comps = TwoComponents::new(
             (psi1, psi2),

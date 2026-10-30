@@ -5,7 +5,7 @@ use super::helpers::{ComponentPositionEnergy, compute_residual};
 use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
-use crate::numerics::{component_norm_sqr, integrate_map, integrate_map2};
+use crate::numerics::{component_norm_sqr_cpu, integrate_map, integrate_map2};
 use crate::system::System3D2C;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -282,7 +282,7 @@ impl Condensate<System3D2C> {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        component_norm_sqr(psi, self.grid.dxdydz)
+        component_norm_sqr_cpu(psi, self.grid.dxdydz)
     }
 
     pub(crate) fn residual_cpu(

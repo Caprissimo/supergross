@@ -8,7 +8,7 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     residual_converged,
 };
-use crate::numerics::normalize_component;
+use crate::numerics::normalize_component_cpu;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
@@ -71,12 +71,12 @@ impl Condensate<System1D2C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        normalize_component(
+        normalize_component_cpu(
             &mut self.comps.c1.psi,
             self.grid.x.spacing,
             self.comps.c1.normalization,
         )?;
-        normalize_component(
+        normalize_component_cpu(
             &mut self.comps.c2.psi,
             self.grid.x.spacing,
             self.comps.c2.normalization,
@@ -109,12 +109,12 @@ impl Condensate<System1D2C> {
 
             self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            normalize_component(
+            normalize_component_cpu(
                 &mut self.comps.c1.psi,
                 self.grid.x.spacing,
                 self.comps.c1.normalization,
             )?;
-            normalize_component(
+            normalize_component_cpu(
                 &mut self.comps.c2.psi,
                 self.grid.x.spacing,
                 self.comps.c2.normalization,

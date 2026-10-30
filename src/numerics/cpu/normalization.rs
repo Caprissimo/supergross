@@ -4,7 +4,7 @@ use num_complex::Complex;
 
 use crate::error::{Result, SupergrossError};
 
-pub(crate) fn component_norm_sqr<D>(
+pub(crate) fn component_norm_sqr_cpu<D>(
     psi: &Array<Complex<f64>, D>,
     measure: f64,
 ) -> f64
@@ -14,7 +14,7 @@ where
     measure * psi.par_iter().map(|psi_i| psi_i.norm_sqr()).sum::<f64>()
 }
 
-pub(crate) fn normalize_component<D>(
+pub(crate) fn normalize_component_cpu<D>(
     psi: &mut Array<Complex<f64>, D>,
     measure: f64,
     normalization: f64,
@@ -22,7 +22,7 @@ pub(crate) fn normalize_component<D>(
 where
     D: Dimension,
 {
-    let current_norm_sqr = component_norm_sqr(psi, measure);
+    let current_norm_sqr = component_norm_sqr_cpu(psi, measure);
     if !current_norm_sqr.is_finite() || current_norm_sqr <= 0.0 {
         return Err(SupergrossError::NormalizationFailed {
             reason: "order parameter norm squared must be finite and positive",

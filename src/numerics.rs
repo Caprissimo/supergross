@@ -3,7 +3,8 @@ mod cpu;
 mod gpu;
 
 pub(crate) use cpu::{
-    component_norm_sqr, integrate_map, integrate_map2, normalize_component,
+    component_norm_sqr_cpu, integrate_map, integrate_map2,
+    normalize_component_cpu,
 };
 #[cfg(feature = "cuda")]
 pub(crate) use gpu::{

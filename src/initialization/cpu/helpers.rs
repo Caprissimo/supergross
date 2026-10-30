@@ -2,7 +2,7 @@ use ndarray::{Array1, Array2, Array3, Zip};
 use num_complex::Complex;
 
 use crate::error::Result;
-use crate::numerics::normalize_component;
+use crate::numerics::normalize_component_cpu;
 
 pub(super) fn initialize_psi_1d<F, R>(
     psi: &mut Array1<Complex<f64>>,
@@ -19,7 +19,7 @@ where
         .and(positions)
         .par_for_each(|psi_i, &x| *psi_i = init(x).into());
 
-    normalize_component(psi, spacing, normalization)
+    normalize_component_cpu(psi, spacing, normalization)
 }
 
 pub(super) fn initialize_psi_2d<F, R>(
@@ -38,7 +38,7 @@ where
         *psi_ij = init((x_positions[i], y_positions[j])).into()
     });
 
-    normalize_component(psi, dxdy, normalization)
+    normalize_component_cpu(psi, dxdy, normalization)
 }
 
 pub(super) fn initialize_psi_3d<F, R>(
@@ -58,5 +58,5 @@ where
         *psi_ijk = init((x_positions[i], y_positions[j], z_positions[k])).into()
     });
 
-    normalize_component(psi, dxdydz, normalization)
+    normalize_component_cpu(psi, dxdydz, normalization)
 }

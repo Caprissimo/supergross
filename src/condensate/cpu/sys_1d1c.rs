@@ -9,7 +9,7 @@ use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
 use crate::grid::Grid1D;
-use crate::numerics::normalize_component;
+use crate::numerics::normalize_component_cpu;
 use crate::system::{Interaction1C, System1D1C, Trap1D};
 use crate::validation::{axis_point_count, positive_finite};
 
@@ -34,7 +34,7 @@ impl Condensate<System1D1C> {
         let mut psi = Zip::from(&grid.x.pos).par_map_collect(|&x| {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
-        normalize_component(&mut psi, grid.x.spacing, normalization)?;
+        normalize_component_cpu(&mut psi, grid.x.spacing, normalization)?;
 
         let comps = OneComponent::new(
             psi,
