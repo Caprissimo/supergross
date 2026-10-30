@@ -1,6 +1,5 @@
 use ndarray::{Array1, Zip};
-use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
-use num_complex::Complex;
+use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -9,39 +8,36 @@ use crate::ground_state::{
     residual_converged,
 };
 use crate::numerics::normalize_component;
-use crate::system::{Interaction1C, System1D1C, Trap1D};
-
-fn apply_position_step(
-    psi: &mut Array1<Complex<f64>>,
-    x: &Array1<f64>,
-    step: f64,
-    time: f64,
-    v_ext: &Trap1D,
-    v_int: &Interaction1C,
-) {
-    Zip::from(psi).and(x).par_for_each(|psi_i, &x_i| {
-        let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
-        *psi_i *= (-step * v).exp();
-    });
-}
-
-fn apply_momentum_step(
-    psi: &mut Array1<Complex<f64>>,
-    operator: &Array1<f64>,
-    fft: &FftHandler<f64>,
-) {
-    ndfft_inplace_par(psi, fft, 0);
-
-    Zip::from(psi.view_mut())
-        .and(operator)
-        .par_for_each(|psi_i, &operator| {
-            *psi_i *= operator;
-        });
-
-    ndifft_inplace_par(psi, fft, 0);
-}
+use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
+    fn apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
+        let psi = &mut self.comps.c1.psi;
+        let x = &self.grid.x.pos;
+        let v_ext = &self.comps.c1.v_ext;
+        let v_int = &self.comps.c1.v_int;
+
+        Zip::from(psi).and(x).par_for_each(|psi_i, &x_i| {
+            let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
+            *psi_i *= (-step * v).exp();
+        });
+    }
+
+    fn apply_momentum_step_ssf2cpu(&mut self, operator: &Array1<f64>) {
+        let psi = &mut self.comps.c1.psi;
+        let fft = &self.grid.x.fft;
+
+        ndfft_inplace_par(psi, fft, 0);
+
+        Zip::from(psi.view_mut()).and(operator).par_for_each(
+            |psi_i, &operator| {
+                *psi_i *= operator;
+            },
+        );
+
+        ndifft_inplace_par(psi, fft, 0);
+    }
+
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -72,29 +68,11 @@ impl Condensate<System1D1C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            apply_position_step(
-                &mut self.comps.c1.psi,
-                &self.grid.x.pos,
-                0.5 * dt,
-                midpoint,
-                &self.comps.c1.v_ext,
-                &self.comps.c1.v_int,
-            );
+            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            apply_momentum_step(
-                &mut self.comps.c1.psi,
-                &kinetic_operator,
-                &self.grid.x.fft,
-            );
+            self.apply_momentum_step_ssf2cpu(&kinetic_operator);
 
-            apply_position_step(
-                &mut self.comps.c1.psi,
-                &self.grid.x.pos,
-                0.5 * dt,
-                midpoint,
-                &self.comps.c1.v_ext,
-                &self.comps.c1.v_int,
-            );
+            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
             normalize_component(
                 &mut self.comps.c1.psi,

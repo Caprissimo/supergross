@@ -1,10 +1,5 @@
-use std::sync::Arc;
-
-use cudarc::cufft::sys::double2;
-use cudarc::cufft::{CudaFft, FftDirection};
-use cudarc::driver::{
-    CudaFunction, CudaSlice, CudaStream, LaunchConfig, PushKernelArg,
-};
+use cudarc::cufft::FftDirection;
+use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
@@ -16,60 +11,68 @@ use crate::ground_state::{
 use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
 use crate::system::System1D2C;
 
-fn apply_position_step(
-    psi1: &mut CudaSlice<double2>,
-    psi2: &mut CudaSlice<double2>,
-    x: &CudaSlice<f64>,
-    step: f64,
-    time: f64,
-    stream: &Arc<CudaStream>,
-    kernel: &CudaFunction,
-    config: LaunchConfig,
-) -> Result<()> {
-    unsafe {
-        stream
-            .launch_builder(kernel)
-            .arg(psi1)
-            .arg(psi2)
-            .arg(x)
-            .arg(&step)
-            .arg(&time)
-            .launch(config)?;
-    }
-
-    Ok(())
-}
-
-fn apply_momentum_step(
-    psi1: &mut CudaSlice<double2>,
-    psi2: &mut CudaSlice<double2>,
-    operator1: &CudaSlice<f64>,
-    operator2: &CudaSlice<f64>,
-    stream: &Arc<CudaStream>,
-    kernel: &CudaFunction,
-    config: LaunchConfig,
-    fft: &CudaFft,
-) -> Result<()> {
-    fft_z2z_in_place(psi1, stream, fft, FftDirection::Forward)?;
-    fft_z2z_in_place(psi2, stream, fft, FftDirection::Forward)?;
-
-    unsafe {
-        stream
-            .launch_builder(kernel)
-            .arg(&mut *psi1)
-            .arg(&mut *psi2)
-            .arg(operator1)
-            .arg(operator2)
-            .launch(config)?;
-    }
-
-    fft_z2z_in_place(psi1, stream, fft, FftDirection::Inverse)?;
-    fft_z2z_in_place(psi2, stream, fft, FftDirection::Inverse)?;
-
-    Ok(())
-}
-
 impl Condensate<System1D2C> {
+    fn apply_position_step_ssf2gpu(
+        &mut self,
+        step: f64,
+        time: f64,
+    ) -> Result<()> {
+        let psi1 = &mut self.gpu.comps.c1.psi;
+        let psi2 = &mut self.gpu.comps.c2.psi;
+        let x = &self.gpu.grid.x.pos;
+        let state = &self.gpu.state;
+        let stream = &state.stream;
+        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernel = &kernels.apply_position_step;
+        let config = state.launch_config;
+
+        unsafe {
+            stream
+                .launch_builder(kernel)
+                .arg(psi1)
+                .arg(psi2)
+                .arg(x)
+                .arg(&step)
+                .arg(&time)
+                .launch(config)?;
+        }
+
+        Ok(())
+    }
+
+    fn apply_momentum_step_ssf2gpu(
+        &mut self,
+        operator1: &CudaSlice<f64>,
+        operator2: &CudaSlice<f64>,
+    ) -> Result<()> {
+        let psi1 = &mut self.gpu.comps.c1.psi;
+        let psi2 = &mut self.gpu.comps.c2.psi;
+        let fft = &self.gpu.grid.fft;
+        let state = &self.gpu.state;
+        let stream = &state.stream;
+        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernel = &kernels.apply_momentum_step;
+        let config = state.launch_config;
+
+        fft_z2z_in_place(psi1, stream, fft, FftDirection::Forward)?;
+        fft_z2z_in_place(psi2, stream, fft, FftDirection::Forward)?;
+
+        unsafe {
+            stream
+                .launch_builder(kernel)
+                .arg(&mut *psi1)
+                .arg(&mut *psi2)
+                .arg(operator1)
+                .arg(operator2)
+                .launch(config)?;
+        }
+
+        fft_z2z_in_place(psi2, stream, fft, FftDirection::Inverse)?;
+        fft_z2z_in_place(psi1, stream, fft, FftDirection::Inverse)?;
+
+        Ok(())
+    }
+
     pub(crate) fn ground_state_ssf2gpu(
         &mut self,
         mut dt: f64,
@@ -114,51 +117,18 @@ impl Condensate<System1D2C> {
         };
 
         self.gpu.ensure_split_step_fourier_2()?;
-        let kernels = self
-            .gpu
-            .state
-            .kernels
-            .split_step_fourier_2
-            .as_ref()
-            .unwrap();
-        let apply_position_step_kernel = kernels.apply_position_step.clone();
-        let apply_momentum_step_kernel = kernels.apply_momentum_step.clone();
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            apply_position_step(
-                &mut self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.c2.psi,
-                &self.gpu.grid.x.pos,
-                0.5 * dt,
-                midpoint,
-                &self.gpu.state.stream,
-                &apply_position_step_kernel,
-                self.gpu.state.launch_config,
-            )?;
+            self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            apply_momentum_step(
-                &mut self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.c2.psi,
+            self.apply_momentum_step_ssf2gpu(
                 &kinetic_operator_c1,
                 &kinetic_operator_c2,
-                &self.gpu.state.stream,
-                &apply_momentum_step_kernel,
-                self.gpu.state.launch_config,
-                &self.gpu.grid.fft,
             )?;
 
-            apply_position_step(
-                &mut self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.c2.psi,
-                &self.gpu.grid.x.pos,
-                0.5 * dt,
-                midpoint,
-                &self.gpu.state.stream,
-                &apply_position_step_kernel,
-                self.gpu.state.launch_config,
-            )?;
+            self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
             normalize_component_gpu(
                 &mut self.gpu.comps.c1.psi,

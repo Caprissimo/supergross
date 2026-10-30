@@ -1,6 +1,5 @@
-use ndarray::{Array1, Array3, Zip};
-use ndrustfft::{FftHandler, ndfft_inplace_par, ndifft_inplace_par};
-use num_complex::Complex;
+use ndarray::{Array1, Zip};
+use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -9,48 +8,48 @@ use crate::ground_state::{
     residual_converged,
 };
 use crate::numerics::normalize_component;
-use crate::system::{Interaction1C, System3D1C, Trap3D};
-
-fn apply_position_step(
-    psi: &mut Array3<Complex<f64>>,
-    x: &Array1<f64>,
-    y: &Array1<f64>,
-    z: &Array1<f64>,
-    step: f64,
-    time: f64,
-    v_ext: &Trap3D,
-    v_int: &Interaction1C,
-) {
-    Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
-        let v =
-            v_ext((x[i], y[j], z[k]), time) + v_int(psi_ijk.norm_sqr(), time);
-        *psi_ijk *= (-step * v).exp();
-    });
-}
-
-fn apply_momentum_step(
-    psi: &mut Array3<Complex<f64>>,
-    operator_x: &Array1<f64>,
-    operator_y: &Array1<f64>,
-    operator_z: &Array1<f64>,
-    fft_x: &FftHandler<f64>,
-    fft_y: &FftHandler<f64>,
-    fft_z: &FftHandler<f64>,
-) {
-    ndfft_inplace_par(psi, fft_z, 2);
-    ndfft_inplace_par(psi, fft_y, 1);
-    ndfft_inplace_par(psi, fft_x, 0);
-
-    Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
-        *psi_ijk *= operator_x[i] * operator_y[j] * operator_z[k];
-    });
-
-    ndifft_inplace_par(psi, fft_x, 0);
-    ndifft_inplace_par(psi, fft_y, 1);
-    ndifft_inplace_par(psi, fft_z, 2);
-}
+use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    fn apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
+        let psi = &mut self.comps.c1.psi;
+        let x = &self.grid.x.pos;
+        let y = &self.grid.y.pos;
+        let z = &self.grid.z.pos;
+        let v_ext = &self.comps.c1.v_ext;
+        let v_int = &self.comps.c1.v_int;
+
+        Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
+            let v = v_ext((x[i], y[j], z[k]), time)
+                + v_int(psi_ijk.norm_sqr(), time);
+            *psi_ijk *= (-step * v).exp();
+        });
+    }
+
+    fn apply_momentum_step_ssf2cpu(
+        &mut self,
+        operator_x: &Array1<f64>,
+        operator_y: &Array1<f64>,
+        operator_z: &Array1<f64>,
+    ) {
+        let psi = &mut self.comps.c1.psi;
+        let fft_x = &self.grid.x.fft;
+        let fft_y = &self.grid.y.fft;
+        let fft_z = &self.grid.z.fft;
+
+        ndfft_inplace_par(psi, fft_z, 2);
+        ndfft_inplace_par(psi, fft_y, 1);
+        ndfft_inplace_par(psi, fft_x, 0);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
+            *psi_ijk *= operator_x[i] * operator_y[j] * operator_z[k];
+        });
+
+        ndifft_inplace_par(psi, fft_x, 0);
+        ndifft_inplace_par(psi, fft_y, 1);
+        ndifft_inplace_par(psi, fft_z, 2);
+    }
+
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -90,37 +89,15 @@ impl Condensate<System3D1C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            apply_position_step(
-                &mut self.comps.c1.psi,
-                &self.grid.x.pos,
-                &self.grid.y.pos,
-                &self.grid.z.pos,
-                0.5 * dt,
-                midpoint,
-                &self.comps.c1.v_ext,
-                &self.comps.c1.v_int,
-            );
+            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            apply_momentum_step(
-                &mut self.comps.c1.psi,
+            self.apply_momentum_step_ssf2cpu(
                 &kinetic_operator_x,
                 &kinetic_operator_y,
                 &kinetic_operator_z,
-                &self.grid.x.fft,
-                &self.grid.y.fft,
-                &self.grid.z.fft,
             );
 
-            apply_position_step(
-                &mut self.comps.c1.psi,
-                &self.grid.x.pos,
-                &self.grid.y.pos,
-                &self.grid.z.pos,
-                0.5 * dt,
-                midpoint,
-                &self.comps.c1.v_ext,
-                &self.comps.c1.v_int,
-            );
+            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
             normalize_component(
                 &mut self.comps.c1.psi,
