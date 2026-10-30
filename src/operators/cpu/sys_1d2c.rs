@@ -1,4 +1,6 @@
-use ndarray::Zip;
+use super::build_kinetic_operator_1d;
+
+use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
 
 use crate::components::ComponentId;
@@ -6,6 +8,27 @@ use crate::condensate::Condensate;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
+    pub(crate) fn build_kinetic_operator_cpu(
+        &self,
+        operator_c1: &mut Array1<f64>,
+        operator_c2: &mut Array1<f64>,
+        step: f64,
+    ) {
+        build_kinetic_operator_1d(
+            &self.grid.x.mom,
+            operator_c1,
+            step,
+            self.comps.c1.mass_inv,
+        );
+
+        build_kinetic_operator_1d(
+            &self.grid.x.mom,
+            operator_c2,
+            step,
+            self.comps.c2.mass_inv,
+        );
+    }
+
     pub(crate) fn apply_gp_operator(
         &mut self,
         component: ComponentId,

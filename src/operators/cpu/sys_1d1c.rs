@@ -1,10 +1,25 @@
-use ndarray::Zip;
+use super::build_kinetic_operator_1d;
+
+use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
+    pub(crate) fn build_kinetic_operator_cpu(
+        &self,
+        operator: &mut Array1<f64>,
+        step: f64,
+    ) {
+        build_kinetic_operator_1d(
+            &self.grid.x.mom,
+            operator,
+            step,
+            self.comps.c1.mass_inv,
+        );
+    }
+
     pub(crate) fn apply_gp_operator(&mut self, time: f64) {
         let psi = &self.comps.c1.psi;
         let h_psi = &mut self.comps.workspace;

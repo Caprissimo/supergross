@@ -89,3 +89,32 @@ impl ResidualController {
         }
     }
 }
+
+macro_rules! residual_converged {
+    (
+        $controller:expr, $dt:ident, $last:expr,
+        residual: $residual:expr,
+        rebuild: $rebuild:expr
+    ) => {{
+        use $crate::ground_state::convergence::ResidualDecision;
+
+        let mut converged = false;
+
+        if let Some(controller) = $controller.as_mut() {
+            if controller.should_check($dt) || $last {
+                match controller.observe($residual) {
+                    ResidualDecision::Continue => {}
+                    ResidualDecision::Converged => converged = true,
+                    ResidualDecision::ReduceStep { factor } => {
+                        $dt *= factor;
+                        $rebuild;
+                    }
+                }
+            }
+        }
+
+        converged
+    }};
+}
+
+pub(crate) use residual_converged;

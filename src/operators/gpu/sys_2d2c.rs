@@ -1,7 +1,10 @@
+use super::build_kinetic_operator_2d;
+
 use cudarc::cufft::FftDirection;
-use cudarc::driver::PushKernelArg;
+use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
+use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
 use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
@@ -70,5 +73,34 @@ impl SystemGpu<System2D2C> {
         }
 
         Ok(())
+    }
+}
+
+impl Condensate<System2D2C> {
+    pub(crate) fn build_kinetic_operator_gpu(
+        &self,
+        operator_c1: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+        operator_c2: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+        step: f64,
+    ) -> Result<()> {
+        build_kinetic_operator_2d(
+            (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
+            operator_c1,
+            step,
+            self.comps.c1.mass_inv,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.general.build_kinetic_operator,
+        )?;
+
+        build_kinetic_operator_2d(
+            (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
+            operator_c2,
+            step,
+            self.comps.c2.mass_inv,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.state.kernels.general.build_kinetic_operator,
+        )
     }
 }

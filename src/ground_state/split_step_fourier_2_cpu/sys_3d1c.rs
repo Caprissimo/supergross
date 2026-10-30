@@ -6,10 +6,9 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    ResidualDecision,
+    residual_converged,
 };
 use crate::numerics::normalize_component;
-use crate::operators::cpu::build_kinetic_operator_3d;
 use crate::system::{Interaction1C, System3D1C, Trap3D};
 
 fn apply_position_step(
@@ -72,15 +71,13 @@ impl Condensate<System3D1C> {
         let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
         let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
         let mut kinetic_operator_z = Array1::zeros(self.grid.z.mom.len());
-        build_kinetic_operator_3d(
-            (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
+        self.build_kinetic_operator_cpu(
             (
                 &mut kinetic_operator_x,
                 &mut kinetic_operator_y,
                 &mut kinetic_operator_z,
             ),
             dt,
-            self.comps.c1.mass_inv,
         );
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -138,35 +135,20 @@ impl Condensate<System3D1C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            let Some(controller) = residual_controller.as_mut() else {
-                continue;
-            };
-
-            if !controller.should_check(dt) && iter != max_iter {
-                continue;
-            }
-
-            let residual = self.residual_cpu(self.imaginary_time);
-
-            match controller.observe(residual) {
-                ResidualDecision::Continue => {}
-                ResidualDecision::Converged => {
-                    status = ConvergenceStatus::Converged;
-                    break;
-                }
-                ResidualDecision::ReduceStep { factor } => {
-                    dt *= factor;
-                    build_kinetic_operator_3d(
-                        (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
-                        (
-                            &mut kinetic_operator_x,
-                            &mut kinetic_operator_y,
-                            &mut kinetic_operator_z,
-                        ),
-                        dt,
-                        self.comps.c1.mass_inv,
-                    );
-                }
+            if residual_converged!(
+                residual_controller, dt, iter == max_iter,
+                residual: self.residual_cpu(self.imaginary_time),
+                rebuild: self.build_kinetic_operator_cpu(
+                    (
+                        &mut kinetic_operator_x,
+                        &mut kinetic_operator_y,
+                        &mut kinetic_operator_z,
+                    ),
+                    dt,
+                )
+            ) {
+                status = ConvergenceStatus::Converged;
+                break;
             }
         }
 

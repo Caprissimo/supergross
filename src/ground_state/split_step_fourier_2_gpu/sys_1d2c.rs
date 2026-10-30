@@ -11,10 +11,9 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    ResidualDecision,
+    residual_converged,
 };
 use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
-use crate::operators::gpu::build_kinetic_operator_1d;
 use crate::system::System1D2C;
 
 fn apply_position_step(
@@ -96,28 +95,15 @@ impl Condensate<System1D2C> {
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        build_kinetic_operator_1d(
-            &self.gpu.grid.x.mom,
-            &mut kinetic_operator_c1,
-            dt,
-            self.comps.c1.mass_inv,
-            self.grid.grid_size_inv,
-            &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
-        )?;
         let mut kinetic_operator_c2 = self
             .gpu
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        build_kinetic_operator_1d(
-            &self.gpu.grid.x.mom,
+        self.build_kinetic_operator_gpu(
+            &mut kinetic_operator_c1,
             &mut kinetic_operator_c2,
             dt,
-            self.comps.c2.mass_inv,
-            self.grid.grid_size_inv,
-            &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -192,47 +178,23 @@ impl Condensate<System1D2C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            let Some(controller) = residual_controller.as_mut() else {
-                continue;
-            };
-
-            if !controller.should_check(dt) && iter != max_iter {
-                continue;
-            }
-
-            let residual1 =
-                self.residual_gpu(ComponentId::First, self.imaginary_time)?;
-            let residual2 =
-                self.residual_gpu(ComponentId::Second, self.imaginary_time)?;
-            let residual = residual1.max(residual2);
-
-            match controller.observe(residual) {
-                ResidualDecision::Continue => {}
-                ResidualDecision::Converged => {
-                    status = ConvergenceStatus::Converged;
-                    break;
-                }
-                ResidualDecision::ReduceStep { factor } => {
-                    dt *= factor;
-                    build_kinetic_operator_1d(
-                        &self.gpu.grid.x.mom,
-                        &mut kinetic_operator_c1,
-                        dt,
-                        self.comps.c1.mass_inv,
-                        self.grid.grid_size_inv,
-                        &self.gpu.state.stream,
-                        &self.gpu.state.kernels.general.build_kinetic_operator,
-                    )?;
-                    build_kinetic_operator_1d(
-                        &self.gpu.grid.x.mom,
-                        &mut kinetic_operator_c2,
-                        dt,
-                        self.comps.c2.mass_inv,
-                        self.grid.grid_size_inv,
-                        &self.gpu.state.stream,
-                        &self.gpu.state.kernels.general.build_kinetic_operator,
-                    )?;
-                }
+            if residual_converged!(
+                residual_controller, dt, iter == max_iter,
+                residual: {
+                    let residual1 =
+                        self.residual_gpu(ComponentId::First, self.imaginary_time)?;
+                    let residual2 =
+                        self.residual_gpu(ComponentId::Second, self.imaginary_time)?;
+                    residual1.max(residual2)
+                },
+                rebuild: self.build_kinetic_operator_gpu(
+                    &mut kinetic_operator_c1,
+                    &mut kinetic_operator_c2,
+                    dt,
+                )?
+            ) {
+                status = ConvergenceStatus::Converged;
+                break;
             }
         }
 

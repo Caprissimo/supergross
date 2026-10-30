@@ -10,10 +10,9 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    ResidualDecision,
+    residual_converged,
 };
 use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
-use crate::operators::gpu::build_kinetic_operator_3d;
 use crate::system::System3D1C;
 
 fn apply_position_step(
@@ -108,22 +107,13 @@ impl Condensate<System3D1C> {
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.z.mom.len())?;
-        build_kinetic_operator_3d(
-            (
-                &self.gpu.grid.x.mom,
-                &self.gpu.grid.y.mom,
-                &self.gpu.grid.z.mom,
-            ),
+        self.build_kinetic_operator_gpu(
             (
                 &mut kinetic_operator_x,
                 &mut kinetic_operator_y,
                 &mut kinetic_operator_z,
             ),
             dt,
-            self.comps.c1.mass_inv,
-            self.grid.grid_size_inv,
-            &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
         )?;
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -201,42 +191,20 @@ impl Condensate<System3D1C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            let Some(controller) = residual_controller.as_mut() else {
-                continue;
-            };
-
-            if !controller.should_check(dt) && iter != max_iter {
-                continue;
-            }
-
-            let residual = self.residual_gpu(self.imaginary_time)?;
-
-            match controller.observe(residual) {
-                ResidualDecision::Continue => {}
-                ResidualDecision::Converged => {
-                    status = ConvergenceStatus::Converged;
-                    break;
-                }
-                ResidualDecision::ReduceStep { factor } => {
-                    dt *= factor;
-                    build_kinetic_operator_3d(
-                        (
-                            &self.gpu.grid.x.mom,
-                            &self.gpu.grid.y.mom,
-                            &self.gpu.grid.z.mom,
-                        ),
-                        (
-                            &mut kinetic_operator_x,
-                            &mut kinetic_operator_y,
-                            &mut kinetic_operator_z,
-                        ),
-                        dt,
-                        self.comps.c1.mass_inv,
-                        self.grid.grid_size_inv,
-                        &self.gpu.state.stream,
-                        &self.gpu.state.kernels.general.build_kinetic_operator,
-                    )?;
-                }
+            if residual_converged!(
+                residual_controller, dt, iter == max_iter,
+                residual: self.residual_gpu(self.imaginary_time)?,
+                rebuild: self.build_kinetic_operator_gpu(
+                    (
+                        &mut kinetic_operator_x,
+                        &mut kinetic_operator_y,
+                        &mut kinetic_operator_z,
+                    ),
+                    dt,
+                )?
+            ) {
+                status = ConvergenceStatus::Converged;
+                break;
             }
         }
 

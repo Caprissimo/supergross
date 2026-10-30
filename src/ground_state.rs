@@ -13,7 +13,7 @@ use crate::error::Result;
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
 pub use convergence::ResidualConvergence;
-pub(crate) use convergence::{ResidualController, ResidualDecision};
+pub(crate) use convergence::{ResidualController, residual_converged};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConvergenceStatus {

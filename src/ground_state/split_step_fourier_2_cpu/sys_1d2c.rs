@@ -7,10 +7,9 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    ResidualDecision,
+    residual_converged,
 };
 use crate::numerics::normalize_component;
-use crate::operators::cpu::build_kinetic_operator_1d;
 use crate::system::{Interaction2C, System1D2C, Trap1D};
 
 fn apply_position_step(
@@ -86,18 +85,11 @@ impl Condensate<System1D2C> {
         )?;
 
         let mut kinetic_operator_c1 = Array1::zeros(self.grid.x.mom.len());
-        build_kinetic_operator_1d(
-            &self.grid.x.mom,
-            &mut kinetic_operator_c1,
-            dt,
-            self.comps.c1.mass_inv,
-        );
         let mut kinetic_operator_c2 = Array1::zeros(self.grid.x.mom.len());
-        build_kinetic_operator_1d(
-            &self.grid.x.mom,
+        self.build_kinetic_operator_cpu(
+            &mut kinetic_operator_c1,
             &mut kinetic_operator_c2,
             dt,
-            self.comps.c2.mass_inv,
         );
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -160,41 +152,23 @@ impl Condensate<System1D2C> {
                 println!("iteration {iter}/{max_iter}");
             }
 
-            let Some(controller) = residual_controller.as_mut() else {
-                continue;
-            };
-
-            if !controller.should_check(dt) && iter != max_iter {
-                continue;
-            }
-
-            let residual1 =
-                self.residual_cpu(ComponentId::First, self.imaginary_time);
-            let residual2 =
-                self.residual_cpu(ComponentId::Second, self.imaginary_time);
-            let residual = residual1.max(residual2);
-
-            match controller.observe(residual) {
-                ResidualDecision::Continue => {}
-                ResidualDecision::Converged => {
-                    status = ConvergenceStatus::Converged;
-                    break;
-                }
-                ResidualDecision::ReduceStep { factor } => {
-                    dt *= factor;
-                    build_kinetic_operator_1d(
-                        &self.grid.x.mom,
-                        &mut kinetic_operator_c1,
-                        dt,
-                        self.comps.c1.mass_inv,
-                    );
-                    build_kinetic_operator_1d(
-                        &self.grid.x.mom,
-                        &mut kinetic_operator_c2,
-                        dt,
-                        self.comps.c2.mass_inv,
-                    );
-                }
+            if residual_converged!(
+                residual_controller, dt, iter == max_iter,
+                residual: {
+                    let residual1 =
+                        self.residual_cpu(ComponentId::First, self.imaginary_time);
+                    let residual2 =
+                        self.residual_cpu(ComponentId::Second, self.imaginary_time);
+                    residual1.max(residual2)
+                },
+                rebuild: self.build_kinetic_operator_cpu(
+                    &mut kinetic_operator_c1,
+                    &mut kinetic_operator_c2,
+                    dt,
+                )
+            ) {
+                status = ConvergenceStatus::Converged;
+                break;
             }
         }
 
