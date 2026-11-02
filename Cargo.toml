@@ -24,25 +24,25 @@ rayon = "1.12"
 thiserror = "2"
 
 [[example]]
-name = "basic_1d1c_gpu"
+name = "mf_1d1c_gpu"
 required-features = ["cuda"]
 
 [[example]]
-name = "basic_1d2c_gpu"
+name = "mf_1d2c_gpu"
 required-features = ["cuda"]
 
 [[example]]
-name = "basic_2d1c_gpu"
+name = "mf_2d1c_gpu"
 required-features = ["cuda"]
 
 [[example]]
-name = "basic_2d2c_gpu"
+name = "mf_2d2c_gpu"
 required-features = ["cuda"]
 
 [[example]]
-name = "basic_3d1c_gpu"
+name = "mf_3d1c_gpu"
 required-features = ["cuda"]
 
 [[example]]
-name = "basic_3d2c_gpu"
+name = "mf_3d2c_gpu"
 required-features = ["cuda"]
