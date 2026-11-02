@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::condensate::Condensate;
-use crate::error::Result;
+use crate::error::{Result, SupergrossError};
 use crate::observables::Observables;
 use crate::system::System;
 use crate::validation::positive_usize;
@@ -34,6 +34,7 @@ impl MonitorInterval {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MonitorConfig {
     pub print_progress: MonitorInterval,
+    pub print_custom: MonitorInterval,
     pub print_observables: MonitorInterval,
     pub record_observables: MonitorInterval,
 }
@@ -41,6 +42,7 @@ pub struct MonitorConfig {
 impl MonitorConfig {
     pub(crate) fn validate(self) -> Result<()> {
         self.print_progress.validate("monitor.print_progress")?;
+        self.print_custom.validate("monitor.print_custom")?;
         self.print_observables
             .validate("monitor.print_observables")?;
         self.record_observables
@@ -58,8 +60,10 @@ pub struct GroundStateInfo {
 
 impl fmt::Display for GroundStateInfo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let width =
-            self.max_iterations.checked_ilog10().unwrap_or(0) as usize + 1;
+        let width = 2
+            * (self.max_iterations.checked_ilog10().unwrap_or(0) as usize + 1)
+            + 2;
+        let progress = format!("{}/{},", self.iteration, self.max_iterations);
         let sign = if self.time.is_sign_negative() {
             ""
         } else {
@@ -67,8 +71,8 @@ impl fmt::Display for GroundStateInfo {
         };
         write!(
             f,
-            "{:>width$}/{}, time ={sign}{:.6e}, dt = {:.6e}",
-            self.iteration, self.max_iterations, self.time, self.dt,
+            "{progress:<width$} time ={sign}{:.6e}, dt = {:.6e}",
+            self.time, self.dt,
         )
     }
 }
@@ -82,13 +86,17 @@ pub struct Record<I, O> {
 pub(crate) struct Monitor<I, O> {
     config: MonitorConfig,
     records: Vec<Record<I, O>>,
+    formatter: Box<dyn Fn(&I, &O) -> String + Send + Sync>,
 }
 
 impl<S: System> Condensate<S> {
     pub fn set_ground_state_monitor(
         &mut self,
         config: MonitorConfig,
-    ) -> Result<()> {
+    ) -> Result<()>
+    where
+        Observables<S>: fmt::Display + 'static,
+    {
         config.validate()?;
         self.ground_state_monitor = Some(Monitor::new(config));
 
@@ -97,6 +105,36 @@ impl<S: System> Condensate<S> {
 
     pub fn clear_ground_state_monitor(&mut self) {
         self.ground_state_monitor = None;
+    }
+
+    pub fn set_ground_state_formatter(
+        &mut self,
+        formatter: impl Fn(&GroundStateInfo, &Observables<S>) -> String
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<()> {
+        let monitor = self
+            .ground_state_monitor
+            .as_mut()
+            .ok_or(SupergrossError::GroundStateMonitorNotSet)?;
+        monitor.formatter = Box::new(formatter);
+
+        Ok(())
+    }
+
+    pub fn clear_ground_state_formatter(&mut self) -> Result<()>
+    where
+        Observables<S>: fmt::Display + 'static,
+    {
+        let monitor = self
+            .ground_state_monitor
+            .as_mut()
+            .ok_or(SupergrossError::GroundStateMonitorNotSet)?;
+        monitor.formatter =
+            Box::new(default_formatter::<GroundStateInfo, Observables<S>>);
+
+        Ok(())
     }
 
     pub fn ground_state_records(
@@ -153,20 +191,28 @@ where
     }
 }
 
-impl<I, O> Monitor<I, O> {
+fn default_formatter<I, O: fmt::Display>(_: &I, observables: &O) -> String {
+    observables.to_string()
+}
+
+impl<I: 'static, O: fmt::Display + 'static> Monitor<I, O> {
     pub(crate) fn new(config: MonitorConfig) -> Self {
         Self {
             config,
             records: Vec::new(),
+            formatter: Box::new(default_formatter::<I, O>),
         }
     }
+}
 
+impl<I, O> Monitor<I, O> {
     pub(crate) fn start_run(&mut self) {
         self.records.clear();
     }
 
     pub(crate) fn needs_observables(&self, iteration: usize) -> bool {
-        self.config.print_observables.is_due(iteration)
+        self.config.print_custom.is_due(iteration)
+            || self.config.print_observables.is_due(iteration)
             || self.config.record_observables.is_due(iteration)
     }
 
@@ -184,8 +230,11 @@ impl<I, O> Monitor<I, O> {
         }
 
         if let Some(observables) = observables {
+            if self.config.print_custom.is_due(iteration) {
+                println!("{}", (self.formatter)(&info, &observables));
+            }
             if self.config.print_observables.is_due(iteration) {
-                println!("{observables}\n");
+                println!("{observables}");
             }
             if self.config.record_observables.is_due(iteration) {
                 self.records.push(Record { info, observables });

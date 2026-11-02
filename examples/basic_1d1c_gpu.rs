@@ -44,9 +44,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     condensate.set_ground_state_method(method)?;
     condensate.set_ground_state_monitor(MonitorConfig {
-        print_progress: MonitorInterval::EveryIterations(1000),
+        print_progress: MonitorInterval::Never,
+        print_custom: MonitorInterval::EveryIterations(1000),
         print_observables: MonitorInterval::Never,
         record_observables: MonitorInterval::Never,
+    })?;
+    condensate.set_ground_state_formatter(|info, observables| {
+        let progress = format!("{}/{}", info.iteration, info.max_iterations);
+        let width = 2 * info.max_iterations.to_string().len() + 1;
+        format!(
+            "iteration {progress:<width$} residual = {:.6e}  dt={:.1e}",
+            observables.residual, info.dt
+        )
     })?;
 
     condensate.ground_state()?;

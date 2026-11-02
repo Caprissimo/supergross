@@ -18,6 +18,8 @@ pub enum SupergrossError {
     CuFft(#[from] cudarc::cufft::result::CufftError),
     #[error("ground_state method has not been set")]
     GroundStateMethodNotSet,
+    #[error("ground-state monitor has not been set")]
+    GroundStateMonitorNotSet,
     #[error("invalid {name}: {reason}")]
     InvalidArgument {
         name: &'static str,
