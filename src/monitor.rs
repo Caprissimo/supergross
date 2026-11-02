@@ -14,12 +14,10 @@ pub enum MonitorInterval {
 }
 
 impl MonitorInterval {
-    fn is_due(self, iteration: usize) -> bool {
+    fn is_due(self, iter: usize) -> bool {
         match self {
             Self::Never => false,
-            Self::EveryIterations(interval) => {
-                iteration.is_multiple_of(interval)
-            }
+            Self::EveryIterations(interval) => iter.is_multiple_of(interval),
         }
     }
 
@@ -52,18 +50,17 @@ impl MonitorConfig {
 
 #[derive(Debug, Clone, Copy)]
 pub struct GroundStateInfo {
-    pub iteration: usize,
-    pub max_iterations: usize,
+    pub iter: usize,
+    pub max_iter: usize,
     pub time: f64,
     pub dt: f64,
 }
 
 impl fmt::Display for GroundStateInfo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let width = 2
-            * (self.max_iterations.checked_ilog10().unwrap_or(0) as usize + 1)
-            + 2;
-        let progress = format!("{}/{},", self.iteration, self.max_iterations);
+        let width =
+            2 * (self.max_iter.checked_ilog10().unwrap_or(0) as usize + 1) + 2;
+        let progress = format!("{}/{},", self.iter, self.max_iter);
         let sign = if self.time.is_sign_negative() {
             ""
         } else {
@@ -162,13 +159,13 @@ where
 {
     pub(crate) fn monitor_ground_state(
         &mut self,
-        iteration: usize,
-        max_iterations: usize,
+        iter: usize,
+        max_iter: usize,
         dt: f64,
         compute_observables: impl FnOnce(&mut Self) -> Result<Observables<S>>,
     ) -> Result<()> {
         let observables = match self.ground_state_monitor.as_ref() {
-            Some(monitor) if monitor.needs_observables(iteration) => {
+            Some(monitor) if monitor.needs_observables(iter) => {
                 Some(compute_observables(self)?)
             }
             _ => None,
@@ -176,10 +173,10 @@ where
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.observe(
-                iteration,
+                iter,
                 GroundStateInfo {
-                    iteration,
-                    max_iterations,
+                    iter,
+                    max_iter,
                     time: self.imaginary_time,
                     dt,
                 },
@@ -210,33 +207,33 @@ impl<I, O> Monitor<I, O> {
         self.records.clear();
     }
 
-    pub(crate) fn needs_observables(&self, iteration: usize) -> bool {
-        self.config.print_custom.is_due(iteration)
-            || self.config.print_observables.is_due(iteration)
-            || self.config.record_observables.is_due(iteration)
+    pub(crate) fn needs_observables(&self, iter: usize) -> bool {
+        self.config.print_custom.is_due(iter)
+            || self.config.print_observables.is_due(iter)
+            || self.config.record_observables.is_due(iter)
     }
 
     pub(crate) fn observe(
         &mut self,
-        iteration: usize,
+        iter: usize,
         info: I,
         observables: Option<O>,
     ) where
         I: fmt::Display,
         O: fmt::Display,
     {
-        if self.config.print_progress.is_due(iteration) {
+        if self.config.print_progress.is_due(iter) {
             println!("{info}");
         }
 
         if let Some(observables) = observables {
-            if self.config.print_custom.is_due(iteration) {
+            if self.config.print_custom.is_due(iter) {
                 println!("{}", (self.formatter)(&info, &observables));
             }
-            if self.config.print_observables.is_due(iteration) {
+            if self.config.print_observables.is_due(iter) {
                 println!("{observables}");
             }
-            if self.config.record_observables.is_due(iteration) {
+            if self.config.record_observables.is_due(iter) {
                 self.records.push(Record { info, observables });
             }
         }

@@ -90,8 +90,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         record_observables: MonitorInterval::Never,
     })?;
     condensate.set_ground_state_formatter(|info, observables| {
-        let progress = format!("{}/{}", info.iteration, info.max_iterations);
-        let width = 2 * info.max_iterations.to_string().len() + 1;
+        let progress = format!("{}/{}", info.iter, info.max_iter);
+        let width = 2 * info.max_iter.to_string().len() + 1;
         let residual = observables
             .component1
             .residual
