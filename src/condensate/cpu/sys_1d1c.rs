@@ -14,6 +14,16 @@ use crate::system::{Interaction1C, System1D1C, Trap1D};
 use crate::validation::{axis_point_count, positive_finite};
 
 impl Condensate<System1D1C> {
+    pub(crate) fn normalize_cpu(&mut self) -> Result<()> {
+        normalize_component_cpu(
+            &mut self.comps.c1.psi,
+            self.grid.x.spacing,
+            self.comps.c1.normalization,
+        )?;
+
+        Ok(())
+    }
+
     pub fn new(
         size_x_pow: u32,
         lx: f64,

@@ -3,8 +3,10 @@ use ndarray::Ix3;
 use super::{StateGpu, SystemGpu, SystemSpecGpu};
 use crate::closure::Closure;
 use crate::components::{ComponentId, TwoComponents, TwoComponentsGpu};
+use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
+use crate::numerics::normalize_component_gpu;
 use crate::system::{Interaction2C, System3D2C, Trap3D};
 
 impl SystemSpecGpu for System3D2C {
@@ -110,5 +112,22 @@ impl SystemGpu<System3D2C> {
             arguments[0], arguments[1], arguments[2], body,
         );
         self.state.kernels.observables = None;
+    }
+}
+
+impl Condensate<System3D2C> {
+    pub(crate) fn normalize_gpu(&mut self) -> Result<()> {
+        normalize_component_gpu(
+            &mut self.gpu.comps.c1.psi,
+            self.comps.c1.target_unweighted_norm,
+            &mut self.gpu.state,
+        )?;
+        normalize_component_gpu(
+            &mut self.gpu.comps.c2.psi,
+            self.comps.c2.target_unweighted_norm,
+            &mut self.gpu.state,
+        )?;
+
+        Ok(())
     }
 }

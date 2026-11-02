@@ -14,6 +14,21 @@ use crate::system::{Interaction2C, System3D2C, Trap3D};
 use crate::validation::{axis_point_count, positive_finite};
 
 impl Condensate<System3D2C> {
+    pub(crate) fn normalize_cpu(&mut self) -> Result<()> {
+        normalize_component_cpu(
+            &mut self.comps.c1.psi,
+            self.grid.dxdydz,
+            self.comps.c1.normalization,
+        )?;
+        normalize_component_cpu(
+            &mut self.comps.c2.psi,
+            self.grid.dxdydz,
+            self.comps.c2.normalization,
+        )?;
+
+        Ok(())
+    }
+
     pub fn new(
         shape_pow: (u32, u32, u32),
         l: (f64, f64, f64),

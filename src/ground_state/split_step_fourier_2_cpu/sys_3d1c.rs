@@ -8,7 +8,6 @@ use crate::ground_state::{
     residual_converged,
 };
 use crate::monitor::GroundStateInfo;
-use crate::numerics::normalize_component_cpu;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -62,11 +61,7 @@ impl Condensate<System3D1C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        normalize_component_cpu(
-            &mut self.comps.c1.psi,
-            self.grid.dxdydz,
-            self.comps.c1.normalization,
-        )?;
+        self.normalize_cpu()?;
 
         let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
         let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
@@ -104,11 +99,7 @@ impl Condensate<System3D1C> {
 
             self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            normalize_component_cpu(
-                &mut self.comps.c1.psi,
-                self.grid.dxdydz,
-                self.comps.c1.normalization,
-            )?;
+            self.normalize_cpu()?;
 
             self.imaginary_time += dt;
 

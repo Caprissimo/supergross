@@ -8,7 +8,7 @@ use crate::ground_state::{
     residual_converged,
 };
 use crate::monitor::GroundStateInfo;
-use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
+use crate::numerics::fft_z2z_in_place;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -74,11 +74,7 @@ impl Condensate<System1D1C> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();
 
-        normalize_component_gpu(
-            &mut self.gpu.comps.c1.psi,
-            self.comps.c1.target_unweighted_norm,
-            &mut self.gpu.state,
-        )?;
+        self.normalize_gpu()?;
 
         let mut kinetic_operator = self
             .gpu
@@ -109,11 +105,7 @@ impl Condensate<System1D1C> {
 
             self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            normalize_component_gpu(
-                &mut self.gpu.comps.c1.psi,
-                self.comps.c1.target_unweighted_norm,
-                &mut self.gpu.state,
-            )?;
+            self.normalize_gpu()?;
 
             self.imaginary_time += dt;
 
