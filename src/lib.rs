@@ -19,9 +19,7 @@ pub use ground_state::{
     ConvergenceStatus, GroundStateMethod, ResidualConvergence,
 };
 pub use initialization::InitializationBackend;
-pub use monitor::{
-    GroundStateInfo, Monitor, MonitorConfig, MonitorInterval, Record,
-};
+pub use monitor::{GroundStateInfo, MonitorConfig, MonitorInterval, Record};
 pub use observables::{
     ComponentObservables1D, ComponentObservables2D, ComponentObservables3D,
     Observables, Observables1D1C, Observables1D2C, Observables2D1C,

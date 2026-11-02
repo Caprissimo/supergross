@@ -8,7 +8,6 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     residual_converged,
 };
-use crate::monitor::GroundStateInfo;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
@@ -91,6 +90,9 @@ impl Condensate<System2D2C> {
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
+            self.monitor_ground_state(0, max_iter, dt, |condensate| {
+                Ok(condensate.observables_cpu(condensate.imaginary_time))
+            })?;
         }
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -118,17 +120,9 @@ impl Condensate<System2D2C> {
 
             self.imaginary_time += dt;
 
-            if let Some(monitor) = self.ground_state_monitor.as_mut() {
-                monitor.observe(
-                    iter,
-                    GroundStateInfo {
-                        iteration: iter,
-                        max_iterations: max_iter,
-                        time: self.imaginary_time,
-                        dt,
-                    },
-                );
-            }
+            self.monitor_ground_state(iter, max_iter, dt, |condensate| {
+                Ok(condensate.observables_cpu(condensate.imaginary_time))
+            })?;
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,

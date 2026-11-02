@@ -14,6 +14,15 @@ pub enum MonitorInterval {
 }
 
 impl MonitorInterval {
+    fn is_due(self, iteration: usize) -> bool {
+        match self {
+            Self::Never => false,
+            Self::EveryIterations(interval) => {
+                iteration.is_multiple_of(interval)
+            }
+        }
+    }
+
     fn validate(self, name: &'static str) -> Result<()> {
         match self {
             Self::Never => Ok(()),
@@ -70,7 +79,7 @@ pub struct Record<I, O> {
     pub observables: O,
 }
 
-pub struct Monitor<I, O> {
+pub(crate) struct Monitor<I, O> {
     config: MonitorConfig,
     records: Vec<Record<I, O>>,
 }
@@ -86,10 +95,61 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
-    pub fn ground_state_monitor(
+    pub fn clear_ground_state_monitor(&mut self) {
+        self.ground_state_monitor = None;
+    }
+
+    pub fn ground_state_records(
+        &self,
+    ) -> &[Record<GroundStateInfo, Observables<S>>] {
+        self.ground_state_monitor
+            .as_ref()
+            .map(|monitor| monitor.records.as_slice())
+            .unwrap_or_default()
+    }
+
+    pub fn take_ground_state_records(
         &mut self,
-    ) -> Option<&mut Monitor<GroundStateInfo, Observables<S>>> {
-        self.ground_state_monitor.as_mut()
+    ) -> Vec<Record<GroundStateInfo, Observables<S>>> {
+        self.ground_state_monitor
+            .as_mut()
+            .map(|monitor| std::mem::take(&mut monitor.records))
+            .unwrap_or_default()
+    }
+}
+
+impl<S: System> Condensate<S>
+where
+    Observables<S>: fmt::Display,
+{
+    pub(crate) fn monitor_ground_state(
+        &mut self,
+        iteration: usize,
+        max_iterations: usize,
+        dt: f64,
+        compute_observables: impl FnOnce(&mut Self) -> Result<Observables<S>>,
+    ) -> Result<()> {
+        let observables = match self.ground_state_monitor.as_ref() {
+            Some(monitor) if monitor.needs_observables(iteration) => {
+                Some(compute_observables(self)?)
+            }
+            _ => None,
+        };
+
+        if let Some(monitor) = self.ground_state_monitor.as_mut() {
+            monitor.observe(
+                iteration,
+                GroundStateInfo {
+                    iteration,
+                    max_iterations,
+                    time: self.imaginary_time,
+                    dt,
+                },
+                observables,
+            );
+        }
+
+        Ok(())
     }
 }
 
@@ -101,34 +161,35 @@ impl<I, O> Monitor<I, O> {
         }
     }
 
-    pub fn config(&self) -> &MonitorConfig {
-        &self.config
-    }
-
-    pub fn records(&self) -> &[Record<I, O>] {
-        &self.records
-    }
-
-    pub fn take_records(&mut self) -> Vec<Record<I, O>> {
-        std::mem::take(&mut self.records)
-    }
-
     pub(crate) fn start_run(&mut self) {
         self.records.clear();
     }
 
-    pub(crate) fn observe(&mut self, iteration: usize, info: I)
-    where
+    pub(crate) fn needs_observables(&self, iteration: usize) -> bool {
+        self.config.print_observables.is_due(iteration)
+            || self.config.record_observables.is_due(iteration)
+    }
+
+    pub(crate) fn observe(
+        &mut self,
+        iteration: usize,
+        info: I,
+        observables: Option<O>,
+    ) where
         I: fmt::Display,
+        O: fmt::Display,
     {
-        if let MonitorInterval::EveryIterations(interval) =
-            self.config.print_progress
-        {
-            if iteration.is_multiple_of(interval) {
-                println!("{info}");
-            }
+        if self.config.print_progress.is_due(iteration) {
+            println!("{info}");
         }
 
-        // TODO: Print and record observables.
+        if let Some(observables) = observables {
+            if self.config.print_observables.is_due(iteration) {
+                println!("{observables}\n");
+            }
+            if self.config.record_observables.is_due(iteration) {
+                self.records.push(Record { info, observables });
+            }
+        }
     }
 }
