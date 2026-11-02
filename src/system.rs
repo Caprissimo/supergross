@@ -8,10 +8,15 @@ use crate::components::{OneComponentGpu, TwoComponentsGpu};
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
+use crate::observables::{
+    Observables1D1C, Observables1D2C, Observables2D1C, Observables2D2C,
+    Observables3D1C, Observables3D2C,
+};
 
 pub trait System {
     type Grid;
     type Components;
+    type Observables;
 
     #[cfg(feature = "cuda")]
     type GridGpu;
@@ -35,6 +40,7 @@ pub type Interaction2C = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 impl System for System1D1C {
     type Grid = Grid1D;
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
+    type Observables = Observables1D1C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid1DGpu;
@@ -45,6 +51,7 @@ impl System for System1D1C {
 impl System for System1D2C {
     type Grid = Grid1D;
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
+    type Observables = Observables1D2C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid1DGpu;
@@ -55,6 +62,7 @@ impl System for System1D2C {
 impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
+    type Observables = Observables2D1C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid2DGpu;
@@ -65,6 +73,7 @@ impl System for System2D1C {
 impl System for System2D2C {
     type Grid = Grid2D;
     type Components = TwoComponents<Ix2, Trap2D, Interaction2C>;
+    type Observables = Observables2D2C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid2DGpu;
@@ -75,6 +84,7 @@ impl System for System2D2C {
 impl System for System3D1C {
     type Grid = Grid3D;
     type Components = OneComponent<Ix3, Trap3D, Interaction1C>;
+    type Observables = Observables3D1C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid3DGpu;
@@ -85,6 +95,7 @@ impl System for System3D1C {
 impl System for System3D2C {
     type Grid = Grid3D;
     type Components = TwoComponents<Ix3, Trap3D, Interaction2C>;
+    type Observables = Observables3D2C;
 
     #[cfg(feature = "cuda")]
     type GridGpu = Grid3DGpu;

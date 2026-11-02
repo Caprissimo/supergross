@@ -8,6 +8,7 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     residual_converged,
 };
+use crate::monitor::GroundStateInfo;
 use crate::numerics::{fft_z2z_in_place, normalize_component_gpu};
 use crate::system::System3D2C;
 
@@ -157,6 +158,10 @@ impl Condensate<System3D2C> {
             dt,
         )?;
 
+        if let Some(monitor) = self.ground_state_monitor.as_mut() {
+            monitor.start_run();
+        }
+
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
             ConvergenceStatus::NotConverged
@@ -195,8 +200,16 @@ impl Condensate<System3D2C> {
 
             self.imaginary_time += dt;
 
-            if iter % 1000 == 0 {
-                println!("iteration {iter}/{max_iter}");
+            if let Some(monitor) = self.ground_state_monitor.as_mut() {
+                monitor.observe(
+                    iter,
+                    GroundStateInfo {
+                        iteration: iter,
+                        max_iterations: max_iter,
+                        time: self.imaginary_time,
+                        dt,
+                    },
+                );
             }
 
             if residual_converged!(

@@ -9,6 +9,12 @@ mod sys_3d1c;
 mod sys_3d2c;
 
 use crate::ground_state::GroundStateMethod;
+#[cfg(feature = "cuda")]
+use crate::initialization::InitializationBackend;
+use crate::monitor::{GroundStateInfo, Monitor};
+use crate::observables::Observables;
+#[cfg(feature = "cuda")]
+use crate::observables::ObservablesBackend;
 use crate::system::System;
 
 pub struct Condensate<S: System> {
@@ -19,12 +25,13 @@ pub struct Condensate<S: System> {
     pub(crate) gpu: gpu::SystemGpu<S>,
 
     #[cfg(feature = "cuda")]
-    pub(crate) initialization_backend:
-        crate::initialization::InitializationBackend,
+    pub(crate) initialization_backend: InitializationBackend,
     #[cfg(feature = "cuda")]
-    pub(crate) observables_backend: crate::observables::ObservablesBackend,
+    pub(crate) observables_backend: ObservablesBackend,
 
     pub(crate) ground_state_method: Option<GroundStateMethod>,
+    pub(crate) ground_state_monitor:
+        Option<Monitor<GroundStateInfo, Observables<S>>>,
 
     pub(crate) imaginary_time: f64,
     pub(crate) real_time: f64,

@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use supergross::{
-    Condensate, GroundStateMethod, ResidualConvergence, System2D1C, closure,
+    Condensate, GroundStateMethod, MonitorConfig, MonitorInterval,
+    ResidualConvergence, System2D1C, closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -47,6 +48,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         convergence,
     };
     condensate.set_ground_state_method(method)?;
+    condensate.set_ground_state_monitor(MonitorConfig {
+        print_progress: MonitorInterval::EveryIterations(1000),
+        print_observables: MonitorInterval::Never,
+        record_observables: MonitorInterval::Never,
+    })?;
 
     condensate.ground_state()?;
 

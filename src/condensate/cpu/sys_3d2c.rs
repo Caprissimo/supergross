@@ -103,6 +103,7 @@ impl Condensate<System3D2C> {
             #[cfg(feature = "cuda")]
             observables_backend: Default::default(),
             ground_state_method: None,
+            ground_state_monitor: None,
             imaginary_time: 0.0,
             real_time: 0.0,
         })

@@ -21,6 +21,8 @@ pub use sys_2d2c::{ComponentObservables2D, Observables2D2C};
 pub use sys_3d1c::Observables3D1C;
 pub use sys_3d2c::{ComponentObservables3D, Observables3D2C};
 
+pub type Observables<S> = <S as System>::Observables;
+
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum ObservablesBackend {
     Cpu,
