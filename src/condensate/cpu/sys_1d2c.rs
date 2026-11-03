@@ -81,16 +81,17 @@ impl Condensate<System1D2C> {
         Ok(Self {
             grid,
             comps,
+            dipolar_interaction: None,
+            imaginary_time: 0.0,
+            real_time: 0.0,
+            ground_state_method: None,
+            ground_state_monitor: None,
             #[cfg(feature = "cuda")]
             gpu,
             #[cfg(feature = "cuda")]
             initialization_backend: Default::default(),
             #[cfg(feature = "cuda")]
             observables_backend: Default::default(),
-            ground_state_method: None,
-            ground_state_monitor: None,
-            imaginary_time: 0.0,
-            real_time: 0.0,
         })
     }
 }

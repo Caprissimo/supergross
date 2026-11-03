@@ -1,6 +1,7 @@
 pub mod closure;
 mod components;
 mod condensate;
+mod dipolar;
 mod error;
 mod grid;
 mod ground_state;
@@ -14,6 +15,7 @@ mod validation;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;
+pub use dipolar::{DipolarConfig, DipolarConfig3D1C, SystemDipolar};
 pub use error::SupergrossError;
 pub use ground_state::{
     ConvergenceStatus, GroundStateMethod, ResidualConvergence,

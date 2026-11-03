@@ -42,6 +42,27 @@ pub(crate) fn nonnegative_finite(name: &'static str, value: f64) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn nonzero_finite_vector3(
+    name: &'static str,
+    value: (f64, f64, f64),
+) -> Result<()> {
+    let (x, y, z) = value;
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        return Err(SupergrossError::InvalidArgument {
+            name,
+            reason: "components must be finite",
+        });
+    }
+    if x == 0.0 && y == 0.0 && z == 0.0 {
+        return Err(SupergrossError::InvalidArgument {
+            name,
+            reason: "must be nonzero",
+        });
+    }
+
+    Ok(())
+}
+
 pub(crate) fn positive_usize(name: &'static str, value: usize) -> Result<()> {
     if value == 0 {
         return Err(SupergrossError::InvalidArgument {
