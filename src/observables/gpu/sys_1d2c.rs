@@ -203,6 +203,7 @@ impl Condensate<System1D2C> {
         component: ComponentId,
         time: f64,
     ) -> Result<f64> {
+        self.ensure_gp_potential_kernels()?;
         let selected = match component {
             ComponentId::First => &self.comps.c1,
             ComponentId::Second => &self.comps.c2,

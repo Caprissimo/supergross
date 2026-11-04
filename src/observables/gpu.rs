@@ -32,7 +32,7 @@ where
         };
         if use_gpu {
             self.sync_gpu()?;
-            self.gpu.ensure_observables()?;
+            self.ensure_observables_kernels()?;
         } else {
             self.sync_cpu()?;
         }

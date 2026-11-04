@@ -34,7 +34,7 @@ impl GeneralKernels {
     }
 }
 
-pub(crate) struct SplitStepFourier2Kernels {
+pub(crate) struct GroundStateSsf2Kernels {
     pub(crate) apply_position_step: CudaFunction,
     pub(crate) apply_momentum_step: CudaFunction,
 }
@@ -48,7 +48,7 @@ pub(crate) struct Kernels {
     pub(crate) general: GeneralKernels,
     pub(crate) apply_kinetic_operator: CudaFunction,
     pub(crate) gp_potential: Option<CudaFunction>,
-    pub(crate) split_step_fourier_2: Option<SplitStepFourier2Kernels>,
+    pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
     pub(crate) observables: Option<ObservablesKernels>,
 }
 
@@ -67,36 +67,45 @@ impl Kernels {
             apply_kinetic_operator: module
                 .load_function("apply_kinetic_operator")?,
             gp_potential: None,
-            split_step_fourier_2: None,
+            ground_state_ssf2: None,
             observables: None,
         })
     }
 
-    pub(crate) fn ensure_gp_potential(
+    pub(crate) fn ensure_gp_potential_kernels(
         &mut self,
         context: &Arc<CudaContext>,
+        dipolar: bool,
         source: impl FnOnce() -> String,
     ) -> Result<()> {
         if self.gp_potential.is_none() {
             let ptx = compile_ptx(source())?;
             let module = context.load_module(ptx)?;
-            self.gp_potential = Some(module.load_function("add_gp_potential")?);
+            self.gp_potential = Some(module.load_function(if dipolar {
+                "add_gp_potential_ddi"
+            } else {
+                "add_gp_potential"
+            })?);
         }
 
         Ok(())
     }
 
-    pub(crate) fn ensure_split_step_fourier_2(
+    pub(crate) fn ensure_ground_state_ssf2_kernels(
         &mut self,
         context: &Arc<CudaContext>,
+        dipolar: bool,
         source: impl FnOnce() -> String,
     ) -> Result<()> {
-        if self.split_step_fourier_2.is_none() {
+        if self.ground_state_ssf2.is_none() {
             let ptx = compile_ptx(source())?;
             let module = context.load_module(ptx)?;
-            self.split_step_fourier_2 = Some(SplitStepFourier2Kernels {
-                apply_position_step: module
-                    .load_function("apply_position_step")?,
+            self.ground_state_ssf2 = Some(GroundStateSsf2Kernels {
+                apply_position_step: module.load_function(if dipolar {
+                    "apply_position_step_ddi"
+                } else {
+                    "apply_position_step"
+                })?,
                 apply_momentum_step: module
                     .load_function("apply_momentum_step")?,
             });
@@ -105,7 +114,7 @@ impl Kernels {
         Ok(())
     }
 
-    pub(crate) fn ensure_observables(
+    pub(crate) fn ensure_observables_kernels(
         &mut self,
         context: &Arc<CudaContext>,
         source: impl FnOnce() -> String,
@@ -126,7 +135,7 @@ impl Kernels {
 
     pub(crate) fn invalidate_kernels(&mut self) {
         self.gp_potential = None;
-        self.split_step_fourier_2 = None;
+        self.ground_state_ssf2 = None;
         self.observables = None;
     }
 }

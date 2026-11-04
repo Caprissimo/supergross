@@ -24,14 +24,17 @@ impl Condensate<System3D1C> {
         let size_z_pow = self.grid.z.size_pow;
         let state = &self.gpu.state;
         let stream = &state.stream;
-        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
         let kernel = &kernels.apply_position_step;
         let config = state.launch_config;
 
         unsafe {
-            stream
-                .launch_builder(kernel)
-                .arg(psi)
+            let mut launch = stream.launch_builder(kernel);
+            launch.arg(psi);
+            if let Some(dipolar) = &self.dipolar_interaction {
+                launch.arg(&dipolar.workspace_gpu);
+            }
+            launch
                 .arg(x)
                 .arg(y)
                 .arg(z)
@@ -57,7 +60,7 @@ impl Condensate<System3D1C> {
         let fft = &self.gpu.grid.fft;
         let state = &self.gpu.state;
         let stream = &state.stream;
-        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
         let kernel = &kernels.apply_momentum_step;
         let config = state.launch_config;
 
@@ -118,7 +121,7 @@ impl Condensate<System3D1C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                condensate.gpu.ensure_observables()?;
+                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
         }
@@ -130,10 +133,12 @@ impl Condensate<System3D1C> {
             ConvergenceStatus::NotChecked
         };
 
-        self.gpu.ensure_split_step_fourier_2()?;
+        self.ensure_ground_state_ssf2_kernels()?;
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+
+            self.update_dipolar_potential_gpu(midpoint)?;
 
             self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
@@ -150,7 +155,7 @@ impl Condensate<System3D1C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                condensate.gpu.ensure_observables()?;
+                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
 

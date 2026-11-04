@@ -43,7 +43,7 @@ impl Condensate<System3D1C> {
         if let Some(dipolar) = &self.dipolar_interaction {
             Zip::indexed(h_psi.view_mut())
                 .and(psi)
-                .and(&dipolar.workspace)
+                .and(&dipolar.workspace_cpu)
                 .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk, phi_ijk| {
                     let density = psi_ijk.norm_sqr();
                     let potential = (self.comps.c1.v_ext)(

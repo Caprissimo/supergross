@@ -19,7 +19,7 @@ impl Condensate<System3D1C> {
         let v_int = &self.comps.c1.v_int;
 
         if let Some(dipolar) = &self.dipolar_interaction {
-            Zip::indexed(psi).and(&dipolar.workspace).par_for_each(
+            Zip::indexed(psi).and(&dipolar.workspace_cpu).par_for_each(
                 |(i, j, k), psi_ijk, phi_ijk| {
                     let v = v_ext((x[i], y[j], z[k]), time)
                         + v_int(psi_ijk.norm_sqr(), time)
@@ -102,13 +102,7 @@ impl Condensate<System3D1C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            if let Some(dipolar) = &mut self.dipolar_interaction {
-                dipolar.update_potential_cpu(
-                    &self.comps.c1.psi,
-                    &self.grid,
-                    midpoint,
-                )?;
-            }
+            self.update_dipolar_potential_cpu(midpoint)?;
 
             self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 

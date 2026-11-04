@@ -1,6 +1,7 @@
 use super::build_kinetic_operator_3d;
 
 use cudarc::cufft::FftDirection;
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::condensate::Condensate;
@@ -17,9 +18,8 @@ impl SystemGpu<System3D1C> {
         grid_size_inv: f64,
         size_y_pow: u32,
         size_z_pow: u32,
+        phi: Option<&CudaSlice<double2>>,
     ) -> Result<()> {
-        self.ensure_gp_potential()?;
-
         fft_z2z_into(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
@@ -51,13 +51,16 @@ impl SystemGpu<System3D1C> {
         )?;
 
         unsafe {
-            self.state
-                .stream
-                .launch_builder(
-                    self.state.kernels.gp_potential.as_ref().unwrap(),
-                )
+            let mut launch = self.state.stream.launch_builder(
+                self.state.kernels.gp_potential.as_ref().unwrap(),
+            );
+            launch
                 .arg(&self.comps.c1.psi)
-                .arg(&mut self.comps.workspace)
+                .arg(&mut self.comps.workspace);
+            if let Some(phi) = phi {
+                launch.arg(phi);
+            }
+            launch
                 .arg(&self.grid.x.pos)
                 .arg(&self.grid.y.pos)
                 .arg(&self.grid.z.pos)

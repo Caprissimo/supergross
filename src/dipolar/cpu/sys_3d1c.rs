@@ -1,25 +1,29 @@
-use ndarray::{Array3, Zip};
+use ndarray::Zip;
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
-use crate::dipolar::DipolarInteraction3D1C;
-use crate::dipolar::sys_3d1c::CUTOFF_EXPANSION_THRESHOLD;
+use crate::condensate::Condensate;
+use crate::dipolar::CUTOFF_EXPANSION_THRESHOLD;
 use crate::error::Result;
-use crate::grid::Grid3D;
 use crate::numerics::normalize_vector3;
+use crate::system::System3D1C;
 
-impl DipolarInteraction3D1C {
-    pub(crate) fn update_potential_cpu(
+impl Condensate<System3D1C> {
+    pub(crate) fn update_dipolar_potential_cpu(
         &mut self,
-        psi: &Array3<Complex<f64>>,
-        grid: &Grid3D,
         time: f64,
     ) -> Result<()> {
-        let strength = (self.strength)(time);
+        let Some(dipolar) = &mut self.dipolar_interaction else {
+            return Ok(());
+        };
+
+        let psi = &self.comps.c1.psi;
+        let grid = &self.grid;
+        let strength = (dipolar.strength)(time);
         let (ex, ey, ez) =
-            normalize_vector3("direction", (self.direction)(time))?;
-        let radius = self.cutoff_radius;
-        let phi = &mut self.workspace;
+            normalize_vector3("direction", (dipolar.direction)(time))?;
+        let radius = dipolar.cutoff_radius;
+        let phi = &mut dipolar.workspace_cpu;
         Zip::from(phi.view_mut())
             .and(psi)
             .par_for_each(|phi_ijk, psi_ijk| {

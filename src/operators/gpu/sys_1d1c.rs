@@ -16,8 +16,6 @@ impl SystemGpu<System1D1C> {
         mass_inv: f64,
         grid_size_inv: f64,
     ) -> Result<()> {
-        self.ensure_gp_potential()?;
-
         fft_z2z_into(
             &self.comps.c1.psi,
             &mut self.comps.workspace,

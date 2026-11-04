@@ -20,8 +20,6 @@ impl SystemGpu<System3D2C> {
         size_y_pow: u32,
         size_z_pow: u32,
     ) -> Result<()> {
-        self.ensure_gp_potential()?;
-
         let selected = match component {
             ComponentId::First => &self.comps.c1,
             ComponentId::Second => &self.comps.c2,

@@ -121,16 +121,16 @@ impl Condensate<System3D1C> {
         &mut self,
         time: f64,
     ) -> Result<Option<f64>> {
-        let Some(dipolar) = self.dipolar_interaction.as_mut() else {
+        self.update_dipolar_potential_cpu(time)?;
+        let Some(dipolar) = &self.dipolar_interaction else {
             return Ok(None);
         };
-        dipolar.update_potential_cpu(&self.comps.c1.psi, &self.grid, time)?;
         Ok(Some(
             0.5 * integrate_map(
                 &self.comps.c1.psi,
                 self.grid.dxdydz,
                 |idx, psi_ijk| {
-                    psi_ijk.norm_sqr() * dipolar.workspace[idx].re
+                    psi_ijk.norm_sqr() * dipolar.workspace_cpu[idx].re
                 },
             ),
         ))
@@ -216,13 +216,7 @@ impl Condensate<System3D1C> {
     }
 
     pub(crate) fn residual_cpu(&mut self, time: f64) -> Result<f64> {
-        if let Some(dipolar) = &mut self.dipolar_interaction {
-            dipolar.update_potential_cpu(
-                &self.comps.c1.psi,
-                &self.grid,
-                time,
-            )?;
-        }
+        self.update_dipolar_potential_cpu(time)?;
         self.apply_gp_operator(time);
         let h_psi = &mut self.comps.workspace;
         Ok(compute_residual(

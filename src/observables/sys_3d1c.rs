@@ -158,6 +158,10 @@ impl Condensate<System3D1C> {
         if self.dipolar_interaction.is_none() {
             return Ok(None);
         }
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.dipolar_energy_gpu(time);
+        }
         self.dipolar_energy_cpu(time)
     }
 

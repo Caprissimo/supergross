@@ -22,7 +22,7 @@ impl Condensate<System2D1C> {
         let size_y_pow = self.grid.y.size_pow;
         let state = &self.gpu.state;
         let stream = &state.stream;
-        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
         let kernel = &kernels.apply_position_step;
         let config = state.launch_config;
 
@@ -51,7 +51,7 @@ impl Condensate<System2D1C> {
         let fft = &self.gpu.grid.fft;
         let state = &self.gpu.state;
         let stream = &state.stream;
-        let kernels = state.kernels.split_step_fourier_2.as_ref().unwrap();
+        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
         let kernel = &kernels.apply_momentum_step;
         let config = state.launch_config;
 
@@ -101,7 +101,7 @@ impl Condensate<System2D1C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                condensate.gpu.ensure_observables()?;
+                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
         }
@@ -113,7 +113,7 @@ impl Condensate<System2D1C> {
             ConvergenceStatus::NotChecked
         };
 
-        self.gpu.ensure_split_step_fourier_2()?;
+        self.ensure_ground_state_ssf2_kernels()?;
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
@@ -132,7 +132,7 @@ impl Condensate<System2D1C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                condensate.gpu.ensure_observables()?;
+                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
 

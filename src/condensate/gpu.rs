@@ -34,46 +34,42 @@ pub(crate) struct SystemGpu<S: System> {
     pub(crate) state: StateGpu,
 }
 
-impl<S: SystemSpecGpu> SystemGpu<S>
+impl<S: SystemSpecGpu> Condensate<S>
 where
     S::ComponentsGpu: ComponentsGpu<S::Components>,
 {
-    pub(crate) fn ensure_gp_potential(&mut self) -> Result<()> {
-        self.state
-            .kernels
-            .ensure_gp_potential(&self.state.context, || {
-                self.comps.kernel_source(S::OPERATOR_SOURCE)
-            })
+    pub(crate) fn ensure_gp_potential_kernels(&mut self) -> Result<()> {
+        self.gpu.state.kernels.ensure_gp_potential_kernels(
+            &self.gpu.state.context,
+            self.dipolar_interaction.is_some(),
+            || self.gpu.comps.kernel_source(S::OPERATOR_SOURCE),
+        )
     }
 
-    pub(crate) fn ensure_split_step_fourier_2(&mut self) -> Result<()> {
-        self.state
-            .kernels
-            .ensure_split_step_fourier_2(&self.state.context, || {
-                self.comps.kernel_source(S::SPLIT_STEP_FOURIER_2_SOURCE)
-            })
+    pub(crate) fn ensure_ground_state_ssf2_kernels(&mut self) -> Result<()> {
+        self.gpu.state.kernels.ensure_ground_state_ssf2_kernels(
+            &self.gpu.state.context,
+            self.dipolar_interaction.is_some(),
+            || self.gpu.comps.kernel_source(S::SPLIT_STEP_FOURIER_2_SOURCE),
+        )
     }
 
-    pub(crate) fn ensure_observables(&mut self) -> Result<()> {
-        self.state
-            .kernels
-            .ensure_observables(&self.state.context, || {
+    pub(crate) fn ensure_observables_kernels(&mut self) -> Result<()> {
+        self.gpu.state.kernels.ensure_observables_kernels(
+            &self.gpu.state.context,
+            || {
                 format!(
                     "{}\n{}",
                     include_str!(concat!(
                         env!("CARGO_MANIFEST_DIR"),
                         "/kernels/general.cu"
                     )),
-                    self.comps.kernel_source(S::OBSERVABLES_SOURCE),
+                    self.gpu.comps.kernel_source(S::OBSERVABLES_SOURCE),
                 )
-            })
+            },
+        )
     }
-}
 
-impl<S: SystemSpecGpu> Condensate<S>
-where
-    S::ComponentsGpu: ComponentsGpu<S::Components>,
-{
     pub(crate) fn sync_cpu(&mut self) -> Result<()> {
         if self.gpu.state.sync == SyncState::GpuNewer {
             self.gpu

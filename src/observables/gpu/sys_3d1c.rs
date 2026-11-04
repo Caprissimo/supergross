@@ -30,21 +30,26 @@ impl Condensate<System3D1C> {
     ) -> Result<Observables3D1C> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
+        let dipolar_energy = self.dipolar_energy_gpu(time)?;
         let kinetic_energy = 0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
-        let total_energy =
-            kinetic_energy + position.trap + position.interaction_energy;
-        let chemical_potential =
-            (kinetic_energy + position.trap + position.interaction_potential)
-                / position.norm_sqr;
-        let residual = self.residual_gpu(time)?;
+        let total_energy = kinetic_energy
+            + position.trap
+            + position.interaction_energy
+            + dipolar_energy.unwrap_or_default();
+        let chemical_potential = (kinetic_energy
+            + position.trap
+            + position.interaction_potential
+            + 2.0 * dipolar_energy.unwrap_or_default())
+            / position.norm_sqr;
+        let residual = self.residual_from_potential_gpu(time)?;
 
         Ok(Observables3D1C {
             kinetic_energy,
             trap_energy: position.trap,
             interaction_energy: position.interaction_energy,
-            dipolar_energy: None,
+            dipolar_energy,
             total_energy,
             chemical_potential,
             position_axes: (
@@ -101,22 +106,58 @@ impl Condensate<System3D1C> {
     pub(crate) fn total_energy_gpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
+        let dipolar_energy = self.dipolar_energy_gpu(time)?.unwrap_or_default();
         Ok(0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.trap
-            + position.interaction_energy)
+            + position.interaction_energy
+            + dipolar_energy)
     }
 
     pub(crate) fn chemical_potential_gpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
+        let dipolar_energy = self.dipolar_energy_gpu(time)?.unwrap_or_default();
         Ok((0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.trap
-            + position.interaction_potential)
+            + position.interaction_potential
+            + 2.0 * dipolar_energy)
             / position.norm_sqr)
+    }
+
+    pub(crate) fn dipolar_energy_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.update_dipolar_potential_gpu(time)?;
+        let Some(dipolar) = &self.dipolar_interaction else {
+            return Ok(None);
+        };
+
+        let state = &mut self.gpu.state;
+        let kernel = &dipolar.kernels.dipolar_energy;
+        let reduce_sums = &state.kernels.general.reduce_sums;
+        let grid_size = self.grid.grid_size as u32;
+        let stream = &state.stream;
+        let workspace = &mut state.reduction_workspace;
+        let config = workspace.launch_config;
+        unsafe {
+            let mut partials = workspace.partials_mut(1);
+            stream
+                .launch_builder(kernel)
+                .arg(&self.gpu.comps.c1.psi)
+                .arg(&dipolar.workspace_gpu)
+                .arg(&mut partials)
+                .arg(&grid_size)
+                .launch(config)?;
+        }
+
+        let [energy] =
+            workspace.reduce::<1>(reduce_sums, self.grid.dxdydz, stream)?;
+        Ok(Some(energy))
     }
 
     pub(crate) fn position_axes_gpu(&mut self) -> Result<(f64, f64, f64)> {
@@ -172,12 +213,21 @@ impl Condensate<System3D1C> {
     }
 
     pub(crate) fn residual_gpu(&mut self, time: f64) -> Result<f64> {
+        self.update_dipolar_potential_gpu(time)?;
+        self.residual_from_potential_gpu(time)
+    }
+
+    fn residual_from_potential_gpu(&mut self, time: f64) -> Result<f64> {
+        self.ensure_gp_potential_kernels()?;
         self.gpu.apply_gp_operator(
             time,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
             self.grid.y.size_pow,
             self.grid.z.size_pow,
+            self.dipolar_interaction
+                .as_ref()
+                .map(|dipolar| &dipolar.workspace_gpu),
         )?;
 
         compute_residual_gpu(
