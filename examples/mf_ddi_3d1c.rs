@@ -1,0 +1,85 @@
+use std::time::Instant;
+
+use supergross::{
+    Condensate, GroundStateMethod, MonitorConfig, MonitorInterval,
+    ResidualConvergence, System3D1C, closure,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let start = Instant::now();
+
+    let nx_pow = 5;
+    let ny_pow = nx_pow;
+    let nz_pow = nx_pow;
+    let lx = 16.0;
+    let ly = lx;
+    let lz = lx;
+    let normalization = 1.0;
+    let mass = 1.0;
+    let mut condensate = Condensate::<System3D1C>::new(
+        (nx_pow, ny_pow, nz_pow),
+        (lx, ly, lz),
+        normalization,
+        mass,
+    )?;
+
+    condensate.set_trap(closure!(|(x, y, z), _t| {
+        let omega = 1.0;
+        let lambda = 0.5;
+        0.5 * omega * omega * (x * x + y * y + lambda * lambda * z * z)
+    }));
+
+    let g = 0.0;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate
+        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+
+    condensate.set_dipolar_interaction(
+        |_t| 1.0 * 4.0 * std::f64::consts::PI / 3.0,
+        |_t| (0.0, 0.0, 1.0),
+    )?;
+
+    condensate.initialize_psi(closure!(|(x, y, z)| {
+        let omega = 1.0;
+        let lambda = 0.5;
+        (-0.5 * omega * (x * x + y * y + lambda * z * z)).exp()
+    }))?;
+
+    let dt = 1.0e-2;
+    let max_iter = 1000;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-4,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Cpu {
+        dt,
+        max_iter,
+        convergence,
+    };
+
+    condensate.set_ground_state_method(method)?;
+    condensate.set_ground_state_monitor(MonitorConfig {
+        print_progress: MonitorInterval::Never,
+        print_custom: MonitorInterval::EveryIterations(100),
+        print_observables: MonitorInterval::Never,
+        record_observables: MonitorInterval::Never,
+    })?;
+    condensate.set_ground_state_formatter(|info, observables| {
+        let progress = format!("{}/{}", info.iter, info.max_iter);
+        let width = 2 * info.max_iter.to_string().len() + 1;
+        format!(
+            "iteration {progress:<width$} residual = {:.6e}  dt={:.1e}",
+            observables.residual, info.dt
+        )
+    })?;
+
+    condensate.ground_state()?;
+
+    let observables = condensate.observables(0.0)?;
+    println!("{observables}");
+    let elapsed = start.elapsed();
+    println!("Time: {elapsed:?}");
+
+    Ok(())
+}

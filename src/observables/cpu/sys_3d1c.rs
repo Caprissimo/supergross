@@ -4,6 +4,7 @@ use super::super::Observables3D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual};
 use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 use crate::system::System3D1C;
 
@@ -15,27 +16,39 @@ struct PositionQuantities {
 }
 
 impl Condensate<System3D1C> {
-    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables3D1C {
+    pub(crate) fn observables_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Observables3D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
+        let dipolar_energy = self.dipolar_energy_cpu(time)?;
         let kinetic_energy = 0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
         let total_energy = kinetic_energy
             + position.component_energy.trap
-            + position.interaction_energy;
+            + position.interaction_energy
+            + dipolar_energy.unwrap_or_default();
         let chemical_potential = (kinetic_energy
             + position.component_energy.trap
-            + position.component_energy.interaction_potential)
+            + position.component_energy.interaction_potential
+            + 2.0 * dipolar_energy.unwrap_or_default())
             / position.moments.norm_sqr;
         let position_norm = position.moments.norm_sqr;
         let momentum_norm = momentum.norm_sqr;
-        let residual = self.residual_cpu(time);
+        self.apply_gp_operator(time);
+        let residual = compute_residual(
+            &self.comps.c1.psi,
+            &mut self.comps.workspace,
+            self.grid.dxdydz,
+        );
 
-        Observables3D1C {
+        Ok(Observables3D1C {
             kinetic_energy,
             trap_energy: position.component_energy.trap,
             interaction_energy: position.interaction_energy,
+            dipolar_energy,
             total_energy,
             chemical_potential,
             position_axes: (
@@ -66,7 +79,7 @@ impl Condensate<System3D1C> {
                 / momentum_norm,
             norm_sqr: position_norm,
             residual,
-        }
+        })
     }
 
     pub(crate) fn kinetic_energy_cpu(&mut self) -> f64 {
@@ -104,23 +117,48 @@ impl Condensate<System3D1C> {
         })
     }
 
-    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
+    pub(crate) fn dipolar_energy_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        let Some(dipolar) = self.dipolar_interaction.as_mut() else {
+            return Ok(None);
+        };
+        dipolar.update_potential_cpu(&self.comps.c1.psi, &self.grid, time)?;
+        Ok(Some(
+            0.5 * integrate_map(
+                &self.comps.c1.psi,
+                self.grid.dxdydz,
+                |idx, psi_ijk| {
+                    psi_ijk.norm_sqr() * dipolar.workspace[idx].re
+                },
+            ),
+        ))
+    }
+
+    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        0.5 * self.comps.c1.mass_inv
+        let dipolar_energy = self.dipolar_energy_cpu(time)?.unwrap_or_default();
+        Ok(0.5
+            * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.component_energy.trap
             + position.interaction_energy
+            + dipolar_energy)
     }
 
-    pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> f64 {
+    pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        (0.5 * self.comps.c1.mass_inv
+        let dipolar_energy = self.dipolar_energy_cpu(time)?.unwrap_or_default();
+        Ok((0.5
+            * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.component_energy.trap
-            + position.component_energy.interaction_potential)
-            / position.moments.norm_sqr
+            + position.component_energy.interaction_potential
+            + 2.0 * dipolar_energy)
+            / position.moments.norm_sqr)
     }
 
     pub(crate) fn position_axes_cpu(&self) -> (f64, f64, f64) {
@@ -177,10 +215,21 @@ impl Condensate<System3D1C> {
         component_norm_sqr_cpu(&self.comps.c1.psi, self.grid.dxdydz)
     }
 
-    pub(crate) fn residual_cpu(&mut self, time: f64) -> f64 {
+    pub(crate) fn residual_cpu(&mut self, time: f64) -> Result<f64> {
+        if let Some(dipolar) = &mut self.dipolar_interaction {
+            dipolar.update_potential_cpu(
+                &self.comps.c1.psi,
+                &self.grid,
+                time,
+            )?;
+        }
         self.apply_gp_operator(time);
         let h_psi = &mut self.comps.workspace;
-        compute_residual(&self.comps.c1.psi, h_psi, self.grid.dxdydz)
+        Ok(compute_residual(
+            &self.comps.c1.psi,
+            h_psi,
+            self.grid.dxdydz,
+        ))
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

@@ -8,7 +8,6 @@ mod sys_2d2c;
 mod sys_3d1c;
 mod sys_3d2c;
 
-use crate::dipolar::DipolarInteraction;
 use crate::ground_state::GroundStateMethod;
 #[cfg(feature = "cuda")]
 use crate::initialization::InitializationBackend;
@@ -22,7 +21,7 @@ pub struct Condensate<S: System> {
     pub(crate) grid: S::Grid,
     pub(crate) comps: S::Components,
 
-    pub(crate) dipolar_interaction: Option<DipolarInteraction<S>>,
+    pub(crate) dipolar_interaction: Option<S::DipolarInteraction>,
 
     pub(crate) imaginary_time: f64,
     pub(crate) real_time: f64,

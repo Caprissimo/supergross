@@ -18,11 +18,22 @@ impl Condensate<System3D1C> {
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
-            let v = v_ext((x[i], y[j], z[k]), time)
-                + v_int(psi_ijk.norm_sqr(), time);
-            *psi_ijk *= (-step * v).exp();
-        });
+        if let Some(dipolar) = &self.dipolar_interaction {
+            Zip::indexed(psi).and(&dipolar.workspace).par_for_each(
+                |(i, j, k), psi_ijk, phi_ijk| {
+                    let v = v_ext((x[i], y[j], z[k]), time)
+                        + v_int(psi_ijk.norm_sqr(), time)
+                        + phi_ijk.re;
+                    *psi_ijk *= (-step * v).exp();
+                },
+            );
+        } else {
+            Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
+                let v = v_ext((x[i], y[j], z[k]), time)
+                    + v_int(psi_ijk.norm_sqr(), time);
+                *psi_ijk *= (-step * v).exp();
+            });
+        }
     }
 
     fn apply_momentum_step_ssf2cpu(
@@ -77,7 +88,7 @@ impl Condensate<System3D1C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
         }
 
@@ -90,6 +101,14 @@ impl Condensate<System3D1C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+
+            if let Some(dipolar) = &mut self.dipolar_interaction {
+                dipolar.update_potential_cpu(
+                    &self.comps.c1.psi,
+                    &self.grid,
+                    midpoint,
+                )?;
+            }
 
             self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
@@ -106,12 +125,12 @@ impl Condensate<System3D1C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,
-                residual: self.residual_cpu(self.imaginary_time),
+                residual: self.residual_cpu(self.imaginary_time)?,
                 rebuild: self.build_kinetic_operator_cpu(
                     (
                         &mut kinetic_operator_x,

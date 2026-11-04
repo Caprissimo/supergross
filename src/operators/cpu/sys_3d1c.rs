@@ -40,20 +40,40 @@ impl Condensate<System3D1C> {
         ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
         ndifft_inplace_par(h_psi, &self.grid.z.fft, 2);
 
-        Zip::indexed(h_psi.view_mut()).and(psi).par_for_each(
-            |(i, j, k), h_psi_ijk, &psi_ijk| {
-                let density = psi_ijk.norm_sqr();
-                let potential = (self.comps.c1.v_ext)(
-                    (
-                        self.grid.x.pos[i],
-                        self.grid.y.pos[j],
-                        self.grid.z.pos[k],
-                    ),
-                    time,
-                ) + (self.comps.c1.v_int)(density, time);
+        if let Some(dipolar) = &self.dipolar_interaction {
+            Zip::indexed(h_psi.view_mut())
+                .and(psi)
+                .and(&dipolar.workspace)
+                .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk, phi_ijk| {
+                    let density = psi_ijk.norm_sqr();
+                    let potential = (self.comps.c1.v_ext)(
+                        (
+                            self.grid.x.pos[i],
+                            self.grid.y.pos[j],
+                            self.grid.z.pos[k],
+                        ),
+                        time,
+                    ) + (self.comps.c1.v_int)(density, time)
+                        + phi_ijk.re;
 
-                *h_psi_ijk += potential * psi_ijk;
-            },
-        );
+                    *h_psi_ijk += potential * psi_ijk;
+                });
+        } else {
+            Zip::indexed(h_psi.view_mut()).and(psi).par_for_each(
+                |(i, j, k), h_psi_ijk, &psi_ijk| {
+                    let density = psi_ijk.norm_sqr();
+                    let potential = (self.comps.c1.v_ext)(
+                        (
+                            self.grid.x.pos[i],
+                            self.grid.y.pos[j],
+                            self.grid.z.pos[k],
+                        ),
+                        time,
+                    ) + (self.comps.c1.v_int)(density, time);
+
+                    *h_psi_ijk += potential * psi_ijk;
+                },
+            );
+        }
     }
 }

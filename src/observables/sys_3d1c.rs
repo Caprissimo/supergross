@@ -9,6 +9,7 @@ pub struct Observables3D1C {
     pub kinetic_energy: f64,
     pub trap_energy: f64,
     pub interaction_energy: f64,
+    pub dipolar_energy: Option<f64>,
     pub total_energy: f64,
     pub chemical_potential: f64,
     pub position_axes: (f64, f64, f64),
@@ -25,6 +26,7 @@ impl fmt::Display for Observables3D1C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         enum Value {
             Scalar(f64),
+            OptionalScalar(Option<f64>),
             Triple((f64, f64, f64)),
         }
 
@@ -35,6 +37,10 @@ impl fmt::Display for Observables3D1C {
             (
                 "Interaction energy:",
                 Value::Scalar(self.interaction_energy),
+            ),
+            (
+                "Dipolar energy:",
+                Value::OptionalScalar(self.dipolar_energy),
             ),
             ("Total energy:", Value::Scalar(self.total_energy)),
             (
@@ -67,7 +73,7 @@ impl fmt::Display for Observables3D1C {
             .iter()
             .filter_map(|(_, value)| match value {
                 Value::Triple((x, _, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) => None,
+                Value::Scalar(_) | Value::OptionalScalar(_) => None,
             })
             .max()
             .unwrap_or(0);
@@ -76,12 +82,16 @@ impl fmt::Display for Observables3D1C {
             .iter()
             .filter_map(|(_, value)| match value {
                 Value::Triple((_, y, _)) => Some(signed(*y).len()),
-                Value::Scalar(_) => None,
+                Value::Scalar(_) | Value::OptionalScalar(_) => None,
             })
             .max()
             .unwrap_or(0);
 
-        for (index, (label, value)) in entries.iter().enumerate() {
+        for (index, (label, value)) in entries
+            .iter()
+            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
+            .enumerate()
+        {
             if index > 0 {
                 writeln!(f)?;
             }
@@ -89,6 +99,11 @@ impl fmt::Display for Observables3D1C {
             match value {
                 Value::Scalar(value) => {
                     write!(f, " {}", signed(*value))?;
+                }
+                Value::OptionalScalar(value) => {
+                    if let Some(value) = value {
+                        write!(f, " {}", signed(*value))?;
+                    }
                 }
                 Value::Triple((x, y, z)) => {
                     write!(
@@ -112,7 +127,7 @@ impl Condensate<System3D1C> {
         if self.use_gpu_for_observables()? {
             return self.observables_gpu(time);
         }
-        Ok(self.observables_cpu(time))
+        self.observables_cpu(time)
     }
 
     pub fn kinetic_energy(&mut self) -> Result<f64> {
@@ -139,6 +154,13 @@ impl Condensate<System3D1C> {
         Ok(self.interaction_energy_cpu(time))
     }
 
+    pub fn dipolar_energy(&mut self, time: f64) -> Result<Option<f64>> {
+        if self.dipolar_interaction.is_none() {
+            return Ok(None);
+        }
+        self.dipolar_energy_cpu(time)
+    }
+
     pub fn interaction_potential_integral(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -152,7 +174,7 @@ impl Condensate<System3D1C> {
         if self.use_gpu_for_observables()? {
             return self.total_energy_gpu(time);
         }
-        Ok(self.total_energy_cpu(time))
+        self.total_energy_cpu(time)
     }
 
     pub fn chemical_potential(&mut self, time: f64) -> Result<f64> {
@@ -160,7 +182,7 @@ impl Condensate<System3D1C> {
         if self.use_gpu_for_observables()? {
             return self.chemical_potential_gpu(time);
         }
-        Ok(self.chemical_potential_cpu(time))
+        self.chemical_potential_cpu(time)
     }
 
     pub fn position_axes(&mut self) -> Result<(f64, f64, f64)> {
@@ -224,6 +246,6 @@ impl Condensate<System3D1C> {
         if self.use_gpu_for_observables()? {
             return self.residual_gpu(time);
         }
-        Ok(self.residual_cpu(time))
+        self.residual_cpu(time)
     }
 }

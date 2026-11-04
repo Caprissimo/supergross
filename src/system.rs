@@ -6,7 +6,7 @@ use ndarray::{Ix1, Ix2, Ix3};
 use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
 use crate::components::{OneComponentGpu, TwoComponentsGpu};
-use crate::dipolar::{DipolarConfig3D1C, DipolarState3D1C};
+use crate::dipolar::DipolarInteraction3D1C;
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
@@ -19,8 +19,7 @@ pub trait System {
     type Grid;
     type Components;
 
-    type DipolarConfig;
-    type DipolarState;
+    type DipolarInteraction;
 
     type Observables;
 
@@ -47,8 +46,7 @@ impl System for System1D1C {
     type Grid = Grid1D;
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
 
-    type DipolarConfig = Infallible;
-    type DipolarState = Infallible;
+    type DipolarInteraction = Infallible;
 
     type Observables = Observables1D1C;
 
@@ -62,8 +60,7 @@ impl System for System1D2C {
     type Grid = Grid1D;
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
 
-    type DipolarConfig = Infallible;
-    type DipolarState = Infallible;
+    type DipolarInteraction = Infallible;
 
     type Observables = Observables1D2C;
 
@@ -77,8 +74,7 @@ impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
 
-    type DipolarConfig = Infallible;
-    type DipolarState = Infallible;
+    type DipolarInteraction = Infallible;
 
     type Observables = Observables2D1C;
 
@@ -92,8 +88,7 @@ impl System for System2D2C {
     type Grid = Grid2D;
     type Components = TwoComponents<Ix2, Trap2D, Interaction2C>;
 
-    type DipolarConfig = Infallible;
-    type DipolarState = Infallible;
+    type DipolarInteraction = Infallible;
 
     type Observables = Observables2D2C;
 
@@ -107,8 +102,7 @@ impl System for System3D1C {
     type Grid = Grid3D;
     type Components = OneComponent<Ix3, Trap3D, Interaction1C>;
 
-    type DipolarConfig = DipolarConfig3D1C;
-    type DipolarState = DipolarState3D1C;
+    type DipolarInteraction = DipolarInteraction3D1C;
 
     type Observables = Observables3D1C;
 
@@ -122,8 +116,7 @@ impl System for System3D2C {
     type Grid = Grid3D;
     type Components = TwoComponents<Ix3, Trap3D, Interaction2C>;
 
-    type DipolarConfig = Infallible;
-    type DipolarState = Infallible;
+    type DipolarInteraction = Infallible;
 
     type Observables = Observables3D2C;
 

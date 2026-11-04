@@ -15,7 +15,7 @@ mod validation;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;
-pub use dipolar::{DipolarConfig, DipolarConfig3D1C, SystemDipolar};
+pub use dipolar::DipolarInteraction3D1C;
 pub use error::SupergrossError;
 pub use ground_state::{
     ConvergenceStatus, GroundStateMethod, ResidualConvergence,

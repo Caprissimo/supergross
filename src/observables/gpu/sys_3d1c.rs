@@ -44,6 +44,7 @@ impl Condensate<System3D1C> {
             kinetic_energy,
             trap_energy: position.trap,
             interaction_energy: position.interaction_energy,
+            dipolar_energy: None,
             total_energy,
             chemical_potential,
             position_axes: (
