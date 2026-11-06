@@ -12,13 +12,14 @@ use crate::numerics::fft_z2z_in_place;
 use crate::system::System3D2C;
 
 impl Condensate<System3D2C> {
-    fn apply_position_step_ssf2gpu(
+    fn build_and_apply_position_step_ssf2gpu(
         &mut self,
         step: f64,
         time: f64,
     ) -> Result<()> {
         let psi1 = &mut self.gpu.comps.c1.psi;
         let psi2 = &mut self.gpu.comps.c2.psi;
+        let workspace = &mut self.gpu.comps.workspace;
         let x = &self.gpu.grid.x.pos;
         let y = &self.gpu.grid.y.pos;
         let z = &self.gpu.grid.z.pos;
@@ -27,7 +28,7 @@ impl Condensate<System3D2C> {
         let state = &self.gpu.state;
         let stream = &state.stream;
         let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
-        let kernel = &kernels.apply_position_step;
+        let kernel = &kernels.build_and_apply_position_step;
         let config = state.launch_config;
 
         unsafe {
@@ -35,6 +36,7 @@ impl Condensate<System3D2C> {
                 .launch_builder(kernel)
                 .arg(psi1)
                 .arg(psi2)
+                .arg(workspace)
                 .arg(x)
                 .arg(y)
                 .arg(z)
@@ -43,6 +45,22 @@ impl Condensate<System3D2C> {
                 .arg(&size_y_pow)
                 .arg(&size_z_pow)
                 .launch(config)?;
+        }
+
+        Ok(())
+    }
+
+    fn apply_position_step_ssf2gpu(&mut self) -> Result<()> {
+        let state = &self.gpu.state;
+
+        unsafe {
+            state
+                .stream
+                .launch_builder(&state.kernels.apply_position_step)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.c2.psi)
+                .arg(&self.gpu.comps.workspace)
+                .launch(state.launch_config)?;
         }
 
         Ok(())
@@ -168,7 +186,7 @@ impl Condensate<System3D2C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
+            self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
             self.apply_momentum_step_ssf2gpu(
                 &kinetic_operator_c1_x,
@@ -179,7 +197,7 @@ impl Condensate<System3D2C> {
                 &kinetic_operator_c2_z,
             )?;
 
-            self.apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
+            self.apply_position_step_ssf2gpu()?;
 
             self.normalize_gpu()?;
 

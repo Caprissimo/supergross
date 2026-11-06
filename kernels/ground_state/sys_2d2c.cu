@@ -6,9 +6,10 @@ __INTERACTION_POTENTIAL_1__
 
 __INTERACTION_POTENTIAL_2__
 
-extern "C" __global__ void apply_position_step(
+extern "C" __global__ void build_and_apply_position_step(
     double2* psi1,
     double2* psi2,
+    double2* workspace,
     const double* x,
     const double* y,
     double step,
@@ -25,6 +26,8 @@ extern "C" __global__ void apply_position_step(
     op1 = exp(-step * op1);
     double op2 = v_ext2(x[idx_x], y[idx_y], time) + v_int2(density1, density2, time);
     op2 = exp(-step * op2);
+    workspace[idx].x = op1;
+    workspace[idx].y = op2;
 
     psi1[idx].x *= op1;
     psi1[idx].y *= op1;

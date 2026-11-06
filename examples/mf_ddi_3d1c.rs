@@ -8,7 +8,7 @@ use supergross::{
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
-    let nx_pow = 5;
+    let nx_pow = 6;
     let ny_pow = nx_pow;
     let nz_pow = nx_pow;
     let lx = 16.0;

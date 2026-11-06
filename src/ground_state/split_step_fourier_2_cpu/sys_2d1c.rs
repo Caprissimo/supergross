@@ -7,20 +7,30 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     residual_converged,
 };
+use crate::operators::cpu::apply_position_step_1c;
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
-    fn apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
+    fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi = &mut self.comps.c1.psi;
+        let operator = &mut self.comps.workspace;
         let x = &self.grid.x.pos;
         let y = &self.grid.y.pos;
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        Zip::indexed(psi).par_for_each(|(i, j), psi_ij| {
-            let v = v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time);
-            *psi_ij *= (-step * v).exp();
-        });
+        Zip::indexed(psi).and(operator).par_for_each(
+            |(i, j), psi_ij, operator_ij| {
+                let v =
+                    v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time);
+                operator_ij.re = (-step * v).exp();
+                *psi_ij *= operator_ij.re;
+            },
+        );
+    }
+
+    fn apply_position_step_ssf2cpu(&mut self) {
+        apply_position_step_1c(&mut self.comps.c1.psi, &self.comps.workspace);
     }
 
     fn apply_momentum_step_ssf2cpu(
@@ -80,14 +90,14 @@ impl Condensate<System2D1C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
+            self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
             self.apply_momentum_step_ssf2cpu(
                 &kinetic_operator_x,
                 &kinetic_operator_y,
             );
 
-            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
+            self.apply_position_step_ssf2cpu();
 
             self.normalize_cpu()?;
 

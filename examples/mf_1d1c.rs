@@ -31,9 +31,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }))?;
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-4,
+        tolerance: 1.0e-6,
         check_interval: dt,
         adaptive: true,
     });
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_ground_state_method(method)?;
     condensate.set_ground_state_monitor(MonitorConfig {
         print_progress: MonitorInterval::Never,
-        print_custom: MonitorInterval::EveryIterations(1000),
+        print_custom: MonitorInterval::EveryIterations(100),
         print_observables: MonitorInterval::Never,
         record_observables: MonitorInterval::Never,
     })?;

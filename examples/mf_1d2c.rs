@@ -81,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_ground_state_method(method)?;
     condensate.set_ground_state_monitor(MonitorConfig {
         print_progress: MonitorInterval::Never,
-        print_custom: MonitorInterval::EveryIterations(1000),
+        print_custom: MonitorInterval::EveryIterations(100),
         print_observables: MonitorInterval::Never,
         record_observables: MonitorInterval::Never,
     })?;

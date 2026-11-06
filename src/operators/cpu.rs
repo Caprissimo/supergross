@@ -1,4 +1,5 @@
 mod kinetic;
+mod position;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
@@ -10,3 +11,4 @@ pub(crate) use kinetic::{
     build_kinetic_operator_1d, build_kinetic_operator_2d,
     build_kinetic_operator_3d,
 };
+pub(crate) use position::{apply_position_step_1c, apply_position_step_2c};

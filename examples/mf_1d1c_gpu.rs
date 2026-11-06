@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut condensate =
         Condensate::<System1D1C>::new(nx_pow, lx, normalization, mass)?;
 
-    condensate.set_trap(closure!(move |x, _t| {
+    condensate.set_trap(closure!(|x, _t| {
         let omega = 1.0;
         0.5 * omega * omega * x * x
     }));
@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }))?;
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
         check_interval: dt,
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_ground_state_method(method)?;
     condensate.set_ground_state_monitor(MonitorConfig {
         print_progress: MonitorInterval::Never,
-        print_custom: MonitorInterval::EveryIterations(1000),
+        print_custom: MonitorInterval::EveryIterations(100),
         print_observables: MonitorInterval::Never,
         record_observables: MonitorInterval::Never,
     })?;

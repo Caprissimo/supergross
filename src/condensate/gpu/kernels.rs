@@ -35,7 +35,7 @@ impl GeneralKernels {
 }
 
 pub(crate) struct GroundStateSsf2Kernels {
-    pub(crate) apply_position_step: CudaFunction,
+    pub(crate) build_and_apply_position_step: CudaFunction,
     pub(crate) apply_momentum_step: CudaFunction,
 }
 
@@ -47,6 +47,7 @@ pub(crate) struct ObservablesKernels {
 pub(crate) struct Kernels {
     pub(crate) general: GeneralKernels,
     pub(crate) apply_kinetic_operator: CudaFunction,
+    pub(crate) apply_position_step: CudaFunction,
     pub(crate) gp_potential: Option<CudaFunction>,
     pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
     pub(crate) observables: Option<ObservablesKernels>,
@@ -56,16 +57,19 @@ impl Kernels {
     pub(crate) fn new(
         context: &Arc<CudaContext>,
         dimension_source: &str,
+        component_source: &str,
     ) -> Result<Self> {
         let general = GeneralKernels::new(context)?;
 
-        let ptx = compile_ptx(dimension_source)?;
+        let ptx =
+            compile_ptx(format!("{dimension_source}\n{component_source}"))?;
         let module = context.load_module(ptx)?;
 
         Ok(Self {
             general,
             apply_kinetic_operator: module
                 .load_function("apply_kinetic_operator")?,
+            apply_position_step: module.load_function("apply_position_step")?,
             gp_potential: None,
             ground_state_ssf2: None,
             observables: None,
@@ -101,11 +105,13 @@ impl Kernels {
             let ptx = compile_ptx(source())?;
             let module = context.load_module(ptx)?;
             self.ground_state_ssf2 = Some(GroundStateSsf2Kernels {
-                apply_position_step: module.load_function(if dipolar {
-                    "apply_position_step_ddi"
-                } else {
-                    "apply_position_step"
-                })?,
+                build_and_apply_position_step: module.load_function(
+                    if dipolar {
+                        "build_and_apply_position_step_ddi"
+                    } else {
+                        "build_and_apply_position_step"
+                    },
+                )?,
                 apply_momentum_step: module
                     .load_function("apply_momentum_step")?,
             });

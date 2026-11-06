@@ -14,6 +14,10 @@ impl SystemSpecGpu for System3D1C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/three_dimensions.cu"
     ));
+    const COMPONENT_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/operators/one_component.cu"
+    ));
     const OPERATOR_SOURCE: &'static str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/sys_3d1c.cu"

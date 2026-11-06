@@ -8,29 +8,41 @@ use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
     residual_converged,
 };
+use crate::operators::cpu::apply_position_step_2c;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
-    fn apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
+    fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
+        let operator = &mut self.comps.workspace;
         let x = &self.grid.x.pos;
         let v_ext1 = &self.comps.c1.v_ext;
         let v_ext2 = &self.comps.c2.v_ext;
         let v_int1 = &self.comps.c1.v_int;
         let v_int2 = &self.comps.c2.v_int;
 
-        Zip::from(psi1).and(psi2).and(x).par_for_each(
-            |psi1_i, psi2_i, &x_i| {
+        Zip::from(psi1).and(psi2).and(operator).and(x).par_for_each(
+            |psi1_i, psi2_i, operator_i, &x_i| {
                 let n1 = psi1_i.norm_sqr();
                 let n2 = psi2_i.norm_sqr();
 
                 let v1 = v_ext1(x_i, time) + v_int1((n1, n2), time);
                 let v2 = v_ext2(x_i, time) + v_int2((n1, n2), time);
 
-                *psi1_i *= (-step * v1).exp();
-                *psi2_i *= (-step * v2).exp();
+                operator_i.re = (-step * v1).exp();
+                operator_i.im = (-step * v2).exp();
+                *psi1_i *= operator_i.re;
+                *psi2_i *= operator_i.im;
             },
+        );
+    }
+
+    fn apply_position_step_ssf2cpu(&mut self) {
+        apply_position_step_2c(
+            &mut self.comps.c1.psi,
+            &mut self.comps.c2.psi,
+            &self.comps.workspace,
         );
     }
 
@@ -97,14 +109,14 @@ impl Condensate<System1D2C> {
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
 
-            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
+            self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
             self.apply_momentum_step_ssf2cpu(
                 &kinetic_operator_c1,
                 &kinetic_operator_c2,
             );
 
-            self.apply_position_step_ssf2cpu(0.5 * dt, midpoint);
+            self.apply_position_step_ssf2cpu();
 
             self.normalize_cpu()?;
 

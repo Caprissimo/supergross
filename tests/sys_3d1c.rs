@@ -7,7 +7,7 @@ use supergross::{
 #[test]
 fn ground_state_ssf2cpu() {
     let mut condensate =
-        Condensate::<System3D1C>::new((5, 5, 5), (16.0, 16.0, 16.0), 1.0, 1.0)
+        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
             .unwrap();
     condensate
         .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
@@ -22,9 +22,9 @@ fn ground_state_ssf2cpu() {
         .unwrap();
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-4,
+        tolerance: 1.0e-5,
         check_interval: dt,
         adaptive: true,
     });
@@ -44,14 +44,14 @@ fn ground_state_ssf2cpu() {
     assert_relative_eq!(
         chemical_potential,
         chemical_potential_reference,
-        max_relative = 1.0e-4
+        max_relative = 1.0e-5
     );
 }
 
 #[test]
 fn ground_state_ddi_ssf2cpu() {
     let mut condensate =
-        Condensate::<System3D1C>::new((5, 5, 5), (16.0, 16.0, 16.0), 1.0, 1.0)
+        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
             .unwrap();
     condensate.set_trap(closure!(|(x, y, z), _t| {
         0.5 * (x * x + y * y + 0.25 * z * z)
@@ -69,7 +69,7 @@ fn ground_state_ddi_ssf2cpu() {
         .unwrap();
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
         check_interval: dt,
@@ -99,7 +99,7 @@ fn ground_state_ddi_ssf2cpu() {
 #[test]
 fn ground_state_ssf2gpu() {
     let mut condensate =
-        Condensate::<System3D1C>::new((5, 5, 5), (16.0, 16.0, 16.0), 1.0, 1.0)
+        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
             .unwrap();
     condensate
         .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
@@ -114,9 +114,9 @@ fn ground_state_ssf2gpu() {
         .unwrap();
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-4,
+        tolerance: 1.0e-5,
         check_interval: dt,
         adaptive: true,
     });
@@ -136,7 +136,7 @@ fn ground_state_ssf2gpu() {
     assert_relative_eq!(
         chemical_potential,
         chemical_potential_reference,
-        max_relative = 1.0e-4
+        max_relative = 1.0e-5
     );
 }
 
@@ -144,7 +144,7 @@ fn ground_state_ssf2gpu() {
 #[test]
 fn ground_state_ddi_ssf2gpu() {
     let mut condensate =
-        Condensate::<System3D1C>::new((5, 5, 5), (16.0, 16.0, 16.0), 1.0, 1.0)
+        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
             .unwrap();
     condensate.set_trap(closure!(|(x, y, z), _t| {
         0.5 * (x * x + y * y + 0.25 * z * z)
@@ -162,7 +162,7 @@ fn ground_state_ddi_ssf2gpu() {
         .unwrap();
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
         check_interval: dt,

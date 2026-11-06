@@ -14,6 +14,10 @@ impl SystemSpecGpu for System2D2C {
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/two_dimensions.cu"
     ));
+    const COMPONENT_SOURCE: &'static str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/kernels/operators/two_components.cu"
+    ));
     const OPERATOR_SOURCE: &'static str = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/kernels/operators/sys_2d2c.cu"

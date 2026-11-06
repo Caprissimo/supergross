@@ -2,8 +2,9 @@ __TRAP_POTENTIAL__
 
 __INTERACTION_POTENTIAL__
 
-extern "C" __global__ void apply_position_step(
+extern "C" __global__ void build_and_apply_position_step(
     double2* psi,
+    double2* workspace,
     const double* x,
     const double* y,
     double step,
@@ -17,6 +18,7 @@ extern "C" __global__ void apply_position_step(
     double density = psi[idx].x * psi[idx].x + psi[idx].y * psi[idx].y;
     double op = v_ext(x[idx_x], y[idx_y], time) + v_int(density, time);
     op = exp(-step * op);
+    workspace[idx].x = op;
 
     psi[idx].x *= op;
     psi[idx].y *= op;

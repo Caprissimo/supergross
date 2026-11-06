@@ -8,7 +8,7 @@ use supergross::{
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
-    let nx_pow = 5;
+    let nx_pow = 6;
     let ny_pow = nx_pow;
     let nz_pow = nx_pow;
     let lx = 16.0;
@@ -71,7 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
 
     let dt = 1.0e-2;
-    let max_iter = 10000;
+    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
         check_interval: dt,
@@ -85,7 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_ground_state_method(method)?;
     condensate.set_ground_state_monitor(MonitorConfig {
         print_progress: MonitorInterval::Never,
-        print_custom: MonitorInterval::EveryIterations(1000),
+        print_custom: MonitorInterval::EveryIterations(100),
         print_observables: MonitorInterval::Never,
         record_observables: MonitorInterval::Never,
     })?;
