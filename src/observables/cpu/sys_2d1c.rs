@@ -1,4 +1,5 @@
 use ndarray::Zip;
+use ndrustfft::ndfft_par;
 
 use super::super::Observables2D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual};
@@ -23,11 +24,19 @@ impl Condensate<System2D1C> {
         let total_energy = kinetic_energy
             + position.component_energy.trap
             + position.interaction_energy;
+        let angular_momentum = self.angular_momentum_cpu();
+        let rotation = self
+            .frame
+            .as_ref()
+            .map(|frame| (frame.omega_z)(time) * angular_momentum);
         let chemical_potential = (kinetic_energy
             + position.component_energy.trap
             + position.component_energy.interaction_potential)
-            / position.moments.norm_sqr;
+            / position.moments.norm_sqr
+            - rotation.unwrap_or(0.0);
         let position_norm = position.moments.norm_sqr;
+        let total_energy_rotating =
+            rotation.map(|rotation| total_energy - rotation * position_norm);
         let momentum_norm = momentum.norm_sqr;
         let residual = self.residual_cpu(time);
 
@@ -36,7 +45,9 @@ impl Condensate<System2D1C> {
             trap_energy: position.component_energy.trap,
             interaction_energy: position.interaction_energy,
             total_energy,
+            total_energy_rotating,
             chemical_potential,
+            angular_momentum,
             position_axes: (
                 position.moments.x / position_norm,
                 position.moments.y / position_norm,
@@ -95,13 +106,54 @@ impl Condensate<System2D1C> {
             + position.interaction_energy
     }
 
+    pub(crate) fn total_energy_rotating_cpu(
+        &mut self,
+        time: f64,
+    ) -> Option<f64> {
+        let omega_z = (self.frame.as_ref()?.omega_z)(time);
+        let total_energy = self.total_energy_cpu(time);
+        let angular_momentum = self.angular_momentum_cpu();
+        Some(total_energy - omega_z * angular_momentum * self.norm_sqr_cpu())
+    }
+
     pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        (0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr)
+        let chemical_potential = (0.5 * self.comps.c1.mass_inv
+            * (momentum.px_sqr + momentum.py_sqr)
             + position.component_energy.trap
             + position.component_energy.interaction_potential)
-            / position.moments.norm_sqr
+            / position.moments.norm_sqr;
+
+        if let Some(frame) = &self.frame {
+            let omega_z = (frame.omega_z)(time);
+            chemical_potential - omega_z * self.angular_momentum_cpu()
+        } else {
+            chemical_potential
+        }
+    }
+
+    pub(crate) fn angular_momentum_cpu(&mut self) -> f64 {
+        let norm_sqr = self.norm_sqr_cpu();
+        let psi = &self.comps.c1.psi;
+        let workspace = &mut self.comps.workspace;
+        let grid = &self.grid;
+
+        ndfft_par(psi, workspace, &grid.y.fft, 1);
+        let xpy = integrate_map(
+            workspace,
+            grid.dxdy / grid.y.size as f64,
+            |(i, j), psi_ij| grid.x.pos[i] * grid.y.mom[j] * psi_ij.norm_sqr(),
+        );
+
+        ndfft_par(psi, workspace, &grid.x.fft, 0);
+        let ypx = integrate_map(
+            workspace,
+            grid.dxdy / grid.x.size as f64,
+            |(i, j), psi_ij| grid.y.pos[j] * grid.x.mom[i] * psi_ij.norm_sqr(),
+        );
+
+        (xpy - ypx) / norm_sqr
     }
 
     pub(crate) fn position_axes_cpu(&self) -> (f64, f64) {

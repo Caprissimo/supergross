@@ -111,6 +111,7 @@ impl Condensate<System3D2C> {
         Ok(Self {
             grid,
             comps,
+            frame: None,
             dipolar_interaction: None,
             imaginary_time: 0.0,
             real_time: 0.0,

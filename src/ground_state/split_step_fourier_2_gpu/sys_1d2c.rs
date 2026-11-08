@@ -158,6 +158,7 @@ impl Condensate<System1D2C> {
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,
+                cycle_complete: true,
                 residual: {
                     let residual1 =
                         self.residual_gpu(ComponentId::First, self.imaginary_time)?;

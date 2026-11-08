@@ -1,6 +1,6 @@
-const MIN_RELATIVE_IMPROVEMENT: f64 = 1.0e-3;
-const STAGNANT_CHECKS: usize = 3;
-const STEP_REDUCTION_FACTOR: f64 = 1.0e-1;
+const HISTORY_SIZE: usize = 32;
+const MAX_RELATIVE_VARIATION: f64 = 1.0e-3;
+const STEP_REDUCTION_FACTOR: f64 = 0.5;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ResidualConvergence {
@@ -20,8 +20,9 @@ pub(crate) struct ResidualController {
     check_interval: f64,
     elapsed_since_check: f64,
     adaptive: bool,
-    previous_residual: Option<f64>,
-    stagnant_checks: usize,
+    history: [f64; HISTORY_SIZE],
+    history_len: usize,
+    history_index: usize,
 }
 
 impl ResidualController {
@@ -31,17 +32,26 @@ impl ResidualController {
             check_interval: convergence.check_interval,
             elapsed_since_check: 0.0,
             adaptive: convergence.adaptive,
-            previous_residual: None,
-            stagnant_checks: 0,
+            history: [0.0; HISTORY_SIZE],
+            history_len: 0,
+            history_index: 0,
         }
     }
 
-    pub(crate) fn should_check(&mut self, step: f64) -> bool {
+    pub(crate) fn should_check(
+        &mut self,
+        step: f64,
+        cycle_complete: bool,
+    ) -> bool {
+        self.elapsed_since_check += step;
+
+        if !cycle_complete {
+            return false;
+        }
+
         if self.check_interval <= 0.0 {
             return true;
         }
-
-        self.elapsed_since_check += step;
 
         if self.elapsed_since_check < self.check_interval {
             return false;
@@ -61,28 +71,29 @@ impl ResidualController {
             return ResidualDecision::Continue;
         }
 
-        let Some(previous_residual) = self.previous_residual.replace(residual)
-        else {
-            return ResidualDecision::Continue;
-        };
+        self.history[self.history_index] = residual;
+        self.history_index = (self.history_index + 1) % HISTORY_SIZE;
+        self.history_len = (self.history_len + 1).min(HISTORY_SIZE);
 
-        let relative_improvement =
-            (previous_residual - residual) / previous_residual;
-
-        if relative_improvement >= MIN_RELATIVE_IMPROVEMENT {
-            self.stagnant_checks = 0;
+        if self.history_len < HISTORY_SIZE {
             return ResidualDecision::Continue;
         }
 
-        self.stagnant_checks += 1;
+        let (min, max) = self
+            .history
+            .iter()
+            .fold((residual, residual), |(min, max), &value| {
+                (min.min(value), max.max(value))
+            });
+        let relative_variation = (max - min) / max;
 
-        if self.stagnant_checks < STAGNANT_CHECKS {
+        if relative_variation >= MAX_RELATIVE_VARIATION {
             return ResidualDecision::Continue;
         }
 
         self.elapsed_since_check = 0.0;
-        self.previous_residual = None;
-        self.stagnant_checks = 0;
+        self.history_len = 0;
+        self.history_index = 0;
 
         ResidualDecision::ReduceStep {
             factor: STEP_REDUCTION_FACTOR,
@@ -93,6 +104,7 @@ impl ResidualController {
 macro_rules! residual_converged {
     (
         $controller:expr, $dt:ident, $last:expr,
+        cycle_complete: $cycle_complete:expr,
         residual: $residual:expr,
         rebuild: $rebuild:expr
     ) => {{
@@ -101,7 +113,10 @@ macro_rules! residual_converged {
         let mut converged = false;
 
         if let Some(controller) = $controller.as_mut() {
-            if controller.should_check($dt) || $last {
+            let cycle_complete = $cycle_complete;
+            if controller.should_check($dt, cycle_complete)
+                || (cycle_complete && $last)
+            {
                 match controller.observe($residual) {
                     ResidualDecision::Continue => {}
                     ResidualDecision::Converged => converged = true,

@@ -160,6 +160,7 @@ impl Condensate<System3D2C> {
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,
+                cycle_complete: true,
                 residual: {
                     let residual1 =
                         self.residual_cpu(ComponentId::First, self.imaginary_time);

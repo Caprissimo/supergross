@@ -10,7 +10,9 @@ pub struct Observables2D1C {
     pub trap_energy: f64,
     pub interaction_energy: f64,
     pub total_energy: f64,
+    pub total_energy_rotating: Option<f64>,
     pub chemical_potential: f64,
+    pub angular_momentum: f64,
     pub position_axes: (f64, f64),
     pub position_sqr_axes: (f64, f64),
     pub position_sqr: f64,
@@ -25,6 +27,7 @@ impl fmt::Display for Observables2D1C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         enum Value {
             Scalar(f64),
+            OptionalScalar(Option<f64>),
             Pair((f64, f64)),
         }
 
@@ -38,8 +41,16 @@ impl fmt::Display for Observables2D1C {
             ),
             ("Total energy:", Value::Scalar(self.total_energy)),
             (
+                "Total energy rotating:",
+                Value::OptionalScalar(self.total_energy_rotating),
+            ),
+            (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Angular momentum:",
+                Value::Scalar(self.angular_momentum),
             ),
             ("Position axes:", Value::Pair(self.position_axes)),
             (
@@ -67,12 +78,16 @@ impl fmt::Display for Observables2D1C {
             .iter()
             .filter_map(|(_, value)| match value {
                 Value::Pair((x, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) => None,
+                Value::Scalar(_) | Value::OptionalScalar(_) => None,
             })
             .max()
             .unwrap_or(0);
 
-        for (index, (label, value)) in entries.iter().enumerate() {
+        for (index, (label, value)) in entries
+            .iter()
+            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
+            .enumerate()
+        {
             if index > 0 {
                 writeln!(f)?;
             }
@@ -80,6 +95,11 @@ impl fmt::Display for Observables2D1C {
             match value {
                 Value::Scalar(value) => {
                     write!(f, " {}", signed(*value))?;
+                }
+                Value::OptionalScalar(value) => {
+                    if let Some(value) = value {
+                        write!(f, " {}", signed(*value))?;
+                    }
                 }
                 Value::Pair((x, y)) => {
                     write!(
@@ -145,12 +165,28 @@ impl Condensate<System2D1C> {
         Ok(self.total_energy_cpu(time))
     }
 
+    pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_rotating_gpu(time);
+        }
+        Ok(self.total_energy_rotating_cpu(time))
+    }
+
     pub fn chemical_potential(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
             return self.chemical_potential_gpu(time);
         }
         Ok(self.chemical_potential_cpu(time))
+    }
+
+    pub fn angular_momentum(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.angular_momentum_gpu();
+        }
+        Ok(self.angular_momentum_cpu())
     }
 
     pub fn position_axes(&mut self) -> Result<(f64, f64)> {

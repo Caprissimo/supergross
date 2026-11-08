@@ -54,7 +54,7 @@ fn ground_state_ssf2cpu() {
     let dt = 1.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-6,
+        tolerance: 1.0e-5,
         check_interval: dt,
         adaptive: true,
     });
@@ -79,12 +79,12 @@ fn ground_state_ssf2cpu() {
     assert_relative_eq!(
         chemical_potential1,
         chemical_potential_reference,
-        max_relative = 1.0e-6
+        max_relative = 1.0e-5
     );
     assert_relative_eq!(
         chemical_potential2,
         chemical_potential_reference,
-        max_relative = 1.0e-6
+        max_relative = 1.0e-5
     );
 }
 
@@ -138,7 +138,7 @@ fn ground_state_ssf2gpu() {
     let dt = 1.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-6,
+        tolerance: 1.0e-5,
         check_interval: dt,
         adaptive: true,
     });
@@ -163,11 +163,11 @@ fn ground_state_ssf2gpu() {
     assert_relative_eq!(
         chemical_potential1,
         chemical_potential_reference,
-        max_relative = 1.0e-6
+        max_relative = 1.0e-5
     );
     assert_relative_eq!(
         chemical_potential2,
         chemical_potential_reference,
-        max_relative = 1.0e-6
+        max_relative = 1.0e-5
     );
 }

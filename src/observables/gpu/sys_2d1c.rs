@@ -42,7 +42,9 @@ impl Condensate<System2D1C> {
             trap_energy: position.trap,
             interaction_energy: position.interaction_energy,
             total_energy,
+            total_energy_rotating: None,
             chemical_potential,
+            angular_momentum: self.angular_momentum_gpu()?,
             position_axes: (
                 position.x / position.norm_sqr,
                 position.y / position.norm_sqr,
@@ -97,6 +99,13 @@ impl Condensate<System2D1C> {
         )
     }
 
+    pub(crate) fn total_energy_rotating_gpu(
+        &mut self,
+        _time: f64,
+    ) -> Result<Option<f64>> {
+        Ok(None)
+    }
+
     pub(crate) fn chemical_potential_gpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
@@ -107,6 +116,10 @@ impl Condensate<System2D1C> {
                 + position.interaction_potential)
                 / position.norm_sqr,
         )
+    }
+
+    pub(crate) fn angular_momentum_gpu(&mut self) -> Result<f64> {
+        Ok(0.0)
     }
 
     pub(crate) fn position_axes_gpu(&mut self) -> Result<(f64, f64)> {

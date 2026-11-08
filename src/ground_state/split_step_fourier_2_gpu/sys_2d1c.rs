@@ -155,6 +155,7 @@ impl Condensate<System2D1C> {
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,
+                cycle_complete: true,
                 residual: self.residual_gpu(self.imaginary_time)?,
                 rebuild: self.build_kinetic_operator_gpu(
                     (&mut kinetic_operator_x, &mut kinetic_operator_y),

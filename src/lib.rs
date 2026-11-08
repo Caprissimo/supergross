@@ -1,6 +1,7 @@
 pub mod closure;
 mod components;
 mod condensate;
+mod frame;
 mod dipolar;
 mod error;
 mod grid;
@@ -15,6 +16,7 @@ mod validation;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;
+pub use frame::Frame2D1C;
 pub use dipolar::DipolarInteraction3D1C;
 pub use error::SupergrossError;
 pub use ground_state::{

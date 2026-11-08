@@ -53,6 +53,53 @@ impl Condensate<System2D1C> {
         ndifft_inplace_par(psi, fft_y, 1);
     }
 
+    fn apply_rotating_step_ssf2cpu(
+        &mut self,
+        step: f64,
+        omega_z: f64,
+        reverse: bool,
+    ) {
+        if reverse {
+            self.apply_rotating_step_y_ssf2cpu(step, omega_z);
+            self.apply_rotating_step_x_ssf2cpu(step, omega_z);
+        } else {
+            self.apply_rotating_step_x_ssf2cpu(step, omega_z);
+            self.apply_rotating_step_y_ssf2cpu(step, omega_z);
+        }
+    }
+
+    fn apply_rotating_step_x_ssf2cpu(&mut self, step: f64, omega_z: f64) {
+        let psi = &mut self.comps.c1.psi;
+        let grid = &self.grid;
+        let mass_inv = self.comps.c1.mass_inv;
+
+        ndfft_inplace_par(psi, &grid.x.fft, 0);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
+            let px = grid.x.mom[i];
+            let a = 0.5 * mass_inv * px * px + omega_z * grid.y.pos[j] * px;
+            *psi_ij *= (-step * a).exp();
+        });
+
+        ndifft_inplace_par(psi, &grid.x.fft, 0);
+    }
+
+    fn apply_rotating_step_y_ssf2cpu(&mut self, step: f64, omega_z: f64) {
+        let psi = &mut self.comps.c1.psi;
+        let grid = &self.grid;
+        let mass_inv = self.comps.c1.mass_inv;
+
+        ndfft_inplace_par(psi, &grid.y.fft, 1);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
+            let py = grid.y.mom[j];
+            let b = 0.5 * mass_inv * py * py - omega_z * grid.x.pos[i] * py;
+            *psi_ij *= (-step * b).exp();
+        });
+
+        ndifft_inplace_par(psi, &grid.y.fft, 1);
+    }
+
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -66,12 +113,16 @@ impl Condensate<System2D1C> {
 
         self.normalize_cpu()?;
 
-        let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
-        let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
-        self.build_kinetic_operator_cpu(
-            (&mut kinetic_operator_x, &mut kinetic_operator_y),
-            dt,
-        );
+        let mut kinetic_operators = self.frame.is_none().then(|| {
+            let mut operator_x = Array1::zeros(self.grid.x.mom.len());
+            let mut operator_y = Array1::zeros(self.grid.y.mom.len());
+            self.build_kinetic_operator_cpu(
+                (&mut operator_x, &mut operator_y),
+                dt,
+            );
+
+            (operator_x, operator_y)
+        });
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
@@ -92,10 +143,12 @@ impl Condensate<System2D1C> {
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_ssf2cpu(
-                &kinetic_operator_x,
-                &kinetic_operator_y,
-            );
+            if let Some((operator_x, operator_y)) = &kinetic_operators {
+                self.apply_momentum_step_ssf2cpu(operator_x, operator_y);
+            } else {
+                let omega_z = (self.frame.as_ref().unwrap().omega_z)(midpoint);
+                self.apply_rotating_step_ssf2cpu(dt, omega_z, (iter & 1) == 0);
+            }
 
             self.apply_position_step_ssf2cpu();
 
@@ -109,11 +162,16 @@ impl Condensate<System2D1C> {
 
             if residual_converged!(
                 residual_controller, dt, iter == max_iter,
+                cycle_complete: self.frame.is_none() || (iter & 1) == 0,
                 residual: self.residual_cpu(self.imaginary_time),
-                rebuild: self.build_kinetic_operator_cpu(
-                    (&mut kinetic_operator_x, &mut kinetic_operator_y),
-                    dt,
-                )
+                rebuild: if let Some((operator_x, operator_y)) =
+                    &mut kinetic_operators
+                {
+                    self.build_kinetic_operator_cpu(
+                        (operator_x, operator_y),
+                        dt,
+                    );
+                }
             ) {
                 status = ConvergenceStatus::Converged;
                 break;

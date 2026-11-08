@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dt = 1.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
-        tolerance: 1.0e-6,
+        tolerance: 1.0e-4,
         check_interval: dt,
         adaptive: true,
     });
