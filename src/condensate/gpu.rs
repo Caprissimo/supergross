@@ -27,6 +27,7 @@ pub trait SystemSpecGpu: System {
     const OBSERVABLES_SOURCE: &'static str;
     const POSITION_QUANTITIES_COUNT: usize;
     const MOMENTUM_QUANTITIES_COUNT: usize;
+    const HAS_ANGULAR_MOMENTUM: bool = false;
 }
 
 pub(crate) struct SystemGpu<S: System> {
@@ -58,6 +59,7 @@ where
     pub(crate) fn ensure_observables_kernels(&mut self) -> Result<()> {
         self.gpu.state.kernels.ensure_observables_kernels(
             &self.gpu.state.context,
+            S::HAS_ANGULAR_MOMENTUM,
             || {
                 format!(
                     "{}\n{}",

@@ -28,7 +28,7 @@ impl Condensate<System2D1C> {
         let rotation = self
             .frame
             .as_ref()
-            .map(|frame| (frame.omega_z)(time) * angular_momentum);
+            .map(|frame| (frame.omega)(time) * angular_momentum);
         let chemical_potential = (kinetic_energy
             + position.component_energy.trap
             + position.component_energy.interaction_potential)
@@ -110,24 +110,25 @@ impl Condensate<System2D1C> {
         &mut self,
         time: f64,
     ) -> Option<f64> {
-        let omega_z = (self.frame.as_ref()?.omega_z)(time);
+        let omega = (self.frame.as_ref()?.omega)(time);
         let total_energy = self.total_energy_cpu(time);
         let angular_momentum = self.angular_momentum_cpu();
-        Some(total_energy - omega_z * angular_momentum * self.norm_sqr_cpu())
+        Some(total_energy - omega * angular_momentum * self.norm_sqr_cpu())
     }
 
     pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        let chemical_potential = (0.5 * self.comps.c1.mass_inv
+        let chemical_potential = (0.5
+            * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr)
             + position.component_energy.trap
             + position.component_energy.interaction_potential)
             / position.moments.norm_sqr;
 
         if let Some(frame) = &self.frame {
-            let omega_z = (frame.omega_z)(time);
-            chemical_potential - omega_z * self.angular_momentum_cpu()
+            let omega = (frame.omega)(time);
+            chemical_potential - omega * self.angular_momentum_cpu()
         } else {
             chemical_potential
         }

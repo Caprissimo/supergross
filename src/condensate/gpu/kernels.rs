@@ -42,6 +42,7 @@ pub(crate) struct GroundStateSsf2Kernels {
 pub(crate) struct ObservablesKernels {
     pub(crate) position_quantities: CudaFunction,
     pub(crate) momentum_quantities: CudaFunction,
+    pub(crate) angular_momentum: Option<CudaFunction>,
 }
 
 pub(crate) struct Kernels {
@@ -123,6 +124,7 @@ impl Kernels {
     pub(crate) fn ensure_observables_kernels(
         &mut self,
         context: &Arc<CudaContext>,
+        angular_momentum: bool,
         source: impl FnOnce() -> String,
     ) -> Result<()> {
         if self.observables.is_none() {
@@ -133,6 +135,11 @@ impl Kernels {
                     .load_function("position_quantities")?,
                 momentum_quantities: module
                     .load_function("momentum_quantities")?,
+                angular_momentum: if angular_momentum {
+                    Some(module.load_function("angular_momentum")?)
+                } else {
+                    None
+                },
             });
         }
 

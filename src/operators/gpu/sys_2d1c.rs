@@ -6,6 +6,8 @@ use cudarc::driver::{CudaSlice, PushKernelArg};
 use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
+use crate::frame::Frame2D1C;
+use crate::grid::Grid2D;
 use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System2D1C;
 
@@ -14,36 +16,109 @@ impl SystemGpu<System2D1C> {
         &mut self,
         time: f64,
         mass_inv: f64,
-        grid_size_inv: f64,
-        size_y_pow: u32,
+        grid: &Grid2D,
+        frame: Option<&Frame2D1C>,
     ) -> Result<()> {
-        fft_z2z_into(
-            &self.comps.c1.psi,
-            &mut self.comps.workspace,
-            &self.state.stream,
-            &self.grid.fft,
-            FftDirection::Forward,
-        )?;
+        if let Some(frame) = frame {
+            let omega = (frame.omega)(time);
 
-        unsafe {
-            self.state
-                .stream
-                .launch_builder(&self.state.kernels.apply_kinetic_operator)
-                .arg(&mut self.comps.workspace)
-                .arg(&self.grid.x.mom)
-                .arg(&self.grid.y.mom)
-                .arg(&mass_inv)
-                .arg(&grid_size_inv)
-                .arg(&size_y_pow)
-                .launch(self.state.launch_config)?;
+            fft_z2z_into(
+                &mut self.comps.c1.psi,
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft_x,
+                FftDirection::Forward,
+            )?;
+
+            unsafe {
+                self.state
+                    .stream
+                    .launch_builder(&frame.kernels.apply_rotating_operator_x)
+                    .arg(&mut self.comps.workspace)
+                    .arg(&self.grid.x.mom)
+                    .arg(&self.grid.y.pos)
+                    .arg(&omega)
+                    .arg(&mass_inv)
+                    .arg(&grid.x.size_inv)
+                    .arg(&grid.y.size_pow)
+                    .launch(self.state.launch_config)?;
+            }
+
+            fft_z2z_in_place(
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft_x,
+                FftDirection::Inverse,
+            )?;
+            fft_z2z_in_place(
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft_y,
+                FftDirection::Forward,
+            )?;
+            fft_z2z_in_place(
+                &mut self.comps.c1.psi,
+                &self.state.stream,
+                &self.grid.fft_y,
+                FftDirection::Forward,
+            )?;
+
+            unsafe {
+                self.state
+                    .stream
+                    .launch_builder(&frame.kernels.add_rotating_operator_y)
+                    .arg(&mut self.comps.c1.psi)
+                    .arg(&mut self.comps.workspace)
+                    .arg(&self.grid.x.pos)
+                    .arg(&self.grid.y.mom)
+                    .arg(&omega)
+                    .arg(&mass_inv)
+                    .arg(&grid.y.size_inv)
+                    .arg(&grid.y.size_pow)
+                    .launch(self.state.launch_config)?;
+            }
+
+            fft_z2z_in_place(
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft_y,
+                FftDirection::Inverse,
+            )?;
+            fft_z2z_in_place(
+                &mut self.comps.c1.psi,
+                &self.state.stream,
+                &self.grid.fft_y,
+                FftDirection::Inverse,
+            )?;
+        } else {
+            fft_z2z_into(
+                &self.comps.c1.psi,
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft,
+                FftDirection::Forward,
+            )?;
+
+            unsafe {
+                self.state
+                    .stream
+                    .launch_builder(&self.state.kernels.apply_kinetic_operator)
+                    .arg(&mut self.comps.workspace)
+                    .arg(&self.grid.x.mom)
+                    .arg(&self.grid.y.mom)
+                    .arg(&mass_inv)
+                    .arg(&grid.grid_size_inv)
+                    .arg(&grid.y.size_pow)
+                    .launch(self.state.launch_config)?;
+            }
+
+            fft_z2z_in_place(
+                &mut self.comps.workspace,
+                &self.state.stream,
+                &self.grid.fft,
+                FftDirection::Inverse,
+            )?;
         }
-
-        fft_z2z_in_place(
-            &mut self.comps.workspace,
-            &self.state.stream,
-            &self.grid.fft,
-            FftDirection::Inverse,
-        )?;
 
         unsafe {
             self.state
@@ -56,7 +131,7 @@ impl SystemGpu<System2D1C> {
                 .arg(&self.grid.x.pos)
                 .arg(&self.grid.y.pos)
                 .arg(&time)
-                .arg(&size_y_pow)
+                .arg(&grid.y.size_pow)
                 .launch(self.state.launch_config)?;
         }
 

@@ -13,6 +13,8 @@ pub struct Grid2DGpu {
     pub(crate) x: AxisGpu,
     pub(crate) y: AxisGpu,
     pub(crate) fft: CudaFft,
+    pub(crate) fft_x: CudaFft,
+    pub(crate) fft_y: CudaFft,
 }
 
 impl Grid2DGpu {
@@ -26,6 +28,24 @@ impl Grid2DGpu {
                 size_x,
                 size_y,
                 cufftType::CUFFT_Z2Z,
+                stream.clone(),
+            )?,
+            fft_x: CudaFft::plan_many(
+                &[size_x],
+                Some(&[size_x]),
+                size_y,
+                1,
+                Some(&[size_x]),
+                size_y,
+                1,
+                cufftType::CUFFT_Z2Z,
+                size_y,
+                stream.clone(),
+            )?,
+            fft_y: CudaFft::plan_1d(
+                size_y,
+                cufftType::CUFFT_Z2Z,
+                size_x,
                 stream.clone(),
             )?,
         })

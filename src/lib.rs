@@ -1,9 +1,9 @@
 pub mod closure;
 mod components;
 mod condensate;
-mod frame;
 mod dipolar;
 mod error;
+mod frame;
 mod grid;
 mod ground_state;
 mod initialization;
@@ -16,9 +16,9 @@ mod validation;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;
-pub use frame::Frame2D1C;
 pub use dipolar::DipolarInteraction3D1C;
 pub use error::SupergrossError;
+pub use frame::Frame2D1C;
 pub use ground_state::{
     ConvergenceStatus, GroundStateMethod, ResidualConvergence,
 };

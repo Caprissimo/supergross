@@ -56,19 +56,19 @@ impl Condensate<System2D1C> {
     fn apply_rotating_step_ssf2cpu(
         &mut self,
         step: f64,
-        omega_z: f64,
+        omega: f64,
         reverse: bool,
     ) {
         if reverse {
-            self.apply_rotating_step_y_ssf2cpu(step, omega_z);
-            self.apply_rotating_step_x_ssf2cpu(step, omega_z);
+            self.apply_rotating_step_y_ssf2cpu(step, omega);
+            self.apply_rotating_step_x_ssf2cpu(step, omega);
         } else {
-            self.apply_rotating_step_x_ssf2cpu(step, omega_z);
-            self.apply_rotating_step_y_ssf2cpu(step, omega_z);
+            self.apply_rotating_step_x_ssf2cpu(step, omega);
+            self.apply_rotating_step_y_ssf2cpu(step, omega);
         }
     }
 
-    fn apply_rotating_step_x_ssf2cpu(&mut self, step: f64, omega_z: f64) {
+    fn apply_rotating_step_x_ssf2cpu(&mut self, step: f64, omega: f64) {
         let psi = &mut self.comps.c1.psi;
         let grid = &self.grid;
         let mass_inv = self.comps.c1.mass_inv;
@@ -77,14 +77,14 @@ impl Condensate<System2D1C> {
 
         Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
             let px = grid.x.mom[i];
-            let a = 0.5 * mass_inv * px * px + omega_z * grid.y.pos[j] * px;
+            let a = 0.5 * mass_inv * px * px + omega * grid.y.pos[j] * px;
             *psi_ij *= (-step * a).exp();
         });
 
         ndifft_inplace_par(psi, &grid.x.fft, 0);
     }
 
-    fn apply_rotating_step_y_ssf2cpu(&mut self, step: f64, omega_z: f64) {
+    fn apply_rotating_step_y_ssf2cpu(&mut self, step: f64, omega: f64) {
         let psi = &mut self.comps.c1.psi;
         let grid = &self.grid;
         let mass_inv = self.comps.c1.mass_inv;
@@ -93,7 +93,7 @@ impl Condensate<System2D1C> {
 
         Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
             let py = grid.y.mom[j];
-            let b = 0.5 * mass_inv * py * py - omega_z * grid.x.pos[i] * py;
+            let b = 0.5 * mass_inv * py * py - omega * grid.x.pos[i] * py;
             *psi_ij *= (-step * b).exp();
         });
 
@@ -146,8 +146,8 @@ impl Condensate<System2D1C> {
             if let Some((operator_x, operator_y)) = &kinetic_operators {
                 self.apply_momentum_step_ssf2cpu(operator_x, operator_y);
             } else {
-                let omega_z = (self.frame.as_ref().unwrap().omega_z)(midpoint);
-                self.apply_rotating_step_ssf2cpu(dt, omega_z, (iter & 1) == 0);
+                let omega = (self.frame.as_ref().unwrap().omega)(midpoint);
+                self.apply_rotating_step_ssf2cpu(dt, omega, (iter & 1) == 0);
             }
 
             self.apply_position_step_ssf2cpu();

@@ -32,6 +32,7 @@ impl SystemSpecGpu for System2D1C {
     ));
     const POSITION_QUANTITIES_COUNT: usize = 8;
     const MOMENTUM_QUANTITIES_COUNT: usize = 5;
+    const HAS_ANGULAR_MOMENTUM: bool = true;
 }
 
 impl SystemGpu<System2D1C> {

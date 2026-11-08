@@ -6,8 +6,8 @@ use ndarray::{Ix1, Ix2, Ix3};
 use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
 use crate::components::{OneComponentGpu, TwoComponentsGpu};
-use crate::frame::Frame2D1C;
 use crate::dipolar::DipolarInteraction3D1C;
+use crate::frame::Frame2D1C;
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};

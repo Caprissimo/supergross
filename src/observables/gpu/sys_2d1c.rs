@@ -1,8 +1,10 @@
+use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::condensate::Condensate;
 use crate::condensate::gpu::SystemSpecGpu;
 use crate::error::Result;
+use crate::numerics::fft_z2z_into;
 use crate::system::System2D1C;
 
 use super::super::Observables2D1C;
@@ -32,9 +34,17 @@ impl Condensate<System2D1C> {
             0.5 * self.comps.c1.mass_inv * (momentum.px_sqr + momentum.py_sqr);
         let total_energy =
             kinetic_energy + position.trap + position.interaction_energy;
+        let angular_momentum = self.angular_momentum_gpu()?;
+        let rotation = self
+            .frame
+            .as_ref()
+            .map(|frame| (frame.omega)(time) * angular_momentum);
         let chemical_potential =
             (kinetic_energy + position.trap + position.interaction_potential)
-                / position.norm_sqr;
+                / position.norm_sqr
+                - rotation.unwrap_or(0.0);
+        let total_energy_rotating = rotation
+            .map(|rotation| total_energy - rotation * position.norm_sqr);
         let residual = self.residual_gpu(time)?;
 
         Ok(Observables2D1C {
@@ -42,9 +52,9 @@ impl Condensate<System2D1C> {
             trap_energy: position.trap,
             interaction_energy: position.interaction_energy,
             total_energy,
-            total_energy_rotating: None,
+            total_energy_rotating,
             chemical_potential,
-            angular_momentum: self.angular_momentum_gpu()?,
+            angular_momentum,
             position_axes: (
                 position.x / position.norm_sqr,
                 position.y / position.norm_sqr,
@@ -101,25 +111,103 @@ impl Condensate<System2D1C> {
 
     pub(crate) fn total_energy_rotating_gpu(
         &mut self,
-        _time: f64,
+        time: f64,
     ) -> Result<Option<f64>> {
-        Ok(None)
+        let Some(frame) = &self.frame else {
+            return Ok(None);
+        };
+        let omega = (frame.omega)(time);
+        let total_energy = self.total_energy_gpu(time)?;
+        let angular_momentum = self.angular_momentum_gpu()?;
+        Ok(Some(
+            total_energy - omega * angular_momentum * self.norm_sqr_gpu()?,
+        ))
     }
 
     pub(crate) fn chemical_potential_gpu(&mut self, time: f64) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
-        Ok(
-            (0.5 * self.comps.c1.mass_inv
-                * (momentum.px_sqr + momentum.py_sqr)
-                + position.trap
-                + position.interaction_potential)
-                / position.norm_sqr,
-        )
+        let chemical_potential = (0.5
+            * self.comps.c1.mass_inv
+            * (momentum.px_sqr + momentum.py_sqr)
+            + position.trap
+            + position.interaction_potential)
+            / position.norm_sqr;
+
+        if let Some(frame) = &self.frame {
+            let omega = (frame.omega)(time);
+            Ok(chemical_potential - omega * self.angular_momentum_gpu()?)
+        } else {
+            Ok(chemical_potential)
+        }
     }
 
     pub(crate) fn angular_momentum_gpu(&mut self) -> Result<f64> {
-        Ok(0.0)
+        let norm_sqr = self.norm_sqr_gpu()?;
+        let psi = &self.gpu.comps.c1.psi;
+        let fft_workspace = &mut self.gpu.comps.workspace;
+        let grid = &self.grid;
+        let grid_gpu = &self.gpu.grid;
+        let state = &mut self.gpu.state;
+        let kernel = state
+            .kernels
+            .observables
+            .as_ref()
+            .unwrap()
+            .angular_momentum
+            .as_ref()
+            .unwrap();
+        let reduce_sums = &state.kernels.general.reduce_sums;
+        let grid_size = grid.grid_size as u32;
+        let stream = &state.stream;
+        let workspace = &mut state.reduction_workspace;
+        let config = workspace.launch_config;
+
+        let mut angular_momentum = 0.0;
+        for (fft, r, p, momentum_x, weight) in [
+            (
+                &grid_gpu.fft_y,
+                &grid_gpu.x.pos,
+                &grid_gpu.y.mom,
+                false,
+                grid.dxdy * grid.y.size_inv,
+            ),
+            (
+                &grid_gpu.fft_x,
+                &grid_gpu.y.pos,
+                &grid_gpu.x.mom,
+                true,
+                -grid.dxdy * grid.x.size_inv,
+            ),
+        ] {
+            fft_z2z_into(
+                psi,
+                fft_workspace,
+                stream,
+                fft,
+                FftDirection::Forward,
+            )?;
+
+            unsafe {
+                let mut partials = workspace.partials_mut(1);
+                stream
+                    .launch_builder(kernel)
+                    .arg(&*fft_workspace)
+                    .arg(r)
+                    .arg(p)
+                    .arg(&mut partials)
+                    .arg(&grid_size)
+                    .arg(&grid.y.size_pow)
+                    .arg(&momentum_x)
+                    .launch(config)?;
+            }
+
+            let [contribution] =
+                workspace.reduce::<1>(reduce_sums, weight, stream)?;
+            angular_momentum += contribution;
+        }
+
+        Ok(angular_momentum / norm_sqr)
     }
 
     pub(crate) fn position_axes_gpu(&mut self) -> Result<(f64, f64)> {
@@ -173,8 +261,8 @@ impl Condensate<System2D1C> {
         self.gpu.apply_gp_operator(
             time,
             self.comps.c1.mass_inv,
-            self.grid.grid_size_inv,
-            self.grid.y.size_pow,
+            &self.grid,
+            self.frame.as_ref(),
         )?;
 
         compute_residual_gpu(

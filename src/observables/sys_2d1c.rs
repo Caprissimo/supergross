@@ -48,10 +48,7 @@ impl fmt::Display for Observables2D1C {
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
             ),
-            (
-                "Angular momentum:",
-                Value::Scalar(self.angular_momentum),
-            ),
+            ("Angular momentum:", Value::Scalar(self.angular_momentum)),
             ("Position axes:", Value::Pair(self.position_axes)),
             (
                 "Position squared axes:",
