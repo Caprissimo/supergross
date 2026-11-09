@@ -1,6 +1,7 @@
 const HISTORY_SIZE: usize = 32;
-const MAX_RELATIVE_VARIATION: f64 = 1.0e-3;
 const STEP_REDUCTION_FACTOR: f64 = 0.5;
+const MAX_RELATIVE_VARIATION: f64 = 1.0e-7;
+const FLOOR_MARGIN: f64 = 1.25;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ResidualConvergence {
@@ -23,6 +24,7 @@ pub(crate) struct ResidualController {
     history: [f64; HISTORY_SIZE],
     history_len: usize,
     history_index: usize,
+    estimated_floor: f64,
 }
 
 impl ResidualController {
@@ -35,6 +37,7 @@ impl ResidualController {
             history: [0.0; HISTORY_SIZE],
             history_len: 0,
             history_index: 0,
+            estimated_floor: 0.0,
         }
     }
 
@@ -75,22 +78,27 @@ impl ResidualController {
         self.history_index = (self.history_index + 1) % HISTORY_SIZE;
         self.history_len = (self.history_len + 1).min(HISTORY_SIZE);
 
-        if self.history_len < HISTORY_SIZE {
+        let plateau = if self.history_len == HISTORY_SIZE {
+            let (min, max) = self
+                .history
+                .iter()
+                .fold((residual, residual), |(min, max), &value| {
+                    (min.min(value), max.max(value))
+                });
+            (max - min) / max < MAX_RELATIVE_VARIATION
+        } else {
+            false
+        };
+
+        let floor_reached = residual <= FLOOR_MARGIN * self.estimated_floor;
+        if !plateau && !floor_reached {
             return ResidualDecision::Continue;
         }
 
-        let (min, max) = self
-            .history
-            .iter()
-            .fold((residual, residual), |(min, max), &value| {
-                (min.min(value), max.max(value))
-            });
-        let relative_variation = (max - min) / max;
-
-        if relative_variation >= MAX_RELATIVE_VARIATION {
-            return ResidualDecision::Continue;
+        if plateau {
+            self.estimated_floor = residual;
         }
-
+        self.estimated_floor *= STEP_REDUCTION_FACTOR * STEP_REDUCTION_FACTOR;
         self.elapsed_since_check = 0.0;
         self.history_len = 0;
         self.history_index = 0;
