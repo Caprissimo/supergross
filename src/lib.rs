@@ -11,6 +11,8 @@ mod monitor;
 mod numerics;
 mod observables;
 mod operators;
+#[cfg(feature = "plot")]
+mod plot;
 mod system;
 mod validation;
 

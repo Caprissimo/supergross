@@ -1,0 +1,135 @@
+use std::path::Path;
+
+use ndarray::{ArrayView, ArrayView1, Dimension};
+use num_complex::Complex;
+use plotters::coord::ranged1d::{DefaultFormatting, KeyPointHint};
+use plotters::coord::types::RangedCoordf64;
+use plotters::prelude::*;
+
+use super::style;
+use crate::error::{Result, SupergrossError};
+
+pub(super) fn plot_error(error: impl std::fmt::Display) -> SupergrossError {
+    SupergrossError::Plot(error.to_string())
+}
+
+pub(super) fn validate_png_path(path: &Path) -> Result<()> {
+    if path.extension().and_then(|ext| ext.to_str()) != Some("png") {
+        return Err(SupergrossError::InvalidArgument {
+            name: "path",
+            reason: "must have a .png extension",
+        });
+    }
+
+    Ok(())
+}
+
+pub(super) fn nearest_grid_index(
+    name: &'static str,
+    position: f64,
+    coordinates: ArrayView1<'_, f64>,
+) -> Result<usize> {
+    if !position.is_finite() {
+        return Err(SupergrossError::InvalidArgument {
+            name,
+            reason: "must be finite",
+        });
+    }
+    let last = coordinates.len() - 1;
+    if !(coordinates[0]..=coordinates[last]).contains(&position) {
+        return Err(SupergrossError::InvalidArgument {
+            name,
+            reason: "must be within the sampled grid coordinates",
+        });
+    }
+    let spacing = coordinates[1] - coordinates[0];
+    let index = ((position - coordinates[0]) / spacing).round() as usize;
+
+    Ok(index.min(last))
+}
+
+pub(super) fn density_maxima<D: Dimension, const N: usize>(
+    components: &[ArrayView<'_, Complex<f64>, D>; N],
+) -> Result<[f64; N]> {
+    let mut maxima = [0.0_f64; N];
+    for (psi, maximum) in components.iter().zip(&mut maxima) {
+        for value in psi {
+            let density = value.norm_sqr();
+            *maximum = maximum.max(density);
+        }
+        if *maximum == 0.0 {
+            *maximum = 1.0;
+        }
+    }
+
+    Ok(maxima)
+}
+
+pub(super) struct FixedAxis<const N: usize> {
+    range: RangedCoordf64,
+    ticks: [f64; N],
+}
+
+impl<const N: usize> FixedAxis<N> {
+    pub(super) fn new(range: std::ops::Range<f64>, ticks: [f64; N]) -> Self {
+        Self {
+            range: range.into(),
+            ticks,
+        }
+    }
+}
+
+impl FixedAxis<5> {
+    pub(super) fn spatial(min: f64, max: f64) -> Self {
+        let extent = style::SPATIAL_TICK_INSET * min.abs().min(max.abs());
+        Self::new(
+            min..max,
+            style::SPATIAL_TICKS.map(|fraction| fraction * extent),
+        )
+    }
+}
+
+impl<const N: usize> Ranged for FixedAxis<N> {
+    type ValueType = f64;
+    type FormatOption = DefaultFormatting;
+
+    fn range(&self) -> std::ops::Range<f64> {
+        self.range.range()
+    }
+
+    fn map(&self, value: &f64, limit: (i32, i32)) -> i32 {
+        self.range.map(value, limit)
+    }
+
+    fn key_points<Hint: KeyPointHint>(&self, _hint: Hint) -> Vec<f64> {
+        self.ticks.to_vec()
+    }
+}
+
+pub(super) fn tick_label(value: &f64, digits: usize) -> String {
+    if *value == 0.0 {
+        "0.0".into()
+    } else if (style::FIXED_NOTATION_MIN..style::FIXED_NOTATION_MAX)
+        .contains(&value.abs())
+    {
+        let decimals = (digits as f64 - 1.0 - value.abs().log10().floor())
+            .max(0.0) as usize;
+        format!("{value:.decimals$}")
+    } else {
+        let decimals = digits - 1;
+        format!("{value:.decimals$e}")
+    }
+}
+
+pub(super) fn draw_frame<DB: DrawingBackend, CT: CoordTranslate>(
+    area: &DrawingArea<DB, CT>,
+    style: ShapeStyle,
+) -> Result<()> {
+    let (width, height) = area.dim_in_pixel();
+    area.strip_coord_spec()
+        .draw(&Rectangle::new(
+            [(0, 0), (width as i32 - 1, height as i32 - 1)],
+            style,
+        ))
+        .map_err(plot_error)
+}

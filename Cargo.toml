@@ -8,8 +8,9 @@ license = "GPL-3.0-or-later"
 members = ["supergross-macros"]
 
 [features]
-default = ["cuda"]
+default = ["cuda", "plot"]
 cuda = ["dep:cudarc"]
+plot = ["dep:plotters"]
 
 [dependencies]
 supergross-macros = { path = "supergross-macros" }
@@ -20,6 +21,10 @@ cudarc = { version = "0.19",
 ndarray = { version = "0.17", features = ["rayon"] }
 ndrustfft = "0.6"
 num-complex = "0.4"
+plotters = { version = "0.3", default-features = false,
+             features = ["bitmap_backend", "bitmap_encoder", "colormaps",
+                         "full_palette", "ab_glyph"],
+             optional = true }
 rayon = "1.12"
 thiserror = "2"
 

@@ -4,6 +4,9 @@ pub type Result<T> = std::result::Result<T, SupergrossError>;
 
 #[derive(Debug, Error)]
 pub enum SupergrossError {
+    #[cfg(feature = "plot")]
+    #[error("plotting failed: {0}")]
+    Plot(String),
     #[cfg(feature = "cuda")]
     #[error("cuBLAS error: {0}")]
     CuBlas(#[from] cudarc::cublas::result::CublasError),
