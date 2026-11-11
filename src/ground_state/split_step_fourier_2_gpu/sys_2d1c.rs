@@ -16,43 +16,36 @@ impl Condensate<System2D1C> {
         step: f64,
         time: f64,
     ) -> Result<()> {
-        let psi = &mut self.gpu.comps.c1.psi;
-        let workspace = &mut self.gpu.comps.workspace;
-        let x = &self.gpu.grid.x.pos;
-        let y = &self.gpu.grid.y.pos;
-        let size_y_pow = self.grid.y.size_pow;
-        let state = &self.gpu.state;
-        let stream = &state.stream;
-        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
-        let kernel = &kernels.build_and_apply_position_step;
-        let config = state.launch_config;
+        let kernels =
+            self.gpu.state.kernels.ground_state_ssf2.as_ref().unwrap();
 
         unsafe {
-            stream
-                .launch_builder(kernel)
-                .arg(psi)
-                .arg(workspace)
-                .arg(x)
-                .arg(y)
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.build_and_apply_position_step)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.workspace)
+                .arg(&self.gpu.grid.x.pos)
+                .arg(&self.gpu.grid.y.pos)
                 .arg(&step)
                 .arg(&time)
-                .arg(&size_y_pow)
-                .launch(config)?;
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
         }
 
         Ok(())
     }
 
     fn apply_position_step_ssf2gpu(&mut self) -> Result<()> {
-        let state = &self.gpu.state;
-
         unsafe {
-            state
+            self.gpu
+                .state
                 .stream
-                .launch_builder(&state.kernels.apply_position_step)
+                .launch_builder(&self.gpu.state.kernels.apply_position_step)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&self.gpu.comps.workspace)
-                .launch(state.launch_config)?;
+                .launch(self.gpu.state.launch_config)?;
         }
 
         Ok(())
@@ -63,28 +56,34 @@ impl Condensate<System2D1C> {
         operator_x: &CudaSlice<f64>,
         operator_y: &CudaSlice<f64>,
     ) -> Result<()> {
-        let psi = &mut self.gpu.comps.c1.psi;
-        let size_y_pow = self.grid.y.size_pow;
-        let fft = &self.gpu.grid.fft;
-        let state = &self.gpu.state;
-        let stream = &state.stream;
-        let kernels = state.kernels.ground_state_ssf2.as_ref().unwrap();
-        let kernel = &kernels.apply_momentum_step;
-        let config = state.launch_config;
+        let kernels =
+            self.gpu.state.kernels.ground_state_ssf2.as_ref().unwrap();
 
-        fft_z2z_in_place(psi, stream, fft, FftDirection::Forward)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft,
+            FftDirection::Forward,
+        )?;
 
         unsafe {
-            stream
-                .launch_builder(kernel)
-                .arg(&mut *psi)
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.apply_momentum_step)
+                .arg(&mut self.gpu.comps.c1.psi)
                 .arg(operator_x)
                 .arg(operator_y)
-                .arg(&size_y_pow)
-                .launch(config)?;
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(psi, stream, fft, FftDirection::Inverse)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft,
+            FftDirection::Inverse,
+        )?;
 
         Ok(())
     }
@@ -111,31 +110,37 @@ impl Condensate<System2D1C> {
         step: f64,
         omega: f64,
     ) -> Result<()> {
-        let psi = &mut self.gpu.comps.c1.psi;
-        let grid = &self.grid;
-        let grid_gpu = &self.gpu.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-        let frame = self.frame.as_ref().unwrap();
-        let state = &self.gpu.state;
-        let stream = &state.stream;
+        let kernels = &self.frame.as_ref().unwrap().kernels;
 
-        fft_z2z_in_place(psi, stream, &grid_gpu.fft_x, FftDirection::Forward)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Forward,
+        )?;
 
         unsafe {
-            stream
-                .launch_builder(&frame.kernels.apply_rotating_step_x)
-                .arg(&mut *psi)
-                .arg(&grid_gpu.x.mom)
-                .arg(&grid_gpu.y.pos)
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.apply_rotating_step_x)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&self.gpu.grid.x.mom)
+                .arg(&self.gpu.grid.y.pos)
                 .arg(&step)
                 .arg(&omega)
-                .arg(&mass_inv)
-                .arg(&grid.x.size_inv)
-                .arg(&grid.y.size_pow)
-                .launch(state.launch_config)?;
+                .arg(&self.comps.c1.mass_inv)
+                .arg(&self.grid.x.size_inv)
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(psi, stream, &grid_gpu.fft_x, FftDirection::Inverse)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Inverse,
+        )?;
 
         Ok(())
     }
@@ -145,31 +150,37 @@ impl Condensate<System2D1C> {
         step: f64,
         omega: f64,
     ) -> Result<()> {
-        let psi = &mut self.gpu.comps.c1.psi;
-        let grid = &self.grid;
-        let grid_gpu = &self.gpu.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-        let frame = self.frame.as_ref().unwrap();
-        let state = &self.gpu.state;
-        let stream = &state.stream;
+        let kernels = &self.frame.as_ref().unwrap().kernels;
 
-        fft_z2z_in_place(psi, stream, &grid_gpu.fft_y, FftDirection::Forward)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Forward,
+        )?;
 
         unsafe {
-            stream
-                .launch_builder(&frame.kernels.apply_rotating_step_y)
-                .arg(&mut *psi)
-                .arg(&grid_gpu.x.pos)
-                .arg(&grid_gpu.y.mom)
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.apply_rotating_step_y)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&self.gpu.grid.x.pos)
+                .arg(&self.gpu.grid.y.mom)
                 .arg(&step)
                 .arg(&omega)
-                .arg(&mass_inv)
-                .arg(&grid.y.size_inv)
-                .arg(&grid.y.size_pow)
-                .launch(state.launch_config)?;
+                .arg(&self.comps.c1.mass_inv)
+                .arg(&self.grid.y.size_inv)
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(psi, stream, &grid_gpu.fft_y, FftDirection::Inverse)?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Inverse,
+        )?;
 
         Ok(())
     }

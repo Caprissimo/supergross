@@ -1,6 +1,6 @@
 const HISTORY_SIZE: usize = 32;
 const STEP_REDUCTION_FACTOR: f64 = 0.5;
-const MAX_RELATIVE_VARIATION: f64 = 1.0e-7;
+const MAX_RELATIVE_VARIATION: f64 = 1.0e-8;
 const FLOOR_MARGIN: f64 = 1.25;
 
 #[derive(Debug, Clone, Copy)]
