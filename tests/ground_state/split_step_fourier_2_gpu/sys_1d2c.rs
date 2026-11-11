@@ -1,0 +1,78 @@
+use approx::assert_relative_eq;
+
+use supergross::{
+    ComponentId, Condensate, GroundStateMethod, ResidualConvergence,
+    System1D2C, closure,
+};
+
+#[test]
+fn mf() {
+    let mut condensate =
+        Condensate::<System1D2C>::new(7, 16.0, (1.0, 1.0), (1.0, 1.0)).unwrap();
+    condensate.set_trap(ComponentId::First, closure!(|x, _t| 0.5 * x * x));
+    condensate.set_trap(ComponentId::Second, closure!(|x, _t| 0.5 * x * x));
+
+    let g11 = 6.0;
+    let g22 = 6.0;
+    let g12 = 6.5484;
+    condensate.set_interaction_potential(
+        ComponentId::First,
+        closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
+    );
+    condensate.set_interaction_potential(
+        ComponentId::Second,
+        closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
+    );
+    condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
+        0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
+    }));
+
+    condensate
+        .initialize_psi(
+            ComponentId::First,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
+        .unwrap();
+    condensate
+        .initialize_psi(
+            ComponentId::Second,
+            closure!(|x| (-0.5 * 0.4 * x * x).exp()),
+        )
+        .unwrap();
+
+    let dt = 1.0e-2;
+    let max_iter = 1000;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Gpu {
+        dt,
+        max_iter,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    condensate.ground_state().unwrap();
+
+    let chemical_potential1 = condensate
+        .chemical_potential(ComponentId::First, 0.0)
+        .unwrap();
+    let chemical_potential2 = condensate
+        .chemical_potential(ComponentId::Second, 0.0)
+        .unwrap();
+
+    // arXiv:0904.3131
+    let chemical_potential_reference = 3.596560;
+
+    assert_relative_eq!(
+        chemical_potential1,
+        chemical_potential_reference,
+        max_relative = 1.0e-5
+    );
+    assert_relative_eq!(
+        chemical_potential2,
+        chemical_potential_reference,
+        max_relative = 1.0e-5
+    );
+}
