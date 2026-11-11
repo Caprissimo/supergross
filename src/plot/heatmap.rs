@@ -40,21 +40,23 @@ pub(super) fn plot_heatmap<const N: usize>(
     let pixels = |size: f64| (size * layout_scale).round() as u32;
     let label_size = style::TICK_FONT_SIZE * layout_scale;
     let font = (style::FONT_FAMILY, label_size).into_font();
-    let mut colorbar_label_width = pixels(style::COLORBAR_LABEL_AREA);
+    let mut colorbar_label_width = pixels(style::HEATMAP_COLORBAR_LABEL_AREA);
     for maximum in maxima {
-        for value in style::DENSITY_TICKS.map(|fraction| fraction * maximum) {
+        for value in style::HEATMAP_COLORBAR_TICK_FRACTIONS
+            .map(|fraction| fraction * maximum)
+        {
             let (width, _) = font
-                .box_size(&tick_label(&value, style::LABEL_DIGITS))
+                .box_size(&tick_label(&value, style::LABEL_SIGNIFICANT_DIGITS))
                 .map_err(plot_error)?;
             colorbar_label_width =
                 colorbar_label_width.max(width + pixels(style::LABEL_PADDING));
         }
     }
-    let y_digits =
-        style::LABEL_DIGITS.max((y.len() as f64).log10().ceil() as usize + 1);
+    let y_digits = style::LABEL_SIGNIFICANT_DIGITS
+        .max((y.len() as f64).log10().ceil() as usize + 1);
     let mut y_label_width = pixels(style::Y_LABEL_AREA);
-    for value in
-        FixedAxis::spatial(ymin, ymax).key_points(style::SPATIAL_TICKS.len())
+    for value in FixedAxis::spatial(ymin, ymax)
+        .key_points(style::SPATIAL_TICK_FRACTIONS.len())
     {
         let (width, _) = font
             .box_size(&tick_label(&value, y_digits))
@@ -65,9 +67,9 @@ pub(super) fn plot_heatmap<const N: usize>(
     let size = (
         width
             + map_padding
-            + (pixels(style::COLORBAR_WIDTH)
-                + pixels(style::COLORBAR_MARGIN_LEFT)
-                + pixels(style::COLORBAR_MARGIN_RIGHT))
+            + (pixels(style::HEATMAP_COLORBAR_WIDTH)
+                + pixels(style::HEATMAP_COLORBAR_MARGIN_LEFT)
+                + pixels(style::HEATMAP_COLORBAR_MARGIN_RIGHT))
             + colorbar_label_width,
         height + pixels(style::MARGIN_TOP) + pixels(style::X_LABEL_AREA),
     );
@@ -114,17 +116,17 @@ fn draw_heatmap<DB: DrawingBackend>(
     let label_size = style::TICK_FONT_SIZE * layout_scale;
     let title_size = style::TITLE_FONT_SIZE * layout_scale;
     let axis_style = style::AXIS_COLOR.stroke_width(pixels(style::AXIS_WIDTH));
-    let x_digits =
-        style::LABEL_DIGITS.max((x.len() as f64).log10().ceil() as usize + 1);
-    let y_digits =
-        style::LABEL_DIGITS.max((y.len() as f64).log10().ceil() as usize + 1);
+    let x_digits = style::LABEL_SIGNIFICANT_DIGITS
+        .max((x.len() as f64).log10().ceil() as usize + 1);
+    let y_digits = style::LABEL_SIGNIFICANT_DIGITS
+        .max((y.len() as f64).log10().ceil() as usize + 1);
     let colormap = DerivedColorMap::new(style::HEATMAP_COLORS);
     let (width, _) = area.dim_in_pixel();
     let (map, bar) = area.split_horizontally(
         width
-            - (pixels(style::COLORBAR_WIDTH)
-                + pixels(style::COLORBAR_MARGIN_LEFT)
-                + pixels(style::COLORBAR_MARGIN_RIGHT))
+            - (pixels(style::HEATMAP_COLORBAR_WIDTH)
+                + pixels(style::HEATMAP_COLORBAR_MARGIN_LEFT)
+                + pixels(style::HEATMAP_COLORBAR_MARGIN_RIGHT))
             - colorbar_label_width,
     );
 
@@ -171,17 +173,17 @@ fn draw_heatmap<DB: DrawingBackend>(
         .draw()
         .map_err(plot_error)?;
 
-    let samples = style::COLORBAR_SAMPLES;
+    let samples = style::HEATMAP_COLORBAR_SAMPLES;
     let mut colorbar = ChartBuilder::on(&bar)
-        .margin_left(pixels(style::COLORBAR_MARGIN_LEFT))
-        .margin_right(pixels(style::COLORBAR_MARGIN_RIGHT))
+        .margin_left(pixels(style::HEATMAP_COLORBAR_MARGIN_LEFT))
+        .margin_right(pixels(style::HEATMAP_COLORBAR_MARGIN_RIGHT))
         .margin_top(pixels(style::MARGIN_TOP))
         .x_label_area_size(pixels(style::X_LABEL_AREA))
         .right_y_label_area_size(colorbar_label_width)
         .build_cartesian_2d(
             0.0..1.0,
             (0..samples).with_key_points(
-                style::DENSITY_TICKS
+                style::HEATMAP_COLORBAR_TICK_FRACTIONS
                     .map(|fraction| (fraction * samples as f64).round() as i32)
                     .to_vec(),
             ),
@@ -212,7 +214,7 @@ fn draw_heatmap<DB: DrawingBackend>(
         .y_label_formatter(&|value| {
             tick_label(
                 &(*value as f64 / samples as f64 * maximum),
-                style::LABEL_DIGITS,
+                style::LABEL_SIGNIFICANT_DIGITS,
             )
         })
         .set_tick_mark_size(

@@ -31,6 +31,8 @@ pub use observables::{
     Observables, Observables1D1C, Observables1D2C, Observables2D1C,
     Observables2D2C, Observables3D1C, Observables3D2C, ObservablesBackend,
 };
+#[cfg(feature = "plot")]
+pub use plot::AxisScale;
 pub use system::{
     System1D1C, System1D2C, System2D1C, System2D2C, System3D1C, System3D2C,
 };

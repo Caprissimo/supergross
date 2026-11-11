@@ -9,7 +9,7 @@ impl Condensate<System1D1C> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
 
-        super::curve::plot_curve(
+        super::curve::plot_density_curve(
             path.as_ref(),
             ("x", self.grid.x.pos.view()),
             [self.comps.c1.psi.view()],

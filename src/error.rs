@@ -28,6 +28,9 @@ pub enum SupergrossError {
         name: &'static str,
         reason: &'static str,
     },
+    #[cfg(feature = "plot")]
+    #[error("no monitor records are available")]
+    NoMonitorRecords,
     #[error("normalization failed: {reason}")]
     NormalizationFailed { reason: &'static str },
     #[error("residual computation failed: {reason}")]

@@ -67,6 +67,7 @@ pub(super) fn density_maxima<D: Dimension, const N: usize>(
 
 pub(super) struct FixedAxis<const N: usize> {
     range: RangedCoordf64,
+    log_range: Option<RangedCoordf64>,
     ticks: [f64; N],
 }
 
@@ -74,7 +75,19 @@ impl<const N: usize> FixedAxis<N> {
     pub(super) fn new(range: std::ops::Range<f64>, ticks: [f64; N]) -> Self {
         Self {
             range: range.into(),
+            log_range: None,
             ticks,
+        }
+    }
+
+    pub(super) fn logarithmic(
+        range: std::ops::Range<f64>,
+        ticks: [f64; N],
+    ) -> Self {
+        let log_range = Some((range.start.ln()..range.end.ln()).into());
+        Self {
+            log_range,
+            ..Self::new(range, ticks)
         }
     }
 }
@@ -84,7 +97,7 @@ impl FixedAxis<5> {
         let extent = style::SPATIAL_TICK_INSET * min.abs().min(max.abs());
         Self::new(
             min..max,
-            style::SPATIAL_TICKS.map(|fraction| fraction * extent),
+            style::SPATIAL_TICK_FRACTIONS.map(|fraction| fraction * extent),
         )
     }
 }
@@ -98,7 +111,10 @@ impl<const N: usize> Ranged for FixedAxis<N> {
     }
 
     fn map(&self, value: &f64, limit: (i32, i32)) -> i32 {
-        self.range.map(value, limit)
+        match &self.log_range {
+            Some(range) => range.map(&value.ln(), limit),
+            None => self.range.map(value, limit),
+        }
     }
 
     fn key_points<Hint: KeyPointHint>(&self, _hint: Hint) -> Vec<f64> {
@@ -109,7 +125,7 @@ impl<const N: usize> Ranged for FixedAxis<N> {
 pub(super) fn tick_label(value: &f64, digits: usize) -> String {
     if *value == 0.0 {
         "0.0".into()
-    } else if (style::FIXED_NOTATION_MIN..style::FIXED_NOTATION_MAX)
+    } else if (style::LABEL_FIXED_NOTATION_MIN..style::LABEL_FIXED_NOTATION_MAX)
         .contains(&value.abs())
     {
         let decimals = (digits as f64 - 1.0 - value.abs().log10().floor())
