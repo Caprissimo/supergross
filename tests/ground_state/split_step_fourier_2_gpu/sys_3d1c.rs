@@ -21,7 +21,7 @@ fn mf() {
         }))
         .unwrap();
 
-    let dt = 1.0e-2;
+    let dt = 2.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -38,7 +38,7 @@ fn mf() {
 
     let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
-    // arXiv:0904.3131
+    // arXiv:0904.3131, Table 2
     let chemical_potential_reference = 2.065018;
 
     assert_relative_eq!(
@@ -68,7 +68,7 @@ fn mf_ddi() {
         }))
         .unwrap();
 
-    let dt = 1.0e-2;
+    let dt = 2.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-4,
@@ -85,7 +85,7 @@ fn mf_ddi() {
 
     let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
-    // arXiv:1506.03283
+    // arXiv:1506.03283, Table 3
     let chemical_potential_reference = 1.1911;
 
     assert_relative_eq!(

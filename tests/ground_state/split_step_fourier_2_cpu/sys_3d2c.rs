@@ -51,7 +51,7 @@ fn mf() {
         )
         .unwrap();
 
-    let dt = 1.0e-2;
+    let dt = 2.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -73,6 +73,7 @@ fn mf() {
         .chemical_potential(ComponentId::Second, 0.0)
         .unwrap();
 
+    // arXiv:0904.3131, Table 2
     let chemical_potential_reference = 2.065018;
 
     assert_relative_eq!(

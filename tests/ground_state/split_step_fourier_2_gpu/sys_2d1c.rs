@@ -1,4 +1,5 @@
 use approx::assert_relative_eq;
+use num_complex::Complex;
 
 use supergross::{
     Condensate, GroundStateMethod, ResidualConvergence, System2D1C, closure,
@@ -17,7 +18,7 @@ fn mf() {
         .initialize_psi(closure!(|(x, y)| (-0.5 * 0.4 * (x * x + y * y)).exp()))
         .unwrap();
 
-    let dt = 1.0e-2;
+    let dt = 2.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -34,7 +35,7 @@ fn mf() {
 
     let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
-    // arXiv:0904.3131
+    // arXiv:0904.3131, Table 5
     let chemical_potential_reference = 2.255840;
 
     assert_relative_eq!(
@@ -42,4 +43,46 @@ fn mf() {
         chemical_potential_reference,
         max_relative = 1.0e-5
     );
+}
+
+#[test]
+fn mf_rot() {
+    let mut condensate =
+        Condensate::<System2D1C>::new((7, 7), (20.0, 20.0), 1.0, 1.0).unwrap();
+    condensate.set_trap(closure!(|(x, y), _t| 0.5 * (x * x + y * y)));
+    let g = 500.0;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate
+        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+    condensate
+        .initialize_psi(closure!(|(x, y)| {
+            let omega = 0.4;
+            let gaussian = (-0.5 * omega * (x * x + y * y)).exp();
+            let scale = omega.sqrt();
+            Complex::new(gaussian * (1.0 + scale * x), gaussian * scale * y)
+        }))
+        .unwrap();
+    condensate.set_rotating_frame(|_t| 0.4).unwrap();
+
+    let dt = 2.0e-2;
+    let max_iter = 20000;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Gpu {
+        dt,
+        max_iter,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    condensate.ground_state().unwrap();
+
+    let energy = condensate.total_energy_rotating(0.0).unwrap().unwrap();
+
+    // arXiv:1703.07693, Section 8.1
+    let energy_reference = 8.36059;
+
+    assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
 }

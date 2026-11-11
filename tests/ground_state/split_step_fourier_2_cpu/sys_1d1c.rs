@@ -17,7 +17,7 @@ fn mf() {
         .initialize_psi(closure!(|x| (-0.5 * 0.4 * x * x).exp()))
         .unwrap();
 
-    let dt = 1.0e-2;
+    let dt = 2.0e-2;
     let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -34,7 +34,7 @@ fn mf() {
 
     let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
-    // arXiv:0904.3131
+    // arXiv:0904.3131, Table 3
     let chemical_potential_reference = 3.596560;
 
     assert_relative_eq!(
