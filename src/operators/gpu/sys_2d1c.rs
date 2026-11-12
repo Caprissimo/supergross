@@ -19,8 +19,12 @@ impl SystemGpu<System2D1C> {
         grid: &Grid2D,
         frame: Option<&Frame2D1C>,
     ) -> Result<()> {
+        let gp_potential =
+            self.kernels.operators.gp_potential.as_ref().unwrap();
+
         if let Some(frame) = frame {
             let omega = (frame.omega)(time);
+            let rotation = self.kernels.rotation.as_ref().unwrap();
 
             fft_z2z_into(
                 &mut self.comps.c1.psi,
@@ -33,7 +37,7 @@ impl SystemGpu<System2D1C> {
             unsafe {
                 self.state
                     .stream
-                    .launch_builder(&frame.kernels.apply_rotating_operator_x)
+                    .launch_builder(&rotation.apply_rotating_operator_x)
                     .arg(&mut self.comps.workspace)
                     .arg(&self.grid.x.mom)
                     .arg(&self.grid.y.pos)
@@ -66,7 +70,7 @@ impl SystemGpu<System2D1C> {
             unsafe {
                 self.state
                     .stream
-                    .launch_builder(&frame.kernels.add_rotating_operator_y)
+                    .launch_builder(&rotation.add_rotating_operator_y)
                     .arg(&mut self.comps.c1.psi)
                     .arg(&mut self.comps.workspace)
                     .arg(&self.grid.x.pos)
@@ -102,7 +106,9 @@ impl SystemGpu<System2D1C> {
             unsafe {
                 self.state
                     .stream
-                    .launch_builder(&self.state.kernels.apply_kinetic_operator)
+                    .launch_builder(
+                        &self.kernels.operators.apply_kinetic_operator,
+                    )
                     .arg(&mut self.comps.workspace)
                     .arg(&self.grid.x.mom)
                     .arg(&self.grid.y.mom)
@@ -123,9 +129,7 @@ impl SystemGpu<System2D1C> {
         unsafe {
             self.state
                 .stream
-                .launch_builder(
-                    self.state.kernels.gp_potential.as_ref().unwrap(),
-                )
+                .launch_builder(gp_potential)
                 .arg(&self.comps.c1.psi)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.pos)
@@ -152,7 +156,7 @@ impl Condensate<System2D1C> {
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
+            &self.gpu.kernels.general.build_kinetic_operator,
         )
     }
 }

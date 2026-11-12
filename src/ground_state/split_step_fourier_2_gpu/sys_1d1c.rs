@@ -16,8 +16,7 @@ impl Condensate<System1D1C> {
         step: f64,
         time: f64,
     ) -> Result<()> {
-        let kernels =
-            self.gpu.state.kernels.ground_state_ssf2.as_ref().unwrap();
+        let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
         unsafe {
             self.gpu
@@ -40,7 +39,7 @@ impl Condensate<System1D1C> {
             self.gpu
                 .state
                 .stream
-                .launch_builder(&self.gpu.state.kernels.apply_position_step)
+                .launch_builder(&self.gpu.kernels.operators.apply_real_operator)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&self.gpu.comps.workspace)
                 .launch(self.gpu.state.launch_config)?;
@@ -53,8 +52,7 @@ impl Condensate<System1D1C> {
         &mut self,
         operator: &CudaSlice<f64>,
     ) -> Result<()> {
-        let kernels =
-            self.gpu.state.kernels.ground_state_ssf2.as_ref().unwrap();
+        let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
         fft_z2z_in_place(
             &mut self.gpu.comps.c1.psi,
@@ -104,7 +102,6 @@ impl Condensate<System1D1C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
         }
@@ -132,7 +129,6 @@ impl Condensate<System1D1C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                condensate.ensure_observables_kernels()?;
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
 

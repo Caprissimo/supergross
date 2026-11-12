@@ -1,9 +1,10 @@
 use cudarc::cufft::{FftDirection, sys::double2};
-use cudarc::driver::{CudaSlice, PushKernelArg};
+use cudarc::driver::{CudaFunction, CudaSlice, PushKernelArg};
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
+use crate::kernels::GeneralKernels;
 use crate::numerics::fft_z2z_into;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -23,14 +24,10 @@ pub(super) fn momentum_quantities(
     grid: &Grid3D,
     grid_gpu: &Grid3DGpu,
     state: &mut StateGpu,
+    general: &GeneralKernels,
+    momentum_quantities: &CudaFunction,
 ) -> Result<MomentumQuantities> {
-    let momentum_quantities = &state
-        .kernels
-        .observables
-        .as_ref()
-        .unwrap()
-        .momentum_quantities;
-    let reduce_sums = &state.kernels.general.reduce_sums;
+    let reduce_sums = &general.reduce_sums;
     let grid_size = grid.grid_size as u32;
     let stream = &state.stream;
     let workspace = &mut state.reduction_workspace;

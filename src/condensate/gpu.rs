@@ -1,4 +1,3 @@
-mod kernels;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
@@ -17,62 +16,17 @@ use crate::error::{Result, SupergrossError};
 use crate::observables::{ReductionWorkspace, ResidualQuantities};
 use crate::system::System;
 
-use self::kernels::Kernels;
-
-pub trait SystemSpecGpu: System {
-    const DIMENSION_SOURCE: &'static str;
-    const COMPONENT_SOURCE: &'static str;
-    const OPERATOR_SOURCE: &'static str;
-    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str;
-    const OBSERVABLES_SOURCE: &'static str;
-    const POSITION_QUANTITIES_COUNT: usize;
-    const MOMENTUM_QUANTITIES_COUNT: usize;
-    const HAS_ANGULAR_MOMENTUM: bool = false;
-}
-
 pub(crate) struct SystemGpu<S: System> {
     pub(crate) grid: S::GridGpu,
     pub(crate) comps: S::ComponentsGpu,
     pub(crate) state: StateGpu,
+    pub(crate) kernels: S::Kernels,
 }
 
-impl<S: SystemSpecGpu> Condensate<S>
+impl<S: System> Condensate<S>
 where
     S::ComponentsGpu: ComponentsGpu<S::Components>,
 {
-    pub(crate) fn ensure_gp_potential_kernels(&mut self) -> Result<()> {
-        self.gpu.state.kernels.ensure_gp_potential_kernels(
-            &self.gpu.state.context,
-            self.dipolar_interaction.is_some(),
-            || self.gpu.comps.kernel_source(S::OPERATOR_SOURCE),
-        )
-    }
-
-    pub(crate) fn ensure_ground_state_ssf2_kernels(&mut self) -> Result<()> {
-        self.gpu.state.kernels.ensure_ground_state_ssf2_kernels(
-            &self.gpu.state.context,
-            self.dipolar_interaction.is_some(),
-            || self.gpu.comps.kernel_source(S::SPLIT_STEP_FOURIER_2_SOURCE),
-        )
-    }
-
-    pub(crate) fn ensure_observables_kernels(&mut self) -> Result<()> {
-        self.gpu.state.kernels.ensure_observables_kernels(
-            &self.gpu.state.context,
-            S::HAS_ANGULAR_MOMENTUM,
-            || {
-                format!(
-                    "{}\n{}",
-                    include_str!(concat!(
-                        env!("CARGO_MANIFEST_DIR"),
-                        "/kernels/general.cu"
-                    )),
-                    self.gpu.comps.kernel_source(S::OBSERVABLES_SOURCE),
-                )
-            },
-        )
-    }
-
     pub(crate) fn sync_cpu(&mut self) -> Result<()> {
         if self.gpu.state.sync == SyncState::GpuNewer {
             self.gpu
@@ -109,7 +63,6 @@ pub(crate) struct StateGpu {
     pub(crate) context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
     pub(crate) blas: CudaBlas,
-    pub(crate) kernels: Kernels,
     pub(crate) residual_quantities: ResidualQuantities,
     pub(crate) reduction_workspace: ReductionWorkspace,
     pub(crate) unweighted_norm: CudaSlice<f64>,
@@ -151,20 +104,15 @@ impl StateGpu {
         self.sync = SyncState::GpuNewer;
     }
 
-    pub(crate) fn new<S: SystemSpecGpu>(grid_size: u32) -> Result<Self> {
+    pub(crate) fn new(grid_size: u32, quantities_count: usize) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
         let blas = CudaBlas::new(stream.clone())?;
         blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
-        let kernels =
-            Kernels::new(&context, S::DIMENSION_SOURCE, S::COMPONENT_SOURCE)?;
         let launch_config = Self::launch_config(grid_size);
         let residual_quantities = ResidualQuantities::new(&stream)?;
-        let reduction_workspace = ReductionWorkspace::new(
-            grid_size,
-            S::POSITION_QUANTITIES_COUNT.max(S::MOMENTUM_QUANTITIES_COUNT),
-            &stream,
-        )?;
+        let reduction_workspace =
+            ReductionWorkspace::new(grid_size, quantities_count, &stream)?;
         let unweighted_norm = stream.alloc_zeros(1)?;
         let normalization_error = stream.alloc_zeros(1)?;
 
@@ -172,7 +120,6 @@ impl StateGpu {
             context,
             stream,
             blas,
-            kernels,
             residual_quantities,
             reduction_workspace,
             unweighted_norm,

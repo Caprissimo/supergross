@@ -33,6 +33,7 @@ impl Condensate<System3D2C> {
             target_unweighted_norm,
             &mut self.gpu.state,
             &init,
+            &self.gpu.kernels.general,
         )
     }
 }

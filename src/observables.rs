@@ -12,7 +12,15 @@ use crate::condensate::Condensate;
 use crate::system::System;
 
 #[cfg(feature = "cuda")]
-pub(crate) use gpu::{ReductionWorkspace, ResidualQuantities};
+pub(crate) use gpu::{
+    MOMENTUM_QUANTITIES_COUNT_1D1C, MOMENTUM_QUANTITIES_COUNT_1D2C,
+    MOMENTUM_QUANTITIES_COUNT_2D1C, MOMENTUM_QUANTITIES_COUNT_2D2C,
+    MOMENTUM_QUANTITIES_COUNT_3D1C, MOMENTUM_QUANTITIES_COUNT_3D2C,
+    POSITION_QUANTITIES_COUNT_1D1C, POSITION_QUANTITIES_COUNT_1D2C,
+    POSITION_QUANTITIES_COUNT_2D1C, POSITION_QUANTITIES_COUNT_2D2C,
+    POSITION_QUANTITIES_COUNT_3D1C, POSITION_QUANTITIES_COUNT_3D2C,
+    ReductionWorkspace, ResidualQuantities,
+};
 
 pub use sys_1d1c::Observables1D1C;
 pub use sys_1d2c::{ComponentObservables1D, Observables1D2C};

@@ -1,38 +1,17 @@
 use ndarray::Ix1;
 
-use super::{StateGpu, SystemGpu, SystemSpecGpu};
+use super::{StateGpu, SystemGpu};
 use crate::closure::Closure;
 use crate::components::{OneComponent, OneComponentGpu};
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::grid::{Grid1D, Grid1DGpu};
+use crate::kernels::Kernels1D1C;
 use crate::numerics::normalize_component_gpu;
+use crate::observables::{
+    MOMENTUM_QUANTITIES_COUNT_1D1C, POSITION_QUANTITIES_COUNT_1D1C,
+};
 use crate::system::{Interaction1C, System1D1C, Trap1D};
-
-impl SystemSpecGpu for System1D1C {
-    const DIMENSION_SOURCE: &'static str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/kernels/operators/one_dimension.cu"
-    ));
-    const COMPONENT_SOURCE: &'static str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/kernels/operators/one_component.cu"
-    ));
-    const OPERATOR_SOURCE: &'static str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/kernels/operators/sys_1d1c.cu"
-    ));
-    const SPLIT_STEP_FOURIER_2_SOURCE: &'static str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/kernels/ground_state/sys_1d1c.cu"
-    ));
-    const OBSERVABLES_SOURCE: &'static str = include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/kernels/observables/sys_1d1c.cu"
-    ));
-    const POSITION_QUANTITIES_COUNT: usize = 6;
-    const MOMENTUM_QUANTITIES_COUNT: usize = 3;
-}
 
 impl SystemGpu<System1D1C> {
     pub(crate) fn new(
@@ -40,7 +19,10 @@ impl SystemGpu<System1D1C> {
         comps: &OneComponent<Ix1, Trap1D, Interaction1C>,
     ) -> Result<Self> {
         let grid_size = grid.grid_size as u32;
-        let state = StateGpu::new::<System1D1C>(grid_size)?;
+        let state = StateGpu::new(
+            grid_size,
+            POSITION_QUANTITIES_COUNT_1D1C.max(MOMENTUM_QUANTITIES_COUNT_1D1C),
+        )?;
         let v_ext =
             "__device__ double v_ext(double x, double t) { return 0.0; }"
                 .into();
@@ -50,6 +32,7 @@ impl SystemGpu<System1D1C> {
         let e_int =
             "__device__ double e_int(double density, double t) { return 0.0; }"
                 .into();
+        let kernels = Kernels1D1C::new(&state.context)?;
         Ok(Self {
             grid: Grid1DGpu::new(grid, &state.stream)?,
             comps: OneComponentGpu::new(
@@ -60,6 +43,7 @@ impl SystemGpu<System1D1C> {
                 &state.stream,
             )?,
             state,
+            kernels,
         })
     }
 
@@ -70,7 +54,7 @@ impl SystemGpu<System1D1C> {
             "__device__ double v_ext(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.state.kernels.invalidate_kernels();
+        self.kernels.invalidate_kernels();
     }
 
     pub(crate) fn set_interaction_potential<F>(
@@ -83,7 +67,7 @@ impl SystemGpu<System1D1C> {
             "__device__ double v_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.state.kernels.invalidate_kernels();
+        self.kernels.invalidate_kernels();
     }
 
     pub(crate) fn set_interaction_energy_density<F>(
@@ -96,7 +80,7 @@ impl SystemGpu<System1D1C> {
             "__device__ double e_int(double {}, double {}) {{ {} }}",
             arguments[0], arguments[1], body,
         );
-        self.state.kernels.observables = None;
+        self.kernels.invalidate_position_quantities();
     }
 }
 
@@ -106,6 +90,7 @@ impl Condensate<System1D1C> {
             &mut self.gpu.comps.c1.psi,
             self.comps.c1.target_unweighted_norm,
             &mut self.gpu.state,
+            &self.gpu.kernels.general,
         )?;
 
         Ok(())

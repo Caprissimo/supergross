@@ -16,6 +16,9 @@ impl SystemGpu<System1D1C> {
         mass_inv: f64,
         grid_size_inv: f64,
     ) -> Result<()> {
+        let gp_potential =
+            self.kernels.operators.gp_potential.as_ref().unwrap();
+
         fft_z2z_into(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
@@ -27,7 +30,7 @@ impl SystemGpu<System1D1C> {
         unsafe {
             self.state
                 .stream
-                .launch_builder(&self.state.kernels.apply_kinetic_operator)
+                .launch_builder(&self.kernels.operators.apply_kinetic_operator)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&mass_inv)
@@ -45,9 +48,7 @@ impl SystemGpu<System1D1C> {
         unsafe {
             self.state
                 .stream
-                .launch_builder(
-                    self.state.kernels.gp_potential.as_ref().unwrap(),
-                )
+                .launch_builder(gp_potential)
                 .arg(&self.comps.c1.psi)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.pos)
@@ -72,7 +73,7 @@ impl Condensate<System1D1C> {
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
+            &self.gpu.kernels.general.build_kinetic_operator,
         )
     }
 }

@@ -2,13 +2,15 @@ use cudarc::driver::PushKernelArg;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
-use crate::condensate::gpu::SystemSpecGpu;
 use crate::error::Result;
 use crate::system::System2D2C;
 
 use super::super::{ComponentObservables2D, Observables2D2C};
 use super::helpers::compute_residual_gpu;
 use super::two_dimensions::{self, MomentumQuantities};
+
+pub(crate) const POSITION_QUANTITIES_COUNT: usize = 15;
+pub(crate) const MOMENTUM_QUANTITIES_COUNT: usize = 5;
 
 #[derive(Debug, Default, Clone, Copy)]
 struct ComponentPositionQuantities {
@@ -270,6 +272,7 @@ impl Condensate<System2D2C> {
             &mut self.gpu.comps.workspace,
             target_unweighted_norm,
             &mut self.gpu.state,
+            &self.gpu.kernels.general,
         )
     }
 
@@ -277,22 +280,17 @@ impl Condensate<System2D2C> {
         &mut self,
         time: f64,
     ) -> Result<PositionQuantities> {
-        let position_quantities = &self
-            .gpu
-            .state
-            .kernels
-            .observables
-            .as_ref()
-            .unwrap()
-            .position_quantities;
-        let reduce_sums = &self.gpu.state.kernels.general.reduce_sums;
+        self.ensure_position_quantities_kernel()?;
+        let position_quantities =
+            self.gpu.kernels.position_quantities.as_ref().unwrap();
+        let reduce_sums = &self.gpu.kernels.general.reduce_sums;
         let grid_size = self.grid.grid_size as u32;
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
         let config = workspace.launch_config;
         unsafe {
             let mut partials =
-                workspace.partials_mut(System2D2C::POSITION_QUANTITIES_COUNT);
+                workspace.partials_mut(POSITION_QUANTITIES_COUNT);
             stream
                 .launch_builder(position_quantities)
                 .arg(&self.gpu.comps.c1.psi)
@@ -306,12 +304,11 @@ impl Condensate<System2D2C> {
                 .launch(config)?;
         }
 
-        let quantities = workspace
-            .reduce::<{ System2D2C::POSITION_QUANTITIES_COUNT }>(
-                reduce_sums,
-                self.grid.dxdy,
-                stream,
-            )?;
+        let quantities = workspace.reduce::<POSITION_QUANTITIES_COUNT>(
+            reduce_sums,
+            self.grid.dxdy,
+            stream,
+        )?;
         let [
             norm_sqr1,
             trap1,
@@ -378,6 +375,8 @@ impl Condensate<System2D2C> {
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,
+            &self.gpu.kernels.general,
+            &self.gpu.kernels.momentum_quantities,
         )
     }
 }

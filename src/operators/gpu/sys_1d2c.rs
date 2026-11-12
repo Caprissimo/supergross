@@ -18,6 +18,9 @@ impl SystemGpu<System1D2C> {
         mass_inv: f64,
         grid_size_inv: f64,
     ) -> Result<()> {
+        let gp_potential =
+            self.kernels.operators.gp_potential.as_ref().unwrap();
+
         let selected = match component {
             ComponentId::First => &self.comps.c1,
             ComponentId::Second => &self.comps.c2,
@@ -35,7 +38,7 @@ impl SystemGpu<System1D2C> {
         unsafe {
             self.state
                 .stream
-                .launch_builder(&self.state.kernels.apply_kinetic_operator)
+                .launch_builder(&self.kernels.operators.apply_kinetic_operator)
                 .arg(&mut self.comps.workspace)
                 .arg(&self.grid.x.mom)
                 .arg(&mass_inv)
@@ -53,9 +56,7 @@ impl SystemGpu<System1D2C> {
         unsafe {
             self.state
                 .stream
-                .launch_builder(
-                    self.state.kernels.gp_potential.as_ref().unwrap(),
-                )
+                .launch_builder(gp_potential)
                 .arg(&self.comps.c1.psi)
                 .arg(&self.comps.c2.psi)
                 .arg(&mut self.comps.workspace)
@@ -83,7 +84,7 @@ impl Condensate<System1D2C> {
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
+            &self.gpu.kernels.general.build_kinetic_operator,
         )?;
 
         build_kinetic_operator_1d(
@@ -93,7 +94,7 @@ impl Condensate<System1D2C> {
             self.comps.c2.mass_inv,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
-            &self.gpu.state.kernels.general.build_kinetic_operator,
+            &self.gpu.kernels.general.build_kinetic_operator,
         )
     }
 }

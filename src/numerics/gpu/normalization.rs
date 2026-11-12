@@ -8,6 +8,7 @@ use cudarc::driver::{
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
+use crate::kernels::GeneralKernels;
 
 // Computes the unweighted norm = sqrt(sum |psi|²) = sqrt(||psi||^2 / measure)
 // psi is thus normalized by a multiplication of the factor
@@ -40,6 +41,7 @@ pub(crate) fn normalize_component_gpu(
     psi: &mut CudaSlice<double2>,
     target_unweighted_norm: f64,
     state: &mut StateGpu,
+    general: &GeneralKernels,
 ) -> Result<()> {
     component_norm_unweighted_gpu(
         psi,
@@ -51,7 +53,7 @@ pub(crate) fn normalize_component_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.general.normalize_component)
+            .launch_builder(&general.normalize_component)
             .arg(psi)
             .arg(&state.unweighted_norm)
             .arg(&target_unweighted_norm)

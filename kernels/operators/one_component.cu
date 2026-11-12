@@ -1,4 +1,4 @@
-extern "C" __global__ void apply_position_step(
+extern "C" __global__ void apply_real_operator(
     double2* psi,
     const double2* workspace
 ) {

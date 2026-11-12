@@ -7,6 +7,8 @@ mod frame;
 mod grid;
 mod ground_state;
 mod initialization;
+#[cfg(feature = "cuda")]
+mod kernels;
 mod monitor;
 mod numerics;
 mod observables;

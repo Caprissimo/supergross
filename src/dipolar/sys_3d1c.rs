@@ -7,8 +7,6 @@ use cudarc::driver::CudaSlice;
 use ndarray::Array3;
 use num_complex::Complex;
 
-#[cfg(feature = "cuda")]
-use super::gpu::DipolarKernels3D1C;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System3D1C;
@@ -23,8 +21,6 @@ pub struct DipolarInteraction3D1C {
 
     #[cfg(feature = "cuda")]
     pub(crate) workspace_gpu: CudaSlice<double2>,
-    #[cfg(feature = "cuda")]
-    pub(crate) kernels: DipolarKernels3D1C,
 }
 
 impl Condensate<System3D1C> {
@@ -38,6 +34,9 @@ impl Condensate<System3D1C> {
         F: Fn(f64) -> f64 + Send + Sync + 'static,
         G: Fn(f64) -> (f64, f64, f64) + Send + Sync + 'static,
     {
+        #[cfg(feature = "cuda")]
+        self.gpu.kernels.ensure_dipolar(&self.gpu.state.context)?;
+
         let grid = &self.grid;
         self.dipolar_interaction = Some(DipolarInteraction3D1C {
             strength: Arc::new(strength),
@@ -55,12 +54,10 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .alloc_zeros(self.comps.c1.psi.len())?,
-            #[cfg(feature = "cuda")]
-            kernels: DipolarKernels3D1C::compile(&self.gpu.state.context)?,
         });
 
         #[cfg(feature = "cuda")]
-        self.gpu.state.kernels.invalidate_kernels();
+        self.gpu.kernels.invalidate_potential_kernels();
 
         Ok(())
     }
@@ -68,6 +65,6 @@ impl Condensate<System3D1C> {
     pub fn clear_dipolar_interaction(&mut self) {
         self.dipolar_interaction = None;
         #[cfg(feature = "cuda")]
-        self.gpu.state.kernels.invalidate_kernels();
+        self.gpu.kernels.invalidate_potential_kernels();
     }
 }

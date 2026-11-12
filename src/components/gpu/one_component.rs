@@ -30,6 +30,13 @@ impl OneComponentGpu {
             workspace: stream.alloc_zeros(comps.c1.psi.len())?,
         })
     }
+
+    pub(crate) fn kernel_source(&self, template: &str) -> String {
+        template
+            .replace("__TRAP_POTENTIAL__", &self.c1.v_ext)
+            .replace("__INTERACTION_POTENTIAL__", &self.c1.v_int)
+            .replace("__INTERACTION_ENERGY_DENSITY__", &self.e_int)
+    }
 }
 
 impl<D: Dimension, Ext, Int> ComponentsGpu<OneComponent<D, Ext, Int>>
@@ -49,12 +56,5 @@ impl<D: Dimension, Ext, Int> ComponentsGpu<OneComponent<D, Ext, Int>>
         stream: &Arc<CudaStream>,
     ) -> Result<()> {
         copy_psi_dtoh(&self.c1.psi, &mut comps.c1.psi, stream)
-    }
-
-    fn kernel_source(&self, template: &str) -> String {
-        template
-            .replace("__TRAP_POTENTIAL__", &self.c1.v_ext)
-            .replace("__INTERACTION_POTENTIAL__", &self.c1.v_int)
-            .replace("__INTERACTION_ENERGY_DENSITY__", &self.e_int)
     }
 }

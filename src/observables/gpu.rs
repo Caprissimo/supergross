@@ -11,14 +11,39 @@ mod two_dimensions;
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
-use crate::condensate::gpu::{SyncState, SystemSpecGpu};
+use crate::condensate::gpu::SyncState;
 use crate::error::Result;
+use crate::system::System;
 
 pub(crate) use helpers::{ReductionWorkspace, ResidualQuantities};
+pub(crate) use sys_1d1c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_1D1C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_1D1C,
+};
+pub(crate) use sys_1d2c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_1D2C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_1D2C,
+};
+pub(crate) use sys_2d1c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_2D1C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_2D1C,
+};
+pub(crate) use sys_2d2c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_2D2C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_2D2C,
+};
+pub(crate) use sys_3d1c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_3D1C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_3D1C,
+};
+pub(crate) use sys_3d2c::{
+    MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_3D2C,
+    POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_3D2C,
+};
 
 use super::ObservablesBackend;
 
-impl<S: SystemSpecGpu> Condensate<S>
+impl<S: System> Condensate<S>
 where
     S::ComponentsGpu: ComponentsGpu<S::Components>,
 {
@@ -32,7 +57,6 @@ where
         };
         if use_gpu {
             self.sync_gpu()?;
-            self.ensure_observables_kernels()?;
         } else {
             self.sync_cpu()?;
         }

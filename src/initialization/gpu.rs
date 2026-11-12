@@ -9,10 +9,11 @@ mod sys_3d2c;
 use super::InitializationBackend;
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
-use crate::condensate::gpu::{SyncState, SystemSpecGpu};
+use crate::condensate::gpu::SyncState;
 use crate::error::Result;
+use crate::system::System;
 
-impl<S: SystemSpecGpu> Condensate<S>
+impl<S: System> Condensate<S>
 where
     S::ComponentsGpu: ComponentsGpu<S::Components>,
 {

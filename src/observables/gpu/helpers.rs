@@ -9,6 +9,7 @@ use cudarc::driver::{
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::{Result, SupergrossError};
+use crate::kernels::GeneralKernels;
 use crate::numerics::component_norm_unweighted_gpu;
 
 const REDUCTION_BLOCK_SIZE: u32 = 256;
@@ -111,6 +112,7 @@ pub(super) fn compute_residual_gpu(
     h_psi: &mut CudaSlice<double2>,
     target_unweighted_norm: f64,
     state: &mut StateGpu,
+    general: &GeneralKernels,
 ) -> Result<f64> {
     let unweighted_norm_sqr = target_unweighted_norm * target_unweighted_norm;
 
@@ -148,7 +150,7 @@ pub(super) fn compute_residual_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.general.subtract_chemical_potential)
+            .launch_builder(&general.subtract_chemical_potential)
             .arg(psi)
             .arg(&mut *h_psi)
             .arg(&unweighted_norm_sqr)
@@ -168,7 +170,7 @@ pub(super) fn compute_residual_gpu(
     unsafe {
         state
             .stream
-            .launch_builder(&state.kernels.general.relative_residual)
+            .launch_builder(&general.relative_residual)
             .arg(&mut state.residual_quantities.residual_quantities)
             .launch(LaunchConfig {
                 grid_dim: (1, 1, 1),

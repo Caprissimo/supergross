@@ -11,6 +11,11 @@ use crate::frame::Frame2D1C;
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
+#[cfg(feature = "cuda")]
+use crate::kernels::{
+    Kernels1D1C, Kernels1D2C, Kernels2D1C, Kernels2D2C, Kernels3D1C,
+    Kernels3D2C,
+};
 use crate::observables::{
     Observables1D1C, Observables1D2C, Observables2D1C, Observables2D2C,
     Observables3D1C, Observables3D2C,
@@ -29,6 +34,8 @@ pub trait System {
     type GridGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels;
 }
 
 pub struct System1D1C;
@@ -57,6 +64,8 @@ impl System for System1D1C {
     type GridGpu = Grid1DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = OneComponentGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels1D1C;
 }
 
 impl System for System1D2C {
@@ -72,6 +81,8 @@ impl System for System1D2C {
     type GridGpu = Grid1DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = TwoComponentsGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels1D2C;
 }
 
 impl System for System2D1C {
@@ -87,6 +98,8 @@ impl System for System2D1C {
     type GridGpu = Grid2DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = OneComponentGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels2D1C;
 }
 
 impl System for System2D2C {
@@ -102,6 +115,8 @@ impl System for System2D2C {
     type GridGpu = Grid2DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = TwoComponentsGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels2D2C;
 }
 
 impl System for System3D1C {
@@ -117,6 +132,8 @@ impl System for System3D1C {
     type GridGpu = Grid3DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = OneComponentGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels3D1C;
 }
 
 impl System for System3D2C {
@@ -132,4 +149,6 @@ impl System for System3D2C {
     type GridGpu = Grid3DGpu;
     #[cfg(feature = "cuda")]
     type ComponentsGpu = TwoComponentsGpu;
+    #[cfg(feature = "cuda")]
+    type Kernels = Kernels3D2C;
 }

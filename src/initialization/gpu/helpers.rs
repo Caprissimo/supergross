@@ -1,38 +1,15 @@
-use std::sync::Arc;
-
 use cudarc::cufft::sys::double2;
-use cudarc::driver::{CudaContext, CudaFunction, CudaSlice, PushKernelArg};
-use cudarc::nvrtc::compile_ptx;
+use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::closure::Closure;
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
+use crate::kernels::{
+    GeneralKernels, compile_initialization_1d, compile_initialization_2d,
+    compile_initialization_3d,
+};
 use crate::numerics::normalize_component_gpu;
-
-fn compile_initialization<F>(
-    context: &Arc<CudaContext>,
-    template: &str,
-    init: &Closure<F>,
-) -> Result<CudaFunction> {
-    let arguments = init
-        .arguments()
-        .iter()
-        .map(|name| format!("double {name}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let source = template.replace(
-        "__INITIALIZATION__",
-        &format!(
-            "__device__ auto init({arguments}) {{ {} }}",
-            init.cuda_body(),
-        ),
-    );
-    let ptx = compile_ptx(source)?;
-    let module = context.load_module(ptx)?;
-
-    Ok(module.load_function("initialize_psi")?)
-}
 
 pub(super) fn initialize_psi_1d<F>(
     psi: &mut CudaSlice<double2>,
@@ -40,15 +17,9 @@ pub(super) fn initialize_psi_1d<F>(
     target_unweighted_norm: f64,
     state: &mut StateGpu,
     init: &Closure<F>,
+    general: &GeneralKernels,
 ) -> Result<()> {
-    let kernel = compile_initialization(
-        &state.context,
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/kernels/initialization/one_dimension.cu"
-        )),
-        init,
-    )?;
+    let kernel = compile_initialization_1d(&state.context, init)?;
 
     unsafe {
         state
@@ -59,7 +30,7 @@ pub(super) fn initialize_psi_1d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    normalize_component_gpu(psi, target_unweighted_norm, state, general)?;
     state.check_normalization_error_gpu()
 }
 
@@ -70,15 +41,9 @@ pub(super) fn initialize_psi_2d<F>(
     target_unweighted_norm: f64,
     state: &mut StateGpu,
     init: &Closure<F>,
+    general: &GeneralKernels,
 ) -> Result<()> {
-    let kernel = compile_initialization(
-        &state.context,
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/kernels/initialization/two_dimensions.cu"
-        )),
-        init,
-    )?;
+    let kernel = compile_initialization_2d(&state.context, init)?;
 
     unsafe {
         state
@@ -91,7 +56,7 @@ pub(super) fn initialize_psi_2d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    normalize_component_gpu(psi, target_unweighted_norm, state, general)?;
     state.check_normalization_error_gpu()
 }
 
@@ -103,15 +68,9 @@ pub(super) fn initialize_psi_3d<F>(
     target_unweighted_norm: f64,
     state: &mut StateGpu,
     init: &Closure<F>,
+    general: &GeneralKernels,
 ) -> Result<()> {
-    let kernel = compile_initialization(
-        &state.context,
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/kernels/initialization/three_dimensions.cu"
-        )),
-        init,
-    )?;
+    let kernel = compile_initialization_3d(&state.context, init)?;
 
     unsafe {
         state
@@ -126,6 +85,6 @@ pub(super) fn initialize_psi_3d<F>(
             .launch(state.launch_config)?;
     }
 
-    normalize_component_gpu(psi, target_unweighted_norm, state)?;
+    normalize_component_gpu(psi, target_unweighted_norm, state, general)?;
     state.check_normalization_error_gpu()
 }
