@@ -1,8 +1,8 @@
 use approx::assert_relative_eq;
 
 use supergross::{
-    ComponentId, Condensate, GroundStateMethod, ResidualConvergence,
-    System3D2C, closure,
+    ComponentId, Condensate, ConvergenceStatus, GroundStateMethod,
+    ResidualConvergence, System3D2C, closure,
 };
 
 #[test]
@@ -52,7 +52,6 @@ fn mf() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
@@ -60,11 +59,14 @@ fn mf() {
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
-        max_iter,
+        max_iter: 1000,
         convergence,
     };
     condensate.set_ground_state_method(method).unwrap();
-    condensate.ground_state().unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
 
     let chemical_potential1 = condensate
         .chemical_potential(ComponentId::First, 0.0)

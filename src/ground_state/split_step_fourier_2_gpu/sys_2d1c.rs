@@ -5,7 +5,7 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    residual_converged,
+    residual_satisfied,
 };
 use crate::numerics::fft_z2z_in_place;
 use crate::system::System2D1C;
@@ -194,26 +194,34 @@ impl Condensate<System2D1C> {
 
         self.normalize_gpu()?;
 
-        let mut kinetic_operators = if self.frame.is_none() {
-            let mut operator_x = self
-                .gpu
-                .state
-                .stream
-                .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-            let mut operator_y = self
-                .gpu
-                .state
-                .stream
-                .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-            self.build_kinetic_operator_gpu(
-                (&mut operator_x, &mut operator_y),
-                dt,
-            )?;
+        let mut kinetic_operators =
+            if self.frame.is_none() && self.ground_state_constraint.is_none() {
+                let mut operator_x = self
+                    .gpu
+                    .state
+                    .stream
+                    .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
+                let mut operator_y = self
+                    .gpu
+                    .state
+                    .stream
+                    .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
+                self.build_kinetic_operator_gpu(
+                    (&mut operator_x, &mut operator_y),
+                    dt,
+                )?;
 
-            Some((operator_x, operator_y))
-        } else {
-            None
-        };
+                Some((operator_x, operator_y))
+            } else {
+                None
+            };
+
+        let mut omega = 0.0;
+        let mut angular_momentum = 0.0;
+        if let Some(constraint) = self.ground_state_constraint.as_mut() {
+            constraint.reset(self.imaginary_time);
+            angular_momentum = self.angular_momentum_gpu()?;
+        }
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
@@ -223,7 +231,9 @@ impl Condensate<System2D1C> {
         }
 
         let mut residual_controller = convergence.map(ResidualController::new);
-        let mut status = if convergence.is_some() {
+        let convergence_enabled = convergence.is_some()
+            || self.angular_momentum_convergence_enabled();
+        let mut status = if convergence_enabled {
             ConvergenceStatus::NotConverged
         } else {
             ConvergenceStatus::NotChecked
@@ -233,14 +243,21 @@ impl Condensate<System2D1C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+            let cycle_complete = (iter & 1) == 0;
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
             if let Some((operator_x, operator_y)) = &kinetic_operators {
                 self.apply_momentum_step_ssf2gpu(operator_x, operator_y)?;
             } else {
-                let omega = (self.frame.as_ref().unwrap().omega)(midpoint);
-                self.apply_rotating_step_ssf2gpu(dt, omega, (iter & 1) == 0)?;
+                if let Some(frame) = &self.frame {
+                    omega = (frame.omega)(midpoint);
+                } else if !cycle_complete {
+                    self.update_ground_state_omega(angular_momentum);
+                    omega = self.ground_state_effective_omega().unwrap();
+                }
+
+                self.apply_rotating_step_ssf2gpu(dt, omega, cycle_complete)?;
             }
 
             self.apply_position_step_ssf2gpu()?;
@@ -253,9 +270,18 @@ impl Condensate<System2D1C> {
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
 
-            if residual_converged!(
+            if self.ground_state_constraint.is_some() && cycle_complete {
+                angular_momentum = self.angular_momentum_gpu()?;
+            }
+
+            let angular_satisfied = self.ground_state_angular_satisfied(
+                angular_momentum,
+                cycle_complete,
+            );
+
+            let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: self.frame.is_none() || (iter & 1) == 0,
+                cycle_complete: kinetic_operators.is_some() || cycle_complete,
                 residual: self.residual_gpu(self.imaginary_time)?,
                 rebuild: if let Some((operator_x, operator_y)) =
                     &mut kinetic_operators
@@ -265,7 +291,9 @@ impl Condensate<System2D1C> {
                         dt,
                     )?;
                 }
-            ) {
+            );
+
+            if convergence_enabled && residual_satisfied && angular_satisfied {
                 status = ConvergenceStatus::Converged;
                 break;
             }

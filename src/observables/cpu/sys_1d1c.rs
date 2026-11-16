@@ -111,7 +111,7 @@ impl Condensate<System1D1C> {
     }
 
     pub(crate) fn residual_cpu(&mut self, time: f64) -> f64 {
-        self.apply_gp_operator(time);
+        self.apply_gp_operator_cpu(time);
         let h_psi = &mut self.comps.workspace;
         compute_residual(&self.comps.c1.psi, h_psi, self.grid.x.spacing)
     }

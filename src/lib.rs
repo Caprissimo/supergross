@@ -20,11 +20,10 @@ mod validation;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;
-pub use dipolar::DipolarInteraction3D1C;
 pub use error::SupergrossError;
-pub use frame::Frame2D1C;
 pub use ground_state::{
-    ConvergenceStatus, GroundStateMethod, ResidualConvergence,
+    AngularMomentumConstraint, ConvergenceStatus, GroundStateMethod,
+    ResidualConvergence,
 };
 pub use initialization::InitializationBackend;
 pub use monitor::{GroundStateInfo, MonitorConfig, MonitorInterval, Record};

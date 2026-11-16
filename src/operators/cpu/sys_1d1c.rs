@@ -20,7 +20,7 @@ impl Condensate<System1D1C> {
         );
     }
 
-    pub(crate) fn apply_gp_operator(&mut self, time: f64) {
+    pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64) {
         let psi = &self.comps.c1.psi;
         let h_psi = &mut self.comps.workspace;
 

@@ -74,6 +74,7 @@ impl ReductionWorkspace {
 
         let mut quantities = [0.0; QUANTITY_COUNT];
         stream.memcpy_dtoh(&results, &mut quantities)?;
+
         Ok(quantities)
     }
 }

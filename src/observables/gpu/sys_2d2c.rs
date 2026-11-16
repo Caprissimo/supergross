@@ -253,15 +253,8 @@ impl Condensate<System2D2C> {
             ComponentId::First => &self.comps.c1,
             ComponentId::Second => &self.comps.c2,
         };
-        let mass_inv = selected.mass_inv;
         let target_unweighted_norm = selected.target_unweighted_norm;
-        self.gpu.apply_gp_operator(
-            component,
-            time,
-            mass_inv,
-            self.grid.grid_size_inv,
-            self.grid.y.size_pow,
-        )?;
+        self.apply_gp_operator_gpu(component, time)?;
 
         let selected = match component {
             ComponentId::First => &self.gpu.comps.c1,

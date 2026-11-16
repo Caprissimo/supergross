@@ -5,7 +5,7 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    residual_converged,
+    residual_satisfied,
 };
 use crate::operators::cpu::apply_position_step_1c;
 use crate::system::System1D1C;
@@ -93,7 +93,7 @@ impl Condensate<System1D1C> {
                 Ok(condensate.observables_cpu(condensate.imaginary_time))
             })?;
 
-            if residual_converged!(
+            let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: true,
                 residual: self.residual_cpu(self.imaginary_time),
@@ -101,7 +101,9 @@ impl Condensate<System1D1C> {
                     &mut kinetic_operator,
                     dt,
                 )
-            ) {
+            );
+
+            if convergence.is_some() && residual_satisfied {
                 status = ConvergenceStatus::Converged;
                 break;
             }

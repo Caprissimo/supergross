@@ -1,3 +1,4 @@
+mod constraints;
 mod convergence;
 mod split_step_fourier_2_cpu;
 #[cfg(feature = "cuda")]
@@ -12,8 +13,10 @@ mod sys_3d2c;
 use crate::error::Result;
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
+pub use constraints::AngularMomentumConstraint;
+pub(crate) use constraints::GroundStateConstraint2D1C;
 pub use convergence::ResidualConvergence;
-pub(crate) use convergence::{ResidualController, residual_converged};
+pub(crate) use convergence::{ResidualController, residual_satisfied};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConvergenceStatus {

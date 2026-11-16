@@ -221,16 +221,7 @@ impl Condensate<System3D1C> {
 
     fn residual_from_potential_gpu(&mut self, time: f64) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
-        self.gpu.apply_gp_operator(
-            time,
-            self.comps.c1.mass_inv,
-            self.grid.grid_size_inv,
-            self.grid.y.size_pow,
-            self.grid.z.size_pow,
-            self.dipolar_interaction
-                .as_ref()
-                .map(|dipolar| &dipolar.workspace_gpu),
-        )?;
+        self.apply_gp_operator_gpu(time)?;
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,

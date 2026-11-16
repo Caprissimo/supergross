@@ -1,79 +1,12 @@
 use super::build_kinetic_operator_3d;
 
 use cudarc::cufft::FftDirection;
-use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::condensate::Condensate;
-use crate::condensate::gpu::SystemGpu;
 use crate::error::Result;
 use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System3D1C;
-
-impl SystemGpu<System3D1C> {
-    pub(crate) fn apply_gp_operator(
-        &mut self,
-        time: f64,
-        mass_inv: f64,
-        grid_size_inv: f64,
-        size_y_pow: u32,
-        size_z_pow: u32,
-        phi: Option<&CudaSlice<double2>>,
-    ) -> Result<()> {
-        let gp_potential =
-            self.kernels.operators.gp_potential.as_ref().unwrap();
-
-        fft_z2z_into(
-            &self.comps.c1.psi,
-            &mut self.comps.workspace,
-            &self.state.stream,
-            &self.grid.fft,
-            FftDirection::Forward,
-        )?;
-
-        unsafe {
-            self.state
-                .stream
-                .launch_builder(&self.kernels.operators.apply_kinetic_operator)
-                .arg(&mut self.comps.workspace)
-                .arg(&self.grid.x.mom)
-                .arg(&self.grid.y.mom)
-                .arg(&self.grid.z.mom)
-                .arg(&mass_inv)
-                .arg(&grid_size_inv)
-                .arg(&size_y_pow)
-                .arg(&size_z_pow)
-                .launch(self.state.launch_config)?;
-        }
-
-        fft_z2z_in_place(
-            &mut self.comps.workspace,
-            &self.state.stream,
-            &self.grid.fft,
-            FftDirection::Inverse,
-        )?;
-
-        unsafe {
-            let mut launch = self.state.stream.launch_builder(gp_potential);
-            launch
-                .arg(&self.comps.c1.psi)
-                .arg(&mut self.comps.workspace);
-            if let Some(phi) = phi {
-                launch.arg(phi);
-            }
-            launch
-                .arg(&self.grid.x.pos)
-                .arg(&self.grid.y.pos)
-                .arg(&self.grid.z.pos)
-                .arg(&time)
-                .arg(&size_y_pow)
-                .arg(&size_z_pow)
-                .launch(self.state.launch_config)?;
-        }
-
-        Ok(())
-    }
-}
 
 impl Condensate<System3D1C> {
     pub(crate) fn build_kinetic_operator_gpu(
@@ -98,5 +31,63 @@ impl Condensate<System3D1C> {
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
         )
+    }
+
+    pub(crate) fn apply_gp_operator_gpu(&mut self, time: f64) -> Result<()> {
+        let gp_potential =
+            self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
+
+        fft_z2z_into(
+            &self.gpu.comps.c1.psi,
+            &mut self.gpu.comps.workspace,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft,
+            FftDirection::Forward,
+        )?;
+
+        unsafe {
+            self.gpu
+                .state
+                .stream
+                .launch_builder(
+                    &self.gpu.kernels.operators.apply_kinetic_operator,
+                )
+                .arg(&mut self.gpu.comps.workspace)
+                .arg(&self.gpu.grid.x.mom)
+                .arg(&self.gpu.grid.y.mom)
+                .arg(&self.gpu.grid.z.mom)
+                .arg(&self.comps.c1.mass_inv)
+                .arg(&self.grid.grid_size_inv)
+                .arg(&self.grid.y.size_pow)
+                .arg(&self.grid.z.size_pow)
+                .launch(self.gpu.state.launch_config)?;
+        }
+
+        fft_z2z_in_place(
+            &mut self.gpu.comps.workspace,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft,
+            FftDirection::Inverse,
+        )?;
+
+        unsafe {
+            let mut launch = self.gpu.state.stream.launch_builder(gp_potential);
+            launch
+                .arg(&self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.workspace);
+            if let Some(dipolar) = &self.dipolar_interaction {
+                launch.arg(&dipolar.workspace_gpu);
+            }
+            launch
+                .arg(&self.gpu.grid.x.pos)
+                .arg(&self.gpu.grid.y.pos)
+                .arg(&self.gpu.grid.z.pos)
+                .arg(&time)
+                .arg(&self.grid.y.size_pow)
+                .arg(&self.grid.z.size_pow)
+                .launch(self.gpu.state.launch_config)?;
+        }
+
+        Ok(())
     }
 }

@@ -23,6 +23,7 @@ pub struct Condensate<S: System> {
 
     pub(crate) frame: Option<S::Frame>,
     pub(crate) dipolar_interaction: Option<S::DipolarInteraction>,
+    pub(crate) ground_state_constraint: Option<S::GroundStateConstraint>,
 
     pub(crate) imaginary_time: f64,
     pub(crate) real_time: f64,

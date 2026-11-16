@@ -19,6 +19,8 @@ pub enum SupergrossError {
     #[cfg(feature = "cuda")]
     #[error("cuFFT error: {0}")]
     CuFft(#[from] cudarc::cufft::result::CufftError),
+    #[error("ground-state constraints can not be combined with a frame")]
+    GroundStateConstraintWithFrame,
     #[error("ground_state method has not been set")]
     GroundStateMethodNotSet,
     #[error("ground-state monitor has not been set")]

@@ -253,12 +253,7 @@ impl Condensate<System2D1C> {
 
     pub(crate) fn residual_gpu(&mut self, time: f64) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
-        self.gpu.apply_gp_operator(
-            time,
-            self.comps.c1.mass_inv,
-            &self.grid,
-            self.frame.as_ref(),
-        )?;
+        self.apply_gp_operator_gpu(time)?;
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,

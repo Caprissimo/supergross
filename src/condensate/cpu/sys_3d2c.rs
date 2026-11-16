@@ -113,6 +113,7 @@ impl Condensate<System3D2C> {
             comps,
             frame: None,
             dipolar_interaction: None,
+            ground_state_constraint: None,
             imaginary_time: 0.0,
             real_time: 0.0,
             ground_state_method: None,

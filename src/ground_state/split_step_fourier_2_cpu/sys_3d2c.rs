@@ -6,7 +6,7 @@ use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
     ConvergenceStatus, ResidualController, ResidualConvergence,
-    residual_converged,
+    residual_satisfied,
 };
 use crate::operators::cpu::apply_position_step_2c;
 use crate::system::System3D2C;
@@ -158,7 +158,7 @@ impl Condensate<System3D2C> {
                 Ok(condensate.observables_cpu(condensate.imaginary_time))
             })?;
 
-            if residual_converged!(
+            let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: true,
                 residual: {
@@ -181,7 +181,9 @@ impl Condensate<System3D2C> {
                     ),
                     dt,
                 )
-            ) {
+            );
+
+            if convergence.is_some() && residual_satisfied {
                 status = ConvergenceStatus::Converged;
                 break;
             }

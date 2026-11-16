@@ -1,8 +1,9 @@
-use approx::assert_relative_eq;
+use approx::{assert_abs_diff_eq, assert_relative_eq};
 use num_complex::Complex;
 
 use supergross::{
-    Condensate, GroundStateMethod, ResidualConvergence, System2D1C, closure,
+    AngularMomentumConstraint, Condensate, ConvergenceStatus,
+    GroundStateMethod, ResidualConvergence, System2D1C, closure,
 };
 
 #[test]
@@ -19,7 +20,6 @@ fn mf() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let max_iter = 1000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
@@ -27,11 +27,14 @@ fn mf() {
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,
-        max_iter,
+        max_iter: 1000,
         convergence,
     };
     condensate.set_ground_state_method(method).unwrap();
-    condensate.ground_state().unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
 
     let chemical_potential = condensate.chemical_potential(0.0).unwrap();
 
@@ -65,7 +68,6 @@ fn mf_rot() {
     condensate.set_rotating_frame(|_t| 0.4).unwrap();
 
     let dt = 2.0e-2;
-    let max_iter = 20000;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
@@ -73,11 +75,14 @@ fn mf_rot() {
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,
-        max_iter,
+        max_iter: 20000,
         convergence,
     };
     condensate.set_ground_state_method(method).unwrap();
-    condensate.ground_state().unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
 
     let energy = condensate.total_energy_rotating(0.0).unwrap().unwrap();
 
@@ -85,4 +90,59 @@ fn mf_rot() {
     let energy_reference = 8.36059;
 
     assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
+}
+
+#[test]
+fn mf_ang() {
+    let mut condensate =
+        Condensate::<System2D1C>::new((7, 7), (20.0, 20.0), 1.0, 1.0).unwrap();
+    condensate.set_trap(closure!(|(x, y), _t| 0.5 * (x * x + y * y)));
+    let g = 500.0;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate
+        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+    condensate
+        .initialize_psi(closure!(|(x, y)| {
+            let omega = 0.4;
+            let gaussian = (-0.5 * omega * (x * x + y * y)).exp();
+            let scale = omega.sqrt();
+            Complex::new(gaussian * (1.0 + scale * x), gaussian * scale * y)
+        }))
+        .unwrap();
+
+    let angular_momentum_target = 0.25;
+    let angular_momentum_tolerance = 1.0e-5;
+    condensate
+        .set_ground_state_angular_momentum(AngularMomentumConstraint {
+            target: angular_momentum_target,
+            tolerance: Some(angular_momentum_tolerance),
+            penalty_strength: 1.0,
+            multiplier_rate: 1.0,
+        })
+        .unwrap();
+
+    let dt = 2.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Gpu {
+        dt,
+        max_iter: 20000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    let angular_momentum = condensate.angular_momentum().unwrap();
+
+    assert_abs_diff_eq!(
+        angular_momentum,
+        angular_momentum_target,
+        epsilon = angular_momentum_tolerance
+    );
 }

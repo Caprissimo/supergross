@@ -23,6 +23,10 @@ impl Condensate<System2D1C> {
     }
 
     pub fn ground_state(&mut self) -> Result<ConvergenceStatus> {
+        if self.ground_state_constraint.is_some() && self.frame.is_some() {
+            return Err(SupergrossError::GroundStateConstraintWithFrame);
+        }
+
         let method = self
             .ground_state_method
             .as_ref()

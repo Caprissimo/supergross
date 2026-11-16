@@ -20,10 +20,14 @@ impl Condensate<System2D1C> {
         );
     }
 
-    pub(crate) fn apply_gp_operator(&mut self, time: f64) {
-        if let Some(frame) = &self.frame {
-            let omega = (frame.omega)(time);
+    pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64) {
+        let omega = self
+            .frame
+            .as_ref()
+            .map(|frame| (frame.omega)(time))
+            .or_else(|| self.ground_state_effective_omega());
 
+        if let Some(omega) = omega {
             ndfft_par(
                 &self.comps.c1.psi,
                 &mut self.comps.workspace,

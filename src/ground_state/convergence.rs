@@ -109,7 +109,7 @@ impl ResidualController {
     }
 }
 
-macro_rules! residual_converged {
+macro_rules! residual_satisfied {
     (
         $controller:expr, $dt:ident, $last:expr,
         cycle_complete: $cycle_complete:expr,
@@ -118,16 +118,17 @@ macro_rules! residual_converged {
     ) => {{
         use $crate::ground_state::convergence::ResidualDecision;
 
-        let mut converged = false;
+        let mut satisfied = true;
 
         if let Some(controller) = $controller.as_mut() {
+            satisfied = false;
             let cycle_complete = $cycle_complete;
             if controller.should_check($dt, cycle_complete)
                 || (cycle_complete && $last)
             {
                 match controller.observe($residual) {
                     ResidualDecision::Continue => {}
-                    ResidualDecision::Converged => converged = true,
+                    ResidualDecision::Converged => satisfied = true,
                     ResidualDecision::ReduceStep { factor } => {
                         $dt *= factor;
                         $rebuild;
@@ -136,8 +137,8 @@ macro_rules! residual_converged {
             }
         }
 
-        converged
+        satisfied
     }};
 }
 
-pub(crate) use residual_converged;
+pub(crate) use residual_satisfied;

@@ -29,7 +29,7 @@ impl Condensate<System1D2C> {
         );
     }
 
-    pub(crate) fn apply_gp_operator(
+    pub(crate) fn apply_gp_operator_cpu(
         &mut self,
         component: ComponentId,
         time: f64,

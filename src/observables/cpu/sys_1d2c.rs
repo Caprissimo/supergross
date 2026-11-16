@@ -218,7 +218,7 @@ impl Condensate<System1D2C> {
         component: ComponentId,
         time: f64,
     ) -> f64 {
-        self.apply_gp_operator(component, time);
+        self.apply_gp_operator_cpu(component, time);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,

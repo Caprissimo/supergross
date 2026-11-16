@@ -37,7 +37,7 @@ impl Condensate<System3D1C> {
             / position.moments.norm_sqr;
         let position_norm = position.moments.norm_sqr;
         let momentum_norm = momentum.norm_sqr;
-        self.apply_gp_operator(time);
+        self.apply_gp_operator_cpu(time);
         let residual = compute_residual(
             &self.comps.c1.psi,
             &mut self.comps.workspace,
@@ -217,7 +217,7 @@ impl Condensate<System3D1C> {
 
     pub(crate) fn residual_cpu(&mut self, time: f64) -> Result<f64> {
         self.update_dipolar_potential_cpu(time)?;
-        self.apply_gp_operator(time);
+        self.apply_gp_operator_cpu(time);
         let h_psi = &mut self.comps.workspace;
         Ok(compute_residual(
             &self.comps.c1.psi,
