@@ -220,7 +220,8 @@ impl Condensate<System2D1C> {
         let mut angular_momentum = 0.0;
         if let Some(constraint) = self.ground_state_constraint.as_mut() {
             constraint.reset(self.imaginary_time);
-            angular_momentum = self.angular_momentum_gpu()?;
+            angular_momentum = self
+                .angular_momentum_with_norm_gpu(self.comps.c1.normalization)?;
         }
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
@@ -271,7 +272,9 @@ impl Condensate<System2D1C> {
             })?;
 
             if self.ground_state_constraint.is_some() && cycle_complete {
-                angular_momentum = self.angular_momentum_gpu()?;
+                angular_momentum = self.angular_momentum_with_norm_gpu(
+                    self.comps.c1.normalization,
+                )?;
             }
 
             let angular_satisfied = self.ground_state_angular_satisfied(

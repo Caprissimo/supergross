@@ -1,5 +1,4 @@
 use ndarray::Zip;
-use ndrustfft::ndfft_par;
 
 use super::super::Observables2D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual};
@@ -24,7 +23,8 @@ impl Condensate<System2D1C> {
         let total_energy = kinetic_energy
             + position.component_energy.trap
             + position.interaction_energy;
-        let angular_momentum = self.angular_momentum_cpu();
+        let angular_momentum =
+            self.angular_momentum_with_norm_cpu(position.moments.norm_sqr);
         let rotation = self
             .frame
             .as_ref()
@@ -128,7 +128,11 @@ impl Condensate<System2D1C> {
 
         if let Some(frame) = &self.frame {
             let omega = (frame.omega)(time);
-            chemical_potential - omega * self.angular_momentum_cpu()
+            chemical_potential
+                - omega
+                    * self.angular_momentum_with_norm_cpu(
+                        position.moments.norm_sqr,
+                    )
         } else {
             chemical_potential
         }
@@ -136,25 +140,19 @@ impl Condensate<System2D1C> {
 
     pub(crate) fn angular_momentum_cpu(&mut self) -> f64 {
         let norm_sqr = self.norm_sqr_cpu();
-        let psi = &self.comps.c1.psi;
-        let workspace = &mut self.comps.workspace;
-        let grid = &self.grid;
+        self.angular_momentum_with_norm_cpu(norm_sqr)
+    }
 
-        ndfft_par(psi, workspace, &grid.y.fft, 1);
-        let xpy = integrate_map(
-            workspace,
-            grid.dxdy / grid.y.size as f64,
-            |(i, j), psi_ij| grid.x.pos[i] * grid.y.mom[j] * psi_ij.norm_sqr(),
-        );
-
-        ndfft_par(psi, workspace, &grid.x.fft, 0);
-        let ypx = integrate_map(
-            workspace,
-            grid.dxdy / grid.x.size as f64,
-            |(i, j), psi_ij| grid.y.pos[j] * grid.x.mom[i] * psi_ij.norm_sqr(),
-        );
-
-        (xpy - ypx) / norm_sqr
+    pub(crate) fn angular_momentum_with_norm_cpu(
+        &mut self,
+        norm_sqr: f64,
+    ) -> f64 {
+        two_dimensions::angular_momentum(
+            &self.comps.c1.psi,
+            &mut self.comps.workspace,
+            &self.grid,
+            norm_sqr,
+        )
     }
 
     pub(crate) fn position_axes_cpu(&self) -> (f64, f64) {

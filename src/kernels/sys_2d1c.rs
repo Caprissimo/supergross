@@ -3,6 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_1C_SOURCE, OPERATOR_2D_SOURCE};
+use super::two_dimensions::{ANGULAR_MOMENTUM_SOURCE, RotationKernels2D};
 use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -16,6 +17,10 @@ const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_2d1c.cu"
 ));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/sys_2d1c.cu"
+));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/position/sys_2d1c.cu"
@@ -23,14 +28,6 @@ const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
 const MOMENTUM_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/momentum/sys_2d1c.cu"
-));
-const ANGULAR_MOMENTUM_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/observables/angular_momentum/sys_2d1c.cu"
-));
-const ROTATION_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/sys_2d1c.cu"
 ));
 
 pub struct Kernels2D1C {
@@ -40,7 +37,7 @@ pub struct Kernels2D1C {
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
     pub(crate) angular_momentum: CudaFunction,
-    pub(crate) rotation: Option<RotationKernels2D1C>,
+    pub(crate) rotation: Option<RotationKernels2D>,
 }
 
 impl Kernels2D1C {
@@ -121,39 +118,13 @@ impl Condensate<System2D1C> {
 
         Ok(())
     }
-}
 
-pub(crate) struct RotationKernels2D1C {
-    pub(crate) apply_rotating_step_x: CudaFunction,
-    pub(crate) apply_rotating_step_y: CudaFunction,
-    pub(crate) apply_rotating_operator_x: CudaFunction,
-    pub(crate) add_rotating_operator_y: CudaFunction,
-}
-
-impl RotationKernels2D1C {
-    pub(crate) fn compile(context: &Arc<CudaContext>) -> Result<Self> {
-        let module = compile(ROTATION_SOURCE, context)?;
-
-        Ok(Self {
-            apply_rotating_step_x: module
-                .load_function("apply_rotating_step_x")?,
-            apply_rotating_step_y: module
-                .load_function("apply_rotating_step_y")?,
-            apply_rotating_operator_x: module
-                .load_function("apply_rotating_operator_x")?,
-            add_rotating_operator_y: module
-                .load_function("add_rotating_operator_y")?,
-        })
-    }
-}
-
-impl Kernels2D1C {
-    pub(crate) fn ensure_rotation(
-        &mut self,
-        context: &Arc<CudaContext>,
-    ) -> Result<()> {
-        if self.rotation.is_none() {
-            self.rotation = Some(RotationKernels2D1C::compile(context)?);
+    pub(crate) fn ensure_rotation_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.rotation.is_none() {
+            self.gpu.kernels.rotation = Some(RotationKernels2D::compile(
+                &self.gpu.state.context,
+                ROTATING_STEP_SOURCE,
+            )?);
         }
 
         Ok(())

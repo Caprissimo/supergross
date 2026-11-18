@@ -3,6 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_2C_SOURCE, OPERATOR_2D_SOURCE};
+use super::two_dimensions::{ANGULAR_MOMENTUM_SOURCE, RotationKernels2D};
 use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -15,6 +16,10 @@ const OPERATOR_SOURCE: &str = include_str!(concat!(
 const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_2d2c.cu"
+));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/sys_2d2c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -31,12 +36,18 @@ pub struct Kernels2D2C {
     pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
+    pub(crate) angular_momentum: CudaFunction,
+    pub(crate) rotation: Option<RotationKernels2D>,
 }
 
 impl Kernels2D2C {
     pub(crate) fn new(context: &Arc<CudaContext>) -> Result<Self> {
         let momentum_module = compile(
             format!("{GENERAL_SOURCE}\n{MOMENTUM_QUANTITIES_SOURCE}"),
+            context,
+        )?;
+        let angular_module = compile(
+            format!("{GENERAL_SOURCE}\n{ANGULAR_MOMENTUM_SOURCE}"),
             context,
         )?;
         Ok(Self {
@@ -50,6 +61,9 @@ impl Kernels2D2C {
             position_quantities: None,
             momentum_quantities: momentum_module
                 .load_function("momentum_quantities")?,
+            angular_momentum: angular_module
+                .load_function("angular_momentum")?,
+            rotation: None,
         })
     }
 
@@ -100,6 +114,17 @@ impl Condensate<System2D2C> {
             )?;
             self.gpu.kernels.position_quantities =
                 Some(module.load_function("position_quantities")?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_rotation_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.rotation.is_none() {
+            self.gpu.kernels.rotation = Some(RotationKernels2D::compile(
+                &self.gpu.state.context,
+                ROTATING_STEP_SOURCE,
+            )?);
         }
 
         Ok(())

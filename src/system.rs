@@ -7,7 +7,7 @@ use crate::components::{OneComponent, TwoComponents};
 #[cfg(feature = "cuda")]
 use crate::components::{OneComponentGpu, TwoComponentsGpu};
 use crate::dipolar::DipolarInteraction3D1C;
-use crate::frame::Frame2D1C;
+use crate::frame::RotatingFrame2D;
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
@@ -93,7 +93,7 @@ impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
 
-    type Frame = Frame2D1C;
+    type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
     type GroundStateConstraint = GroundStateConstraint2D1C;
 
@@ -111,7 +111,7 @@ impl System for System2D2C {
     type Grid = Grid2D;
     type Components = TwoComponents<Ix2, Trap2D, Interaction2C>;
 
-    type Frame = Infallible;
+    type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
     type GroundStateConstraint = Infallible;
 

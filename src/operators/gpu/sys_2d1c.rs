@@ -1,11 +1,9 @@
 use super::build_kinetic_operator_2d;
 
-use cudarc::cufft::FftDirection;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
@@ -35,108 +33,25 @@ impl Condensate<System2D1C> {
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 
         if let Some(omega) = omega {
-            let rotation = self.gpu.kernels.rotation.as_ref().unwrap();
-
-            fft_z2z_into(
+            super::two_dimensions::apply_rotating_operator(
                 &mut self.gpu.comps.c1.psi,
                 &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_x,
-                FftDirection::Forward,
-            )?;
-
-            unsafe {
-                self.gpu
-                    .state
-                    .stream
-                    .launch_builder(&rotation.apply_rotating_operator_x)
-                    .arg(&mut self.gpu.comps.workspace)
-                    .arg(&self.gpu.grid.x.mom)
-                    .arg(&self.gpu.grid.y.pos)
-                    .arg(&omega)
-                    .arg(&self.comps.c1.mass_inv)
-                    .arg(&self.grid.x.size_inv)
-                    .arg(&self.grid.y.size_pow)
-                    .launch(self.gpu.state.launch_config)?;
-            }
-
-            fft_z2z_in_place(
-                &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_x,
-                FftDirection::Inverse,
-            )?;
-            fft_z2z_in_place(
-                &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_y,
-                FftDirection::Forward,
-            )?;
-            fft_z2z_in_place(
-                &mut self.gpu.comps.c1.psi,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_y,
-                FftDirection::Forward,
-            )?;
-
-            unsafe {
-                self.gpu
-                    .state
-                    .stream
-                    .launch_builder(&rotation.add_rotating_operator_y)
-                    .arg(&mut self.gpu.comps.c1.psi)
-                    .arg(&mut self.gpu.comps.workspace)
-                    .arg(&self.gpu.grid.x.pos)
-                    .arg(&self.gpu.grid.y.mom)
-                    .arg(&omega)
-                    .arg(&self.comps.c1.mass_inv)
-                    .arg(&self.grid.y.size_inv)
-                    .arg(&self.grid.y.size_pow)
-                    .launch(self.gpu.state.launch_config)?;
-            }
-
-            fft_z2z_in_place(
-                &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_y,
-                FftDirection::Inverse,
-            )?;
-            fft_z2z_in_place(
-                &mut self.gpu.comps.c1.psi,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft_y,
-                FftDirection::Inverse,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                self.gpu.kernels.rotation.as_ref().unwrap(),
+                self.comps.c1.mass_inv,
+                omega,
             )?;
         } else {
-            fft_z2z_into(
+            super::two_dimensions::apply_kinetic_operator(
                 &self.gpu.comps.c1.psi,
                 &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft,
-                FftDirection::Forward,
-            )?;
-
-            unsafe {
-                self.gpu
-                    .state
-                    .stream
-                    .launch_builder(
-                        &self.gpu.kernels.operators.apply_kinetic_operator,
-                    )
-                    .arg(&mut self.gpu.comps.workspace)
-                    .arg(&self.gpu.grid.x.mom)
-                    .arg(&self.gpu.grid.y.mom)
-                    .arg(&self.comps.c1.mass_inv)
-                    .arg(&self.grid.grid_size_inv)
-                    .arg(&self.grid.y.size_pow)
-                    .launch(self.gpu.state.launch_config)?;
-            }
-
-            fft_z2z_in_place(
-                &mut self.gpu.comps.workspace,
-                &self.gpu.state.stream,
-                &self.gpu.grid.fft,
-                FftDirection::Inverse,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                &self.gpu.kernels.operators.apply_kinetic_operator,
+                self.comps.c1.mass_inv,
             )?;
         }
 

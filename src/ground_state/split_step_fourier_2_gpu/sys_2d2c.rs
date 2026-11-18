@@ -106,6 +106,131 @@ impl Condensate<System2D2C> {
         Ok(())
     }
 
+    fn apply_rotating_step_ssf2gpu(
+        &mut self,
+        step: f64,
+        omega: f64,
+        reverse: bool,
+    ) -> Result<()> {
+        if reverse {
+            self.apply_rotating_step_y_ssf2gpu(step, omega)?;
+            self.apply_rotating_step_x_ssf2gpu(step, omega)?;
+        } else {
+            self.apply_rotating_step_x_ssf2gpu(step, omega)?;
+            self.apply_rotating_step_y_ssf2gpu(step, omega)?;
+        }
+
+        Ok(())
+    }
+
+    fn apply_rotating_step_x_ssf2gpu(
+        &mut self,
+        step: f64,
+        omega: f64,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Forward,
+        )?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c2.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Forward,
+        )?;
+
+        unsafe {
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.apply_rotating_step_x)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.c2.psi)
+                .arg(&self.gpu.grid.x.mom)
+                .arg(&self.gpu.grid.y.pos)
+                .arg(&step)
+                .arg(&omega)
+                .arg(&self.comps.c1.mass_inv)
+                .arg(&self.comps.c2.mass_inv)
+                .arg(&self.grid.x.size_inv)
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
+        }
+
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c2.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Inverse,
+        )?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_x,
+            FftDirection::Inverse,
+        )?;
+
+        Ok(())
+    }
+
+    fn apply_rotating_step_y_ssf2gpu(
+        &mut self,
+        step: f64,
+        omega: f64,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Forward,
+        )?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c2.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Forward,
+        )?;
+
+        unsafe {
+            self.gpu
+                .state
+                .stream
+                .launch_builder(&kernels.apply_rotating_step_y)
+                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.c2.psi)
+                .arg(&self.gpu.grid.x.pos)
+                .arg(&self.gpu.grid.y.mom)
+                .arg(&step)
+                .arg(&omega)
+                .arg(&self.comps.c1.mass_inv)
+                .arg(&self.comps.c2.mass_inv)
+                .arg(&self.grid.y.size_inv)
+                .arg(&self.grid.y.size_pow)
+                .launch(self.gpu.state.launch_config)?;
+        }
+
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c2.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Inverse,
+        )?;
+        fft_z2z_in_place(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.state.stream,
+            &self.gpu.grid.fft_y,
+            FftDirection::Inverse,
+        )?;
+
+        Ok(())
+    }
+
     pub(crate) fn ground_state_ssf2gpu(
         &mut self,
         mut dt: f64,
@@ -117,31 +242,37 @@ impl Condensate<System2D2C> {
 
         self.normalize_gpu()?;
 
-        let mut kinetic_operator_c1_x = self
-            .gpu
-            .state
-            .stream
-            .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        let mut kinetic_operator_c1_y = self
-            .gpu
-            .state
-            .stream
-            .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-        let mut kinetic_operator_c2_x = self
-            .gpu
-            .state
-            .stream
-            .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        let mut kinetic_operator_c2_y = self
-            .gpu
-            .state
-            .stream
-            .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-        self.build_kinetic_operator_gpu(
-            (&mut kinetic_operator_c1_x, &mut kinetic_operator_c1_y),
-            (&mut kinetic_operator_c2_x, &mut kinetic_operator_c2_y),
-            dt,
-        )?;
+        let mut kinetic_operators = if self.frame.is_none() {
+            let mut operator1_x = self
+                .gpu
+                .state
+                .stream
+                .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
+            let mut operator1_y = self
+                .gpu
+                .state
+                .stream
+                .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
+            let mut operator2_x = self
+                .gpu
+                .state
+                .stream
+                .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
+            let mut operator2_y = self
+                .gpu
+                .state
+                .stream
+                .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
+            self.build_kinetic_operator_gpu(
+                (&mut operator1_x, &mut operator1_y),
+                (&mut operator2_x, &mut operator2_y),
+                dt,
+            )?;
+
+            Some((operator1_x, operator1_y, operator2_x, operator2_y))
+        } else {
+            None
+        };
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
@@ -161,15 +292,23 @@ impl Condensate<System2D2C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+            let cycle_complete = (iter & 1) == 0;
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            self.apply_momentum_step_ssf2gpu(
-                &kinetic_operator_c1_x,
-                &kinetic_operator_c1_y,
-                &kinetic_operator_c2_x,
-                &kinetic_operator_c2_y,
-            )?;
+            if let Some((operator1_x, operator1_y, operator2_x, operator2_y)) =
+                &kinetic_operators
+            {
+                self.apply_momentum_step_ssf2gpu(
+                    operator1_x,
+                    operator1_y,
+                    operator2_x,
+                    operator2_y,
+                )?;
+            } else {
+                let omega = (self.frame.as_ref().unwrap().omega)(midpoint);
+                self.apply_rotating_step_ssf2gpu(dt, omega, cycle_complete)?;
+            }
 
             self.apply_position_step_ssf2gpu()?;
 
@@ -183,7 +322,7 @@ impl Condensate<System2D2C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: true,
+                cycle_complete: kinetic_operators.is_some() || cycle_complete,
                 residual: {
                     let residual1 =
                         self.residual_gpu(ComponentId::First, self.imaginary_time)?;
@@ -191,17 +330,17 @@ impl Condensate<System2D2C> {
                         self.residual_gpu(ComponentId::Second, self.imaginary_time)?;
                     residual1.max(residual2)
                 },
-                rebuild: self.build_kinetic_operator_gpu(
-                    (
-                        &mut kinetic_operator_c1_x,
-                        &mut kinetic_operator_c1_y,
-                    ),
-                    (
-                        &mut kinetic_operator_c2_x,
-                        &mut kinetic_operator_c2_y,
-                    ),
-                    dt,
-                )?
+                rebuild: if let Some((
+                    operator1_x, operator1_y,
+                    operator2_x, operator2_y,
+                )) = &mut kinetic_operators
+                {
+                    self.build_kinetic_operator_gpu(
+                        (operator1_x, operator1_y),
+                        (operator2_x, operator2_y),
+                        dt,
+                    )?;
+                }
             );
 
             if convergence.is_some() && residual_satisfied {

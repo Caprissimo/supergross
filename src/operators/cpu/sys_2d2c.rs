@@ -34,26 +34,54 @@ impl Condensate<System2D2C> {
         component: ComponentId,
         time: f64,
     ) {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let (selected, other) = match component {
-            ComponentId::First => (&self.comps.c1, &self.comps.c2),
-            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
+            ComponentId::First => (&mut self.comps.c1, &self.comps.c2),
+            ComponentId::Second => (&mut self.comps.c2, &self.comps.c1),
         };
-
-        let psi = &selected.psi;
         let h_psi = &mut self.comps.workspace;
 
-        ndfft_par(psi, h_psi, &self.grid.y.fft, 1);
-        ndfft_inplace_par(h_psi, &self.grid.x.fft, 0);
+        if let Some(omega) = omega {
+            ndfft_par(&selected.psi, h_psi, &self.grid.x.fft, 0);
+            Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
+                *h_psi_ij *= 0.5
+                    * selected.mass_inv
+                    * self.grid.x.mom[i]
+                    * self.grid.x.mom[i]
+                    + omega * self.grid.y.pos[j] * self.grid.x.mom[i];
+            });
+            ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
 
-        Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
-            let px = self.grid.x.mom[i];
-            let py = self.grid.y.mom[j];
-            *h_psi_ij *= 0.5 * selected.mass_inv * (px * px + py * py);
-        });
+            ndfft_inplace_par(h_psi, &self.grid.y.fft, 1);
+            ndfft_inplace_par(&mut selected.psi, &self.grid.y.fft, 1);
+            Zip::indexed(h_psi.view_mut())
+                .and(&selected.psi)
+                .par_for_each(|(i, j), h_psi_ij, &psi_ij| {
+                    *h_psi_ij += (0.5
+                        * selected.mass_inv
+                        * self.grid.y.mom[j]
+                        * self.grid.y.mom[j]
+                        - omega * self.grid.x.pos[i] * self.grid.y.mom[j])
+                        * psi_ij;
+                });
+            ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
+            ndifft_inplace_par(&mut selected.psi, &self.grid.y.fft, 1);
+        } else {
+            ndfft_par(&selected.psi, h_psi, &self.grid.y.fft, 1);
+            ndfft_inplace_par(h_psi, &self.grid.x.fft, 0);
 
-        ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
-        ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
+            Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
+                *h_psi_ij *= 0.5
+                    * selected.mass_inv
+                    * (self.grid.x.mom[i] * self.grid.x.mom[i]
+                        + self.grid.y.mom[j] * self.grid.y.mom[j]);
+            });
 
+            ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
+            ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
+        }
+
+        let psi = &selected.psi;
         Zip::indexed(h_psi.view_mut())
             .and(psi)
             .and(&other.psi)

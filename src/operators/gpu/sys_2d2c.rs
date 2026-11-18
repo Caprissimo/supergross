@@ -1,12 +1,10 @@
 use super::build_kinetic_operator_2d;
 
-use cudarc::cufft::FftDirection;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
@@ -42,6 +40,7 @@ impl Condensate<System2D2C> {
         component: ComponentId,
         time: f64,
     ) -> Result<()> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let gp_potential =
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 
@@ -50,41 +49,33 @@ impl Condensate<System2D2C> {
             ComponentId::Second => self.comps.c2.mass_inv,
         };
         let selected = match component {
-            ComponentId::First => &self.gpu.comps.c1,
-            ComponentId::Second => &self.gpu.comps.c2,
+            ComponentId::First => &mut self.gpu.comps.c1,
+            ComponentId::Second => &mut self.gpu.comps.c2,
         };
         let first = component == ComponentId::First;
 
-        fft_z2z_into(
-            &selected.psi,
-            &mut self.gpu.comps.workspace,
-            &self.gpu.state.stream,
-            &self.gpu.grid.fft,
-            FftDirection::Forward,
-        )?;
-
-        unsafe {
-            self.gpu
-                .state
-                .stream
-                .launch_builder(
-                    &self.gpu.kernels.operators.apply_kinetic_operator,
-                )
-                .arg(&mut self.gpu.comps.workspace)
-                .arg(&self.gpu.grid.x.mom)
-                .arg(&self.gpu.grid.y.mom)
-                .arg(&mass_inv)
-                .arg(&self.grid.grid_size_inv)
-                .arg(&self.grid.y.size_pow)
-                .launch(self.gpu.state.launch_config)?;
+        if let Some(omega) = omega {
+            super::two_dimensions::apply_rotating_operator(
+                &mut selected.psi,
+                &mut self.gpu.comps.workspace,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                self.gpu.kernels.rotation.as_ref().unwrap(),
+                mass_inv,
+                omega,
+            )?;
+        } else {
+            super::two_dimensions::apply_kinetic_operator(
+                &selected.psi,
+                &mut self.gpu.comps.workspace,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                &self.gpu.kernels.operators.apply_kinetic_operator,
+                mass_inv,
+            )?;
         }
-
-        fft_z2z_in_place(
-            &mut self.gpu.comps.workspace,
-            &self.gpu.state.stream,
-            &self.gpu.grid.fft,
-            FftDirection::Inverse,
-        )?;
 
         unsafe {
             self.gpu

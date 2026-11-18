@@ -62,7 +62,7 @@ impl Condensate<System2D1C> {
         positive_finite("multiplier_rate", config.multiplier_rate)?;
 
         #[cfg(feature = "cuda")]
-        self.gpu.kernels.ensure_rotation(&self.gpu.state.context)?;
+        self.ensure_rotation_kernels()?;
 
         self.ground_state_constraint = Some(GroundStateConstraint2D1C {
             config,

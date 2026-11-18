@@ -61,3 +61,60 @@ pub(super) fn momentum_quantities(
         py_sqr,
     })
 }
+
+pub(super) fn angular_momentum(
+    psi: &CudaSlice<double2>,
+    fft_workspace: &mut CudaSlice<double2>,
+    grid: &Grid2D,
+    grid_gpu: &Grid2DGpu,
+    state: &mut StateGpu,
+    general: &GeneralKernels,
+    kernel: &CudaFunction,
+    norm_sqr: f64,
+) -> Result<f64> {
+    let reduce_sums = &general.reduce_sums;
+    let grid_size = grid.grid_size as u32;
+    let stream = &state.stream;
+    let workspace = &mut state.reduction_workspace;
+    let config = workspace.launch_config;
+
+    let mut angular_momentum = 0.0;
+    for (fft, r, p, momentum_x, weight) in [
+        (
+            &grid_gpu.fft_y,
+            &grid_gpu.x.pos,
+            &grid_gpu.y.mom,
+            false,
+            grid.dxdy * grid.y.size_inv,
+        ),
+        (
+            &grid_gpu.fft_x,
+            &grid_gpu.y.pos,
+            &grid_gpu.x.mom,
+            true,
+            -grid.dxdy * grid.x.size_inv,
+        ),
+    ] {
+        fft_z2z_into(psi, fft_workspace, stream, fft, FftDirection::Forward)?;
+
+        unsafe {
+            let mut partials = workspace.partials_mut(1);
+            stream
+                .launch_builder(kernel)
+                .arg(&*fft_workspace)
+                .arg(r)
+                .arg(p)
+                .arg(&mut partials)
+                .arg(&grid_size)
+                .arg(&grid.y.size_pow)
+                .arg(&momentum_x)
+                .launch(config)?;
+        }
+
+        let [contribution] =
+            workspace.reduce::<1>(reduce_sums, weight, stream)?;
+        angular_momentum += contribution;
+    }
+
+    Ok(angular_momentum / norm_sqr)
+}

@@ -3,6 +3,30 @@ use ndrustfft::{ndfft_inplace_par, ndfft_par};
 use num_complex::Complex;
 
 use crate::grid::Grid2D;
+use crate::numerics::integrate_map;
+
+pub(super) fn angular_momentum(
+    psi: &Array2<Complex<f64>>,
+    workspace: &mut Array2<Complex<f64>>,
+    grid: &Grid2D,
+    norm_sqr: f64,
+) -> f64 {
+    ndfft_par(psi, workspace, &grid.y.fft, 1);
+    let xpy = integrate_map(
+        workspace,
+        grid.dxdy / grid.y.size as f64,
+        |(i, j), psi_ij| grid.x.pos[i] * grid.y.mom[j] * psi_ij.norm_sqr(),
+    );
+
+    ndfft_par(psi, workspace, &grid.x.fft, 0);
+    let ypx = integrate_map(
+        workspace,
+        grid.dxdy / grid.x.size as f64,
+        |(i, j), psi_ij| grid.y.pos[j] * grid.x.mom[i] * psi_ij.norm_sqr(),
+    );
+
+    (xpy - ypx) / norm_sqr
+}
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct PositionMoments {

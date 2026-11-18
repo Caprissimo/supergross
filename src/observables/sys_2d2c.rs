@@ -10,6 +10,7 @@ pub struct ComponentObservables2D {
     pub kinetic_energy: f64,
     pub trap_energy: f64,
     pub chemical_potential: f64,
+    pub angular_momentum: f64,
     pub position_axes: (f64, f64),
     pub position_sqr_axes: (f64, f64),
     pub position_sqr: f64,
@@ -35,6 +36,7 @@ impl fmt::Display for ComponentObservables2D {
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
             ),
+            ("Angular momentum:", Value::Scalar(self.angular_momentum)),
             ("Position axes:", Value::Pair(self.position_axes)),
             (
                 "Position squared axes:",
@@ -96,6 +98,7 @@ pub struct Observables2D2C {
     pub component2: ComponentObservables2D,
     pub interaction_energy: f64,
     pub total_energy: f64,
+    pub total_energy_rotating: Option<f64>,
 }
 
 impl fmt::Display for Observables2D2C {
@@ -107,10 +110,15 @@ impl fmt::Display for Observables2D2C {
             self.component1, self.component2
         )?;
         let entries = [
-            ("Interaction energy:", self.interaction_energy),
-            ("Total energy:", self.total_energy),
+            ("Interaction energy:", Some(self.interaction_energy)),
+            ("Total energy:", Some(self.total_energy)),
+            ("Total energy rotating:", self.total_energy_rotating),
         ];
-        for (index, (label, value)) in entries.iter().enumerate() {
+        for (index, (label, value)) in entries
+            .iter()
+            .filter_map(|(label, value)| value.map(|value| (label, value)))
+            .enumerate()
+        {
             if index == 0 {
                 writeln!(f)?;
             }
@@ -193,6 +201,22 @@ impl Condensate<System2D2C> {
             return self.chemical_potential_gpu(component, time);
         }
         Ok(self.chemical_potential_cpu(component, time))
+    }
+
+    pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_rotating_gpu(time);
+        }
+        Ok(self.total_energy_rotating_cpu(time))
+    }
+
+    pub fn angular_momentum(&mut self, component: ComponentId) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.angular_momentum_gpu(component);
+        }
+        Ok(self.angular_momentum_cpu(component))
     }
 
     pub fn position_axes(
