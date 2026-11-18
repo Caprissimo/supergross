@@ -1,7 +1,6 @@
 use super::build_kinetic_operator_2d;
 
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_inplace_par, ndfft_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
 use crate::system::System2D1C;
@@ -28,57 +27,20 @@ impl Condensate<System2D1C> {
             .or_else(|| self.ground_state_effective_omega());
 
         if let Some(omega) = omega {
-            ndfft_par(
-                &self.comps.c1.psi,
+            super::two_dimensions::apply_rotating_operator(
+                &mut self.comps.c1.psi,
                 &mut self.comps.workspace,
-                &self.grid.x.fft,
-                0,
+                &self.grid,
+                self.comps.c1.mass_inv,
+                omega,
             );
-            Zip::indexed(self.comps.workspace.view_mut()).par_for_each(
-                |(i, j), h_psi_ij| {
-                    *h_psi_ij *= 0.5
-                        * self.comps.c1.mass_inv
-                        * self.grid.x.mom[i]
-                        * self.grid.x.mom[i]
-                        + omega * self.grid.y.pos[j] * self.grid.x.mom[i];
-                },
-            );
-            ndifft_inplace_par(&mut self.comps.workspace, &self.grid.x.fft, 0);
-
-            ndfft_inplace_par(&mut self.comps.workspace, &self.grid.y.fft, 1);
-            ndfft_inplace_par(&mut self.comps.c1.psi, &self.grid.y.fft, 1);
-            Zip::indexed(self.comps.workspace.view_mut())
-                .and(&self.comps.c1.psi)
-                .par_for_each(|(i, j), h_psi_ij, &psi_ij| {
-                    *h_psi_ij += (0.5
-                        * self.comps.c1.mass_inv
-                        * self.grid.y.mom[j]
-                        * self.grid.y.mom[j]
-                        - omega * self.grid.x.pos[i] * self.grid.y.mom[j])
-                        * psi_ij;
-                });
-            ndifft_inplace_par(&mut self.comps.workspace, &self.grid.y.fft, 1);
-            ndifft_inplace_par(&mut self.comps.c1.psi, &self.grid.y.fft, 1);
         } else {
-            ndfft_par(
+            super::two_dimensions::apply_kinetic_operator(
                 &self.comps.c1.psi,
                 &mut self.comps.workspace,
-                &self.grid.y.fft,
-                1,
+                &self.grid,
+                self.comps.c1.mass_inv,
             );
-            ndfft_inplace_par(&mut self.comps.workspace, &self.grid.x.fft, 0);
-
-            Zip::indexed(self.comps.workspace.view_mut()).par_for_each(
-                |(i, j), h_psi_ij| {
-                    *h_psi_ij *= 0.5
-                        * self.comps.c1.mass_inv
-                        * (self.grid.x.mom[i] * self.grid.x.mom[i]
-                            + self.grid.y.mom[j] * self.grid.y.mom[j]);
-                },
-            );
-
-            ndifft_inplace_par(&mut self.comps.workspace, &self.grid.x.fft, 0);
-            ndifft_inplace_par(&mut self.comps.workspace, &self.grid.y.fft, 1);
         }
 
         Zip::indexed(self.comps.workspace.view_mut())

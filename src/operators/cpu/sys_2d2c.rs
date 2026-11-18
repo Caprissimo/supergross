@@ -1,7 +1,6 @@
 use super::build_kinetic_operator_2d;
 
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_inplace_par, ndfft_par, ndifft_inplace_par};
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
@@ -34,7 +33,11 @@ impl Condensate<System2D2C> {
         component: ComponentId,
         time: f64,
     ) {
-        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let omega = self
+            .frame
+            .as_ref()
+            .map(|frame| (frame.omega)(time))
+            .or_else(|| self.ground_state_effective_omega());
         let (selected, other) = match component {
             ComponentId::First => (&mut self.comps.c1, &self.comps.c2),
             ComponentId::Second => (&mut self.comps.c2, &self.comps.c1),
@@ -42,43 +45,20 @@ impl Condensate<System2D2C> {
         let h_psi = &mut self.comps.workspace;
 
         if let Some(omega) = omega {
-            ndfft_par(&selected.psi, h_psi, &self.grid.x.fft, 0);
-            Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
-                *h_psi_ij *= 0.5
-                    * selected.mass_inv
-                    * self.grid.x.mom[i]
-                    * self.grid.x.mom[i]
-                    + omega * self.grid.y.pos[j] * self.grid.x.mom[i];
-            });
-            ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
-
-            ndfft_inplace_par(h_psi, &self.grid.y.fft, 1);
-            ndfft_inplace_par(&mut selected.psi, &self.grid.y.fft, 1);
-            Zip::indexed(h_psi.view_mut())
-                .and(&selected.psi)
-                .par_for_each(|(i, j), h_psi_ij, &psi_ij| {
-                    *h_psi_ij += (0.5
-                        * selected.mass_inv
-                        * self.grid.y.mom[j]
-                        * self.grid.y.mom[j]
-                        - omega * self.grid.x.pos[i] * self.grid.y.mom[j])
-                        * psi_ij;
-                });
-            ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
-            ndifft_inplace_par(&mut selected.psi, &self.grid.y.fft, 1);
+            super::two_dimensions::apply_rotating_operator(
+                &mut selected.psi,
+                h_psi,
+                &self.grid,
+                selected.mass_inv,
+                omega,
+            );
         } else {
-            ndfft_par(&selected.psi, h_psi, &self.grid.y.fft, 1);
-            ndfft_inplace_par(h_psi, &self.grid.x.fft, 0);
-
-            Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
-                *h_psi_ij *= 0.5
-                    * selected.mass_inv
-                    * (self.grid.x.mom[i] * self.grid.x.mom[i]
-                        + self.grid.y.mom[j] * self.grid.y.mom[j]);
-            });
-
-            ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
-            ndifft_inplace_par(h_psi, &self.grid.y.fft, 1);
+            super::two_dimensions::apply_kinetic_operator(
+                &selected.psi,
+                h_psi,
+                &self.grid,
+                selected.mass_inv,
+            );
         }
 
         let psi = &selected.psi;

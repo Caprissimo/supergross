@@ -1,9 +1,9 @@
-use approx::assert_relative_eq;
+use approx::{assert_abs_diff_eq, assert_relative_eq};
 use num_complex::Complex;
 
 use supergross::{
-    ComponentId, Condensate, ConvergenceStatus, GroundStateMethod,
-    ResidualConvergence, System2D2C, closure,
+    AngularMomentumConstraint, ComponentId, Condensate, ConvergenceStatus,
+    GroundStateMethod, ResidualConvergence, System2D2C, closure,
 };
 
 #[test]
@@ -167,4 +167,101 @@ fn mf_rot() {
     let energy_reference = 2.0 * 8.36059;
 
     assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
+}
+
+#[test]
+fn mf_ang() {
+    let mut condensate = Condensate::<System2D2C>::new(
+        (7, 7),
+        (20.0, 20.0),
+        (1.0, 1.0),
+        (1.0, 1.0),
+    )
+    .unwrap();
+    condensate.set_trap(
+        ComponentId::First,
+        closure!(|(x, y), _t| 0.5 * (x * x + y * y)),
+    );
+    condensate.set_trap(
+        ComponentId::Second,
+        closure!(|(x, y), _t| 0.5 * (x * x + y * y)),
+    );
+    condensate
+        .initialize_psi(
+            ComponentId::First,
+            closure!(|(x, y)| {
+                let omega = 0.4;
+                let gaussian = (-0.5 * omega * (x * x + y * y)).exp();
+                let scale = omega.sqrt();
+                Complex::new(gaussian * (1.0 + scale * x), gaussian * scale * y)
+            }),
+        )
+        .unwrap();
+    condensate
+        .initialize_psi(
+            ComponentId::Second,
+            closure!(|(x, y)| {
+                let omega = 0.4;
+                let gaussian = (-0.5 * omega * (x * x + y * y)).exp();
+                let scale = omega.sqrt();
+                Complex::new(gaussian * (1.0 + scale * x), gaussian * scale * y)
+            }),
+        )
+        .unwrap();
+    let g = 500.0;
+    condensate.set_interaction_potential(
+        ComponentId::First,
+        closure!(move |(n1, _n2), _t| g * n1),
+    );
+    condensate.set_interaction_potential(
+        ComponentId::Second,
+        closure!(move |(_n1, n2), _t| g * n2),
+    );
+    condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
+        0.5 * g * (n1 * n1 + n2 * n2)
+    }));
+
+    let angular_momentum_target = 0.25;
+    let angular_momentum_tolerance = 1.0e-5;
+    condensate
+        .set_ground_state_angular_momentum(AngularMomentumConstraint {
+            target: angular_momentum_target,
+            tolerance: Some(angular_momentum_tolerance),
+            penalty_strength: 1.0,
+            multiplier_rate: 1.0,
+        })
+        .unwrap();
+
+    let dt = 2.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Cpu {
+        dt,
+        max_iter: 20000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    let angular_momentum1 =
+        condensate.angular_momentum(ComponentId::First).unwrap();
+    let angular_momentum2 =
+        condensate.angular_momentum(ComponentId::Second).unwrap();
+    let norm_sqr1 = condensate.norm_sqr(ComponentId::First).unwrap();
+    let norm_sqr2 = condensate.norm_sqr(ComponentId::Second).unwrap();
+    let angular_momentum =
+        (norm_sqr1 * angular_momentum1 + norm_sqr2 * angular_momentum2)
+            / (norm_sqr1 + norm_sqr2);
+
+    assert_abs_diff_eq!(
+        angular_momentum,
+        angular_momentum_target,
+        epsilon = angular_momentum_tolerance
+    );
 }

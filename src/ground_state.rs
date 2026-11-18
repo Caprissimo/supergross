@@ -14,7 +14,7 @@ use crate::error::Result;
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
 pub use constraints::AngularMomentumConstraint;
-pub(crate) use constraints::GroundStateConstraint2D1C;
+pub(crate) use constraints::GroundStateConstraint2D;
 pub use convergence::ResidualConvergence;
 pub(crate) use convergence::{ResidualController, residual_satisfied};
 

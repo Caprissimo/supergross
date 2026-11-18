@@ -11,7 +11,7 @@ use crate::frame::RotatingFrame2D;
 use crate::grid::{Grid1D, Grid2D, Grid3D};
 #[cfg(feature = "cuda")]
 use crate::grid::{Grid1DGpu, Grid2DGpu, Grid3DGpu};
-use crate::ground_state::GroundStateConstraint2D1C;
+use crate::ground_state::GroundStateConstraint2D;
 #[cfg(feature = "cuda")]
 use crate::kernels::{
     Kernels1D1C, Kernels1D2C, Kernels2D1C, Kernels2D2C, Kernels3D1C,
@@ -95,7 +95,7 @@ impl System for System2D1C {
 
     type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
-    type GroundStateConstraint = GroundStateConstraint2D1C;
+    type GroundStateConstraint = GroundStateConstraint2D;
 
     type Observables = Observables2D1C;
 
@@ -113,7 +113,7 @@ impl System for System2D2C {
 
     type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
-    type GroundStateConstraint = Infallible;
+    type GroundStateConstraint = GroundStateConstraint2D;
 
     type Observables = Observables2D2C;
 
