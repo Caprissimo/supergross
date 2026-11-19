@@ -195,6 +195,9 @@ impl Condensate<System2D1C> {
             None
         };
 
+        let num_iter = num_iter
+            + usize::from(kinetic_operators.is_none() && (num_iter & 1) != 0);
+
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
             self.monitor_evolve(0, num_iter, |condensate| {
