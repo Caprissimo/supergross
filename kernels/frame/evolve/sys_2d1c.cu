@@ -12,12 +12,14 @@ extern "C" __global__ void apply_rotating_step_x(
     unsigned int idx_x = idx >> size_y_pow;
     unsigned int idx_y = idx & ((1u << size_y_pow) - 1u);
 
-    double op = 0.5 * mass_inv * px[idx_x] * px[idx_x]
+    double generator = 0.5 * mass_inv * px[idx_x] * px[idx_x]
         + omega * y[idx_y] * px[idx_x];
-    double factor = exp(-step * op) * size_x_inv;
+    double2 op;
+    sincos(-step * generator, &op.y, &op.x);
+    double2 value = psi[idx];
 
-    psi[idx].x *= factor;
-    psi[idx].y *= factor;
+    psi[idx].x = (value.x * op.x - value.y * op.y) * size_x_inv;
+    psi[idx].y = (value.x * op.y + value.y * op.x) * size_x_inv;
 }
 
 extern "C" __global__ void apply_rotating_step_y(
@@ -34,10 +36,12 @@ extern "C" __global__ void apply_rotating_step_y(
     unsigned int idx_x = idx >> size_y_pow;
     unsigned int idx_y = idx & ((1u << size_y_pow) - 1u);
 
-    double op = 0.5 * mass_inv * py[idx_y] * py[idx_y]
+    double generator = 0.5 * mass_inv * py[idx_y] * py[idx_y]
         - omega * x[idx_x] * py[idx_y];
-    double factor = exp(-step * op) * size_y_inv;
+    double2 op;
+    sincos(-step * generator, &op.y, &op.x);
+    double2 value = psi[idx];
 
-    psi[idx].x *= factor;
-    psi[idx].y *= factor;
+    psi[idx].x = (value.x * op.x - value.y * op.y) * size_y_inv;
+    psi[idx].y = (value.x * op.y + value.y * op.x) * size_y_inv;
 }

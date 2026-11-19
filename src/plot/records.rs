@@ -7,7 +7,7 @@ use super::helpers::{FixedAxis, plot_error};
 use super::style;
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
-use crate::monitor::GroundStateInfo;
+use crate::monitor::{EvolveInfo, GroundStateInfo, Record};
 use crate::observables::Observables;
 use crate::system::System;
 
@@ -33,27 +33,52 @@ impl<S: System> Condensate<S> {
             AxisScale,
         ),
     ) -> Result<()> {
-        let records = self.ground_state_records();
-        if records.is_empty() {
-            return Err(SupergrossError::NoMonitorRecords);
-        }
-        let points: Vec<_> = records
-            .iter()
-            .map(|record| {
-                (
-                    x.1(&record.info, &record.observables),
-                    y.1(&record.info, &record.observables),
-                )
-            })
-            .collect();
-        let panel = CurvePanel {
-            x: record_axis(x.0, points.iter().map(|point| point.0), x.2)?,
-            y: record_axis(y.0, points.iter().map(|point| point.1), y.2)?,
-            points,
-        };
-
-        plot_curve(path.as_ref(), [panel], style::CURVE_RECORD_LAYOUT_SCALE)
+        plot_records(path.as_ref(), self.ground_state_records(), x, y)
     }
+
+    pub fn plot_evolve_records(
+        &self,
+        path: impl AsRef<Path>,
+        x: (
+            &str,
+            impl Fn(&EvolveInfo, &Observables<S>) -> f64,
+            AxisScale,
+        ),
+        y: (
+            &str,
+            impl Fn(&EvolveInfo, &Observables<S>) -> f64,
+            AxisScale,
+        ),
+    ) -> Result<()> {
+        plot_records(path.as_ref(), self.evolve_records(), x, y)
+    }
+}
+
+fn plot_records<I, O>(
+    path: &Path,
+    records: &[Record<I, O>],
+    x: (&str, impl Fn(&I, &O) -> f64, AxisScale),
+    y: (&str, impl Fn(&I, &O) -> f64, AxisScale),
+) -> Result<()> {
+    if records.is_empty() {
+        return Err(SupergrossError::NoMonitorRecords);
+    }
+    let points: Vec<_> = records
+        .iter()
+        .map(|record| {
+            (
+                x.1(&record.info, &record.observables),
+                y.1(&record.info, &record.observables),
+            )
+        })
+        .collect();
+    let panel = CurvePanel {
+        x: record_axis(x.0, points.iter().map(|point| point.0), x.2)?,
+        y: record_axis(y.0, points.iter().map(|point| point.1), y.2)?,
+        points,
+    };
+
+    plot_curve(path, [panel], style::CURVE_RECORD_LAYOUT_SCALE)
 }
 
 fn record_axis(

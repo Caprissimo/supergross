@@ -1,6 +1,7 @@
-use super::build_kinetic_operator_2d;
+use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 
 use ndarray::{Array1, Zip};
+use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::system::System2D1C;
@@ -12,6 +13,19 @@ impl Condensate<System2D1C> {
         step: f64,
     ) {
         build_kinetic_operator_2d(
+            (&self.grid.x.mom, &self.grid.y.mom),
+            operator,
+            step,
+            self.comps.c1.mass_inv,
+        );
+    }
+
+    pub(crate) fn build_kinetic_operator_complex_cpu(
+        &self,
+        operator: (&mut Array1<Complex<f64>>, &mut Array1<Complex<f64>>),
+        step: f64,
+    ) {
+        build_kinetic_operator_complex_2d(
             (&self.grid.x.mom, &self.grid.y.mom),
             operator,
             step,

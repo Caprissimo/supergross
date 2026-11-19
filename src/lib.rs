@@ -3,6 +3,7 @@ mod components;
 mod condensate;
 mod dipolar;
 mod error;
+mod evolve;
 mod frame;
 mod grid;
 mod ground_state;
@@ -21,12 +22,15 @@ mod validation;
 pub use components::ComponentId;
 pub use condensate::Condensate;
 pub use error::SupergrossError;
+pub use evolve::EvolveMethod;
 pub use ground_state::{
     AngularMomentumConstraint, ConvergenceStatus, GroundStateMethod,
     ResidualConvergence,
 };
 pub use initialization::InitializationBackend;
-pub use monitor::{GroundStateInfo, MonitorConfig, MonitorInterval, Record};
+pub use monitor::{
+    EvolveInfo, GroundStateInfo, MonitorConfig, MonitorInterval, Record,
+};
 pub use observables::{
     ComponentObservables1D, ComponentObservables2D, ComponentObservables3D,
     Observables, Observables1D1C, Observables1D2C, Observables2D1C,

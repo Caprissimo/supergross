@@ -255,9 +255,9 @@ fn mf_ang() {
         condensate.angular_momentum(ComponentId::Second).unwrap();
     let norm_sqr1 = condensate.norm_sqr(ComponentId::First).unwrap();
     let norm_sqr2 = condensate.norm_sqr(ComponentId::Second).unwrap();
-    let angular_momentum =
-        (norm_sqr1 * angular_momentum1 + norm_sqr2 * angular_momentum2)
-            / (norm_sqr1 + norm_sqr2);
+    let angular_momentum = (norm_sqr1 * angular_momentum1
+        + norm_sqr2 * angular_momentum2)
+        / (norm_sqr1 + norm_sqr2);
 
     assert_abs_diff_eq!(
         angular_momentum,

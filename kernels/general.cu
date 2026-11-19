@@ -69,6 +69,21 @@ extern "C" __global__ void build_kinetic_operator(
         exp(-0.5 * step * mass_inv * p[idx] * p[idx]) * grid_size_inv;
 }
 
+extern "C" __global__ void build_kinetic_operator_complex(
+    const double* p,
+    double2* kinetic_operator,
+    double step,
+    double mass_inv,
+    double grid_size_inv
+) {
+    unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    double2 op;
+    sincos(-0.5 * step * mass_inv * p[idx] * p[idx], &op.y, &op.x);
+    kinetic_operator[idx].x = op.x * grid_size_inv;
+    kinetic_operator[idx].y = op.y * grid_size_inv;
+}
+
 // residual_quantities[1] = <psi|Hpsi>
 extern "C" __global__ void subtract_chemical_potential(
     const double2* psi,

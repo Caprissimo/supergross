@@ -10,21 +10,21 @@ use crate::validation::positive_usize;
 pub enum MonitorInterval {
     #[default]
     Never,
-    EveryIterations(usize),
+    EveryNIterations(usize),
 }
 
 impl MonitorInterval {
     fn is_due(self, iter: usize) -> bool {
         match self {
             Self::Never => false,
-            Self::EveryIterations(interval) => iter.is_multiple_of(interval),
+            Self::EveryNIterations(interval) => iter.is_multiple_of(interval),
         }
     }
 
     fn validate(self, name: &'static str) -> Result<()> {
         match self {
             Self::Never => Ok(()),
-            Self::EveryIterations(interval) => positive_usize(name, interval),
+            Self::EveryNIterations(interval) => positive_usize(name, interval),
         }
     }
 }
@@ -71,6 +71,27 @@ impl fmt::Display for GroundStateInfo {
             "{progress:<width$} time ={sign}{:.6e}, dt = {:.6e}",
             self.time, self.dt,
         )
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct EvolveInfo {
+    pub iter: usize,
+    pub num_iter: usize,
+    pub time: f64,
+}
+
+impl fmt::Display for EvolveInfo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let width =
+            2 * (self.num_iter.checked_ilog10().unwrap_or(0) as usize + 1) + 2;
+        let progress = format!("{}/{},", self.iter, self.num_iter);
+        let sign = if self.time.is_sign_negative() {
+            ""
+        } else {
+            " "
+        };
+        write!(f, "{progress:<width$} time ={sign}{:.6e}", self.time)
     }
 }
 
@@ -151,6 +172,66 @@ impl<S: System> Condensate<S> {
             .map(|monitor| std::mem::take(&mut monitor.records))
             .unwrap_or_default()
     }
+
+    pub fn set_evolve_monitor(&mut self, config: MonitorConfig) -> Result<()>
+    where
+        Observables<S>: fmt::Display + 'static,
+    {
+        config.validate()?;
+        self.evolve_monitor = Some(Monitor::new(config));
+
+        Ok(())
+    }
+
+    pub fn clear_evolve_monitor(&mut self) {
+        self.evolve_monitor = None;
+    }
+
+    pub fn set_evolve_formatter(
+        &mut self,
+        formatter: impl Fn(&EvolveInfo, &Observables<S>) -> String
+        + Send
+        + Sync
+        + 'static,
+    ) -> Result<()> {
+        let monitor = self
+            .evolve_monitor
+            .as_mut()
+            .ok_or(SupergrossError::EvolveMonitorNotSet)?;
+        monitor.formatter = Box::new(formatter);
+
+        Ok(())
+    }
+
+    pub fn clear_evolve_formatter(&mut self) -> Result<()>
+    where
+        Observables<S>: fmt::Display + 'static,
+    {
+        let monitor = self
+            .evolve_monitor
+            .as_mut()
+            .ok_or(SupergrossError::EvolveMonitorNotSet)?;
+        monitor.formatter =
+            Box::new(default_formatter::<EvolveInfo, Observables<S>>);
+
+        Ok(())
+    }
+
+    pub fn evolve_records(&self) -> &[Record<EvolveInfo, Observables<S>>] {
+        self.evolve_monitor
+            .as_ref()
+            .map(|monitor| monitor.records.as_slice())
+            .unwrap_or_default()
+    }
+
+    pub fn take_evolve_records(
+        &mut self,
+    ) -> Vec<Record<EvolveInfo, Observables<S>>> {
+        self.evolve_monitor
+            .as_mut()
+            .map(|monitor| std::mem::take(&mut monitor.records))
+            .unwrap_or_default()
+    }
 }
 
 impl<S: System> Condensate<S>
@@ -179,6 +260,34 @@ where
                     max_iter,
                     time: self.imaginary_time,
                     dt,
+                },
+                observables,
+            );
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn monitor_evolve(
+        &mut self,
+        iter: usize,
+        num_iter: usize,
+        compute_observables: impl FnOnce(&mut Self) -> Result<Observables<S>>,
+    ) -> Result<()> {
+        let observables = match self.evolve_monitor.as_ref() {
+            Some(monitor) if monitor.needs_observables(iter) => {
+                Some(compute_observables(self)?)
+            }
+            _ => None,
+        };
+
+        if let Some(monitor) = self.evolve_monitor.as_mut() {
+            monitor.observe(
+                iter,
+                EvolveInfo {
+                    iter,
+                    num_iter,
+                    time: self.real_time,
                 },
                 observables,
             );

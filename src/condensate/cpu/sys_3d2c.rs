@@ -117,7 +117,9 @@ impl Condensate<System3D2C> {
             imaginary_time: 0.0,
             real_time: 0.0,
             ground_state_method: None,
+            evolve_method: None,
             ground_state_monitor: None,
+            evolve_monitor: None,
             #[cfg(feature = "cuda")]
             gpu,
             #[cfg(feature = "cuda")]

@@ -8,10 +8,11 @@ mod sys_2d2c;
 mod sys_3d1c;
 mod sys_3d2c;
 
+use crate::evolve::EvolveMethod;
 use crate::ground_state::GroundStateMethod;
 #[cfg(feature = "cuda")]
 use crate::initialization::InitializationBackend;
-use crate::monitor::{GroundStateInfo, Monitor};
+use crate::monitor::{EvolveInfo, GroundStateInfo, Monitor};
 use crate::observables::Observables;
 #[cfg(feature = "cuda")]
 use crate::observables::ObservablesBackend;
@@ -29,8 +30,11 @@ pub struct Condensate<S: System> {
     pub(crate) real_time: f64,
 
     pub(crate) ground_state_method: Option<GroundStateMethod>,
+    pub(crate) evolve_method: Option<EvolveMethod>,
+
     pub(crate) ground_state_monitor:
         Option<Monitor<GroundStateInfo, Observables<S>>>,
+    pub(crate) evolve_monitor: Option<Monitor<EvolveInfo, Observables<S>>>,
 
     #[cfg(feature = "cuda")]
     pub(crate) gpu: gpu::SystemGpu<S>,

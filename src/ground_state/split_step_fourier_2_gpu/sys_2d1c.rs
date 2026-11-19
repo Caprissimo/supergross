@@ -192,6 +192,8 @@ impl Condensate<System2D1C> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();
 
+        self.ensure_ground_state_ssf2_kernels()?;
+
         self.normalize_gpu()?;
 
         let mut kinetic_operators =
@@ -224,13 +226,6 @@ impl Condensate<System2D1C> {
                 .angular_momentum_with_norm_gpu(self.comps.c1.normalization)?;
         }
 
-        if let Some(monitor) = self.ground_state_monitor.as_mut() {
-            monitor.start_run();
-            self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                condensate.observables_gpu(condensate.imaginary_time)
-            })?;
-        }
-
         let mut residual_controller = convergence.map(ResidualController::new);
         let convergence_enabled = convergence.is_some()
             || self.angular_momentum_convergence_enabled();
@@ -240,7 +235,12 @@ impl Condensate<System2D1C> {
             ConvergenceStatus::NotChecked
         };
 
-        self.ensure_ground_state_ssf2_kernels()?;
+        if let Some(monitor) = self.ground_state_monitor.as_mut() {
+            monitor.start_run();
+            self.monitor_ground_state(0, max_iter, dt, |condensate| {
+                condensate.observables_gpu(condensate.imaginary_time)
+            })?;
+        }
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;

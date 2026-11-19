@@ -45,6 +45,7 @@ pub(crate) struct GeneralKernels {
     pub(crate) reduce_sums: CudaFunction,
     pub(crate) normalize_component: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
+    pub(crate) build_kinetic_operator_complex: CudaFunction,
     pub(crate) subtract_chemical_potential: CudaFunction,
     pub(crate) relative_residual: CudaFunction,
 }
@@ -58,6 +59,8 @@ impl GeneralKernels {
             normalize_component: module.load_function("normalize_component")?,
             build_kinetic_operator: module
                 .load_function("build_kinetic_operator")?,
+            build_kinetic_operator_complex: module
+                .load_function("build_kinetic_operator_complex")?,
             subtract_chemical_potential: module
                 .load_function("subtract_chemical_potential")?,
             relative_residual: module.load_function("relative_residual")?,
@@ -131,6 +134,24 @@ impl GroundStateSsf2Kernels {
                     "build_and_apply_position_step"
                 },
             )?,
+            apply_momentum_step: module.load_function("apply_momentum_step")?,
+        })
+    }
+}
+
+pub(crate) struct EvolveSsf2Kernels {
+    pub(crate) apply_position_step: CudaFunction,
+    pub(crate) apply_momentum_step: CudaFunction,
+}
+
+impl EvolveSsf2Kernels {
+    pub(crate) fn compile(
+        context: &Arc<CudaContext>,
+        source: String,
+    ) -> Result<Self> {
+        let module = compile(source, context)?;
+        Ok(Self {
+            apply_position_step: module.load_function("apply_position_step")?,
             apply_momentum_step: module.load_function("apply_momentum_step")?,
         })
     }

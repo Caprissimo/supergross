@@ -19,7 +19,7 @@ const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
 ));
 const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/sys_2d2c.cu"
+    "/kernels/frame/ground_state/sys_2d2c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

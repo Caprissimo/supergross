@@ -62,19 +62,19 @@ impl Condensate<System1D1C> {
         let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
         self.build_kinetic_operator_cpu(&mut kinetic_operator, dt);
 
-        if let Some(monitor) = self.ground_state_monitor.as_mut() {
-            monitor.start_run();
-            self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
-            })?;
-        }
-
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
             ConvergenceStatus::NotConverged
         } else {
             ConvergenceStatus::NotChecked
         };
+
+        if let Some(monitor) = self.ground_state_monitor.as_mut() {
+            monitor.start_run();
+            self.monitor_ground_state(0, max_iter, dt, |condensate| {
+                Ok(condensate.observables_cpu(condensate.imaginary_time))
+            })?;
+        }
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
