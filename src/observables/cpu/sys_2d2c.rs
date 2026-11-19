@@ -38,6 +38,7 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    residual_constraint: Option<f64>,
     angular_momentum: f64,
     omega: f64,
 ) -> ComponentObservables2D {
@@ -74,6 +75,7 @@ fn component_observables(
         momentum_sqr: (momentum.px_sqr + momentum.py_sqr) / momentum.norm_sqr,
         norm_sqr,
         residual,
+        residual_constraint,
     }
 }
 
@@ -82,14 +84,15 @@ impl Condensate<System2D2C> {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
-        let residual1 = self.residual_cpu(ComponentId::First, time);
-        let residual2 = self.residual_cpu(ComponentId::Second, time);
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual1 = self.residual_cpu(ComponentId::First, time, omega);
+        let residual2 = self.residual_cpu(ComponentId::Second, time, omega);
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            self.residual_constraint_cpu(ComponentId::First, time),
             self.angular_momentum_with_norm_cpu(
                 ComponentId::First,
                 position.component1.moments.norm_sqr,
@@ -101,6 +104,7 @@ impl Condensate<System2D2C> {
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            self.residual_constraint_cpu(ComponentId::Second, time),
             self.angular_momentum_with_norm_cpu(
                 ComponentId::Second,
                 position.component2.moments.norm_sqr,
@@ -348,14 +352,24 @@ impl Condensate<System2D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<f64>,
     ) -> f64 {
-        self.apply_gp_operator_cpu(component, time);
+        self.apply_gp_operator_cpu(component, time, omega);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
         let h_psi = &mut self.comps.workspace;
         compute_residual(psi, h_psi, self.grid.dxdy)
+    }
+
+    pub(crate) fn residual_constraint_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Option<f64> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_cpu(component, time, Some(omega)))
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

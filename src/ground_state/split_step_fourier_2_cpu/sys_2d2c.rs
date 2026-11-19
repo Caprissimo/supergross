@@ -251,10 +251,21 @@ impl Condensate<System2D2C> {
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: kinetic_operators.is_some() || cycle_complete,
                 residual: {
-                    let residual1 =
-                        self.residual_cpu(ComponentId::First, self.imaginary_time);
-                    let residual2 =
-                        self.residual_cpu(ComponentId::Second, self.imaginary_time);
+                    let omega = self
+                        .frame
+                        .as_ref()
+                        .map(|frame| (frame.omega)(self.imaginary_time))
+                        .or_else(|| self.ground_state_effective_omega());
+                    let residual1 = self.residual_cpu(
+                        ComponentId::First,
+                        self.imaginary_time,
+                        omega,
+                    );
+                    let residual2 = self.residual_cpu(
+                        ComponentId::Second,
+                        self.imaginary_time,
+                        omega,
+                    );
                     residual1.max(residual2)
                 },
                 rebuild: if let Some((

@@ -35,6 +35,7 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    residual_constraint: Option<f64>,
     angular_momentum: f64,
     omega: f64,
 ) -> ComponentObservables2D {
@@ -67,6 +68,7 @@ fn component_observables(
         momentum_sqr: (momentum.px_sqr + momentum.py_sqr) / momentum.norm_sqr,
         norm_sqr,
         residual,
+        residual_constraint,
     }
 }
 
@@ -78,14 +80,15 @@ impl Condensate<System2D2C> {
         let position = self.position_quantities_gpu(time)?;
         let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
         let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
-        let residual1 = self.residual_gpu(ComponentId::First, time)?;
-        let residual2 = self.residual_gpu(ComponentId::Second, time)?;
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual1 = self.residual_gpu(ComponentId::First, time, omega)?;
+        let residual2 = self.residual_gpu(ComponentId::Second, time, omega)?;
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            self.residual_constraint_gpu(ComponentId::First, time)?,
             self.angular_momentum_with_norm_gpu(
                 ComponentId::First,
                 position.component1.norm_sqr,
@@ -97,6 +100,7 @@ impl Condensate<System2D2C> {
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            self.residual_constraint_gpu(ComponentId::Second, time)?,
             self.angular_momentum_with_norm_gpu(
                 ComponentId::Second,
                 position.component2.norm_sqr,
@@ -334,6 +338,7 @@ impl Condensate<System2D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<f64>,
     ) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
         let selected = match component {
@@ -341,7 +346,7 @@ impl Condensate<System2D2C> {
             ComponentId::Second => &self.comps.c2,
         };
         let target_unweighted_norm = selected.target_unweighted_norm;
-        self.apply_gp_operator_gpu(component, time)?;
+        self.apply_gp_operator_gpu(component, time, omega)?;
 
         let selected = match component {
             ComponentId::First => &self.gpu.comps.c1,
@@ -354,6 +359,16 @@ impl Condensate<System2D2C> {
             &mut self.gpu.state,
             &self.gpu.kernels.general,
         )
+    }
+
+    pub(crate) fn residual_constraint_gpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_gpu(component, time, Some(omega)))
+            .transpose()
     }
 
     fn position_quantities_gpu(

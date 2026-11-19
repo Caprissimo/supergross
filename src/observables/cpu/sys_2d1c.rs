@@ -38,7 +38,9 @@ impl Condensate<System2D1C> {
         let total_energy_rotating =
             rotation.map(|rotation| total_energy - rotation * position_norm);
         let momentum_norm = momentum.norm_sqr;
-        let residual = self.residual_cpu(time);
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual = self.residual_cpu(time, omega);
+        let residual_constraint = self.residual_constraint_cpu(time);
 
         Observables2D1C {
             kinetic_energy,
@@ -69,6 +71,7 @@ impl Condensate<System2D1C> {
             momentum_sqr: (momentum.px_sqr + momentum.py_sqr) / momentum_norm,
             norm_sqr: position_norm,
             residual,
+            residual_constraint,
         }
     }
 
@@ -201,10 +204,19 @@ impl Condensate<System2D1C> {
         component_norm_sqr_cpu(&self.comps.c1.psi, self.grid.dxdy)
     }
 
-    pub(crate) fn residual_cpu(&mut self, time: f64) -> f64 {
-        self.apply_gp_operator_cpu(time);
+    pub(crate) fn residual_cpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) -> f64 {
+        self.apply_gp_operator_cpu(time, omega);
         let h_psi = &mut self.comps.workspace;
         compute_residual(&self.comps.c1.psi, h_psi, self.grid.dxdy)
+    }
+
+    pub(crate) fn residual_constraint_cpu(&mut self, time: f64) -> Option<f64> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_cpu(time, Some(omega)))
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

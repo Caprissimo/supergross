@@ -39,12 +39,8 @@ impl Condensate<System2D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<f64>,
     ) -> Result<()> {
-        let omega = self
-            .frame
-            .as_ref()
-            .map(|frame| (frame.omega)(time))
-            .or_else(|| self.ground_state_effective_omega());
         let gp_potential =
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 

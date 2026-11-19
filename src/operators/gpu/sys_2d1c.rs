@@ -40,12 +40,11 @@ impl Condensate<System2D1C> {
         )
     }
 
-    pub(crate) fn apply_gp_operator_gpu(&mut self, time: f64) -> Result<()> {
-        let omega = self
-            .frame
-            .as_ref()
-            .map(|frame| (frame.omega)(time))
-            .or_else(|| self.ground_state_effective_omega());
+    pub(crate) fn apply_gp_operator_gpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) -> Result<()> {
         let gp_potential =
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 

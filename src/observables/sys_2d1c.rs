@@ -21,6 +21,7 @@ pub struct Observables2D1C {
     pub momentum_sqr: f64,
     pub norm_sqr: f64,
     pub residual: f64,
+    pub residual_constraint: Option<f64>,
 }
 
 impl fmt::Display for Observables2D1C {
@@ -63,6 +64,10 @@ impl fmt::Display for Observables2D1C {
             ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
+            (
+                "Residual constraint:",
+                Value::OptionalScalar(self.residual_constraint),
+            ),
         ];
         let signed = |value: f64| {
             if value.is_sign_negative() {
@@ -243,10 +248,19 @@ impl Condensate<System2D1C> {
     }
 
     pub fn residual(&mut self, time: f64) -> Result<f64> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(time);
+            return self.residual_gpu(time, omega);
         }
-        Ok(self.residual_cpu(time))
+        Ok(self.residual_cpu(time, omega))
+    }
+
+    pub fn residual_constraint(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.residual_constraint_gpu(time);
+        }
+        Ok(self.residual_constraint_cpu(time))
     }
 }

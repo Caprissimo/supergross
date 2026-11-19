@@ -33,13 +33,11 @@ impl Condensate<System2D1C> {
         );
     }
 
-    pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64) {
-        let omega = self
-            .frame
-            .as_ref()
-            .map(|frame| (frame.omega)(time))
-            .or_else(|| self.ground_state_effective_omega());
-
+    pub(crate) fn apply_gp_operator_cpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) {
         if let Some(omega) = omega {
             super::two_dimensions::apply_rotating_operator(
                 &mut self.comps.c1.psi,

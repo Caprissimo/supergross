@@ -19,12 +19,14 @@ pub struct ComponentObservables2D {
     pub momentum_sqr: f64,
     pub norm_sqr: f64,
     pub residual: f64,
+    pub residual_constraint: Option<f64>,
 }
 
 impl fmt::Display for ComponentObservables2D {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         enum Value {
             Scalar(f64),
+            OptionalScalar(Option<f64>),
             Pair((f64, f64)),
         }
 
@@ -51,6 +53,10 @@ impl fmt::Display for ComponentObservables2D {
             ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
+            (
+                "Residual constraint:",
+                Value::OptionalScalar(self.residual_constraint),
+            ),
         ];
         let signed = |value: f64| {
             if value.is_sign_negative() {
@@ -63,12 +69,16 @@ impl fmt::Display for ComponentObservables2D {
             .iter()
             .filter_map(|(_, value)| match value {
                 Value::Pair((x, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) => None,
+                Value::Scalar(_) | Value::OptionalScalar(_) => None,
             })
             .max()
             .unwrap_or(0);
 
-        for (index, (label, value)) in entries.iter().enumerate() {
+        for (index, (label, value)) in entries
+            .iter()
+            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
+            .enumerate()
+        {
             if index > 0 {
                 writeln!(f)?;
             }
@@ -76,6 +86,11 @@ impl fmt::Display for ComponentObservables2D {
             match value {
                 Value::Scalar(value) => {
                     write!(f, " {}", signed(*value))?;
+                }
+                Value::OptionalScalar(value) => {
+                    if let Some(value) = value {
+                        write!(f, " {}", signed(*value))?;
+                    }
                 }
                 Value::Pair((x, y)) => {
                     write!(
@@ -292,10 +307,23 @@ impl Condensate<System2D2C> {
         component: ComponentId,
         time: f64,
     ) -> Result<f64> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(component, time);
+            return self.residual_gpu(component, time, omega);
         }
-        Ok(self.residual_cpu(component, time))
+        Ok(self.residual_cpu(component, time, omega))
+    }
+
+    pub fn residual_constraint(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.residual_constraint_gpu(component, time);
+        }
+        Ok(self.residual_constraint_cpu(component, time))
     }
 }

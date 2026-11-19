@@ -32,12 +32,8 @@ impl Condensate<System2D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<f64>,
     ) {
-        let omega = self
-            .frame
-            .as_ref()
-            .map(|frame| (frame.omega)(time))
-            .or_else(|| self.ground_state_effective_omega());
         let (selected, other) = match component {
             ComponentId::First => (&mut self.comps.c1, &self.comps.c2),
             ComponentId::Second => (&mut self.comps.c2, &self.comps.c1),

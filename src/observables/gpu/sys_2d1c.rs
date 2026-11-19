@@ -46,7 +46,9 @@ impl Condensate<System2D1C> {
                 - rotation.unwrap_or(0.0);
         let total_energy_rotating = rotation
             .map(|rotation| total_energy - rotation * position.norm_sqr);
-        let residual = self.residual_gpu(time)?;
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual = self.residual_gpu(time, omega)?;
+        let residual_constraint = self.residual_constraint_gpu(time)?;
 
         Ok(Observables2D1C {
             kinetic_energy,
@@ -77,6 +79,7 @@ impl Condensate<System2D1C> {
                 / momentum.norm_sqr,
             norm_sqr: position.norm_sqr,
             residual,
+            residual_constraint,
         })
     }
 
@@ -212,9 +215,13 @@ impl Condensate<System2D1C> {
         Ok(self.position_quantities_gpu(0.0)?.norm_sqr)
     }
 
-    pub(crate) fn residual_gpu(&mut self, time: f64) -> Result<f64> {
+    pub(crate) fn residual_gpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
-        self.apply_gp_operator_gpu(time)?;
+        self.apply_gp_operator_gpu(time, omega)?;
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,
@@ -223,6 +230,15 @@ impl Condensate<System2D1C> {
             &mut self.gpu.state,
             &self.gpu.kernels.general,
         )
+    }
+
+    pub(crate) fn residual_constraint_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_gpu(time, Some(omega)))
+            .transpose()
     }
 
     fn position_quantities_gpu(

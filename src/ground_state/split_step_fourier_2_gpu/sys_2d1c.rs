@@ -285,7 +285,14 @@ impl Condensate<System2D1C> {
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: kinetic_operators.is_some() || cycle_complete,
-                residual: self.residual_gpu(self.imaginary_time)?,
+                residual: {
+                    let omega = self
+                        .frame
+                        .as_ref()
+                        .map(|frame| (frame.omega)(self.imaginary_time))
+                        .or_else(|| self.ground_state_effective_omega());
+                    self.residual_gpu(self.imaginary_time, omega)?
+                },
                 rebuild: if let Some((operator_x, operator_y)) =
                     &mut kinetic_operators
                 {
