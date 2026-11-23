@@ -2,6 +2,7 @@ mod split_step_fourier_2_cpu;
 #[cfg(feature = "cuda")]
 mod split_step_fourier_2_gpu;
 mod sys_2d1c;
+mod sys_2d2c;
 
 use crate::error::Result;
 use crate::validation::{positive_finite, positive_usize};

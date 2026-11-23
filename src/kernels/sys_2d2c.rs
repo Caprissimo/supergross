@@ -4,7 +4,10 @@ use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_2C_SOURCE, OPERATOR_2D_SOURCE};
 use super::two_dimensions::{ANGULAR_MOMENTUM_SOURCE, RotationKernels2D};
-use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
+use super::{
+    EvolveSsf2Kernels, GeneralKernels, GroundStateSsf2Kernels, OperatorKernels,
+    compile,
+};
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System2D2C;
@@ -21,6 +24,14 @@ const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/frame/ground_state/sys_2d2c.cu"
 ));
+const EVOLVE_SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/evolve/sys_2d2c.cu"
+));
+const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/evolve/sys_2d2c.cu"
+));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/position/sys_2d2c.cu"
@@ -34,10 +45,12 @@ pub struct Kernels2D2C {
     pub(crate) general: GeneralKernels,
     pub(crate) operators: OperatorKernels,
     pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
+    pub(crate) evolve_ssf2: Option<EvolveSsf2Kernels>,
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
     pub(crate) angular_momentum: CudaFunction,
     pub(crate) rotation: Option<RotationKernels2D>,
+    pub(crate) rotation_complex: Option<RotationKernels2D>,
 }
 
 impl Kernels2D2C {
@@ -58,12 +71,14 @@ impl Kernels2D2C {
                 OPERATOR_2C_SOURCE,
             )?,
             ground_state_ssf2: None,
+            evolve_ssf2: None,
             position_quantities: None,
             momentum_quantities: momentum_module
                 .load_function("momentum_quantities")?,
             angular_momentum: angular_module
                 .load_function("angular_momentum")?,
             rotation: None,
+            rotation_complex: None,
         })
     }
 
@@ -75,6 +90,7 @@ impl Kernels2D2C {
     pub(crate) fn invalidate_potential_kernels(&mut self) {
         self.operators.invalidate();
         self.ground_state_ssf2 = None;
+        self.evolve_ssf2 = None;
     }
 
     pub(crate) fn invalidate_position_quantities(&mut self) {
@@ -104,6 +120,19 @@ impl Condensate<System2D2C> {
         Ok(())
     }
 
+    pub(crate) fn ensure_evolve_ssf2_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.evolve_ssf2.is_none() {
+            self.gpu.kernels.evolve_ssf2 = Some(EvolveSsf2Kernels::compile(
+                &self.gpu.state.context,
+                self.gpu
+                    .comps
+                    .kernel_source(EVOLVE_SPLIT_STEP_FOURIER_2_SOURCE),
+            )?);
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn ensure_position_quantities_kernel(&mut self) -> Result<()> {
         if self.gpu.kernels.position_quantities.is_none() {
             let source =
@@ -125,6 +154,18 @@ impl Condensate<System2D2C> {
                 &self.gpu.state.context,
                 ROTATING_STEP_SOURCE,
             )?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_rotation_complex_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.rotation_complex.is_none() {
+            self.gpu.kernels.rotation_complex =
+                Some(RotationKernels2D::compile(
+                    &self.gpu.state.context,
+                    ROTATING_STEP_COMPLEX_SOURCE,
+                )?);
         }
 
         Ok(())
