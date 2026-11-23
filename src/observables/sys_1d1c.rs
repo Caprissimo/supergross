@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System1D1C;
@@ -21,33 +23,26 @@ pub struct Observables1D1C {
 
 impl fmt::Display for Observables1D1C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let decimals = f.precision().unwrap_or(6);
         let entries = [
-            ("Kinetic energy:", self.kinetic_energy),
-            ("Trap energy:", self.trap_energy),
-            ("Interaction energy:", self.interaction_energy),
-            ("Total energy:", self.total_energy),
-            ("Chemical potential:", self.chemical_potential),
-            ("Position:", self.position),
-            ("Position squared:", self.position_sqr),
-            ("Momentum:", self.momentum),
-            ("Momentum squared:", self.momentum_sqr),
-            ("Norm squared:", self.norm_sqr),
-            ("Residual:", self.residual),
+            ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
+            ("Trap energy:", Value::Scalar(self.trap_energy)),
+            (
+                "Interaction energy:",
+                Value::Scalar(self.interaction_energy),
+            ),
+            ("Total energy:", Value::Scalar(self.total_energy)),
+            (
+                "Chemical potential:",
+                Value::Scalar(self.chemical_potential),
+            ),
+            ("Position:", Value::Scalar(self.position)),
+            ("Position squared:", Value::Scalar(self.position_sqr)),
+            ("Momentum:", Value::Scalar(self.momentum)),
+            ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
+            ("Norm squared:", Value::Scalar(self.norm_sqr)),
+            ("Residual:", Value::Scalar(self.residual)),
         ];
-
-        for (index, (label, value)) in entries.iter().enumerate() {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<20}")?;
-            if !value.is_sign_negative() {
-                write!(f, " ")?;
-            }
-            write!(f, "{value:.decimals$e}")?;
-        }
-
-        Ok(())
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 

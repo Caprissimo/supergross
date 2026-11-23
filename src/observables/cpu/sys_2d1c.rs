@@ -32,8 +32,10 @@ impl Condensate<System2D1C> {
         let chemical_potential = (kinetic_energy
             + position.component_energy.trap
             + position.component_energy.interaction_potential)
-            / position.moments.norm_sqr
-            - rotation.unwrap_or(0.0);
+            / position.moments.norm_sqr;
+        let chemical_potential_constraint = self
+            .ground_state_effective_omega()
+            .map(|omega| chemical_potential - omega * angular_momentum);
         let position_norm = position.moments.norm_sqr;
         let total_energy_rotating =
             rotation.map(|rotation| total_energy - rotation * position_norm);
@@ -48,7 +50,8 @@ impl Condensate<System2D1C> {
             interaction_energy: position.interaction_energy,
             total_energy,
             total_energy_rotating,
-            chemical_potential,
+            chemical_potential: chemical_potential - rotation.unwrap_or(0.0),
+            chemical_potential_constraint,
             angular_momentum,
             position_axes: (
                 position.moments.x / position_norm,
@@ -120,6 +123,23 @@ impl Condensate<System2D1C> {
     }
 
     pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> f64 {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        self.compute_chemical_potential_cpu(time, omega)
+    }
+
+    pub(crate) fn chemical_potential_constraint_cpu(
+        &mut self,
+        time: f64,
+    ) -> Option<f64> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.compute_chemical_potential_cpu(time, Some(omega)))
+    }
+
+    fn compute_chemical_potential_cpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) -> f64 {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let chemical_potential = (0.5
@@ -129,8 +149,7 @@ impl Condensate<System2D1C> {
             + position.component_energy.interaction_potential)
             / position.moments.norm_sqr;
 
-        if let Some(frame) = &self.frame {
-            let omega = (frame.omega)(time);
+        if let Some(omega) = omega {
             chemical_potential
                 - omega
                     * self.angular_momentum_with_norm_cpu(

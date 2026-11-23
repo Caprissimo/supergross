@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -10,6 +12,7 @@ pub struct ComponentObservables2D {
     pub kinetic_energy: f64,
     pub trap_energy: f64,
     pub chemical_potential: f64,
+    pub chemical_potential_constraint: Option<f64>,
     pub angular_momentum: f64,
     pub position_axes: (f64, f64),
     pub position_sqr_axes: (f64, f64),
@@ -22,21 +25,18 @@ pub struct ComponentObservables2D {
     pub residual_constraint: Option<f64>,
 }
 
-impl fmt::Display for ComponentObservables2D {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        enum Value {
-            Scalar(f64),
-            OptionalScalar(Option<f64>),
-            Pair((f64, f64)),
-        }
-
-        let decimals = f.precision().unwrap_or(6);
-        let entries = [
+impl ComponentObservables2D {
+    fn entries(&self) -> [(&'static str, Value); 14] {
+        [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Chemical potential constraint:",
+                Value::OptionalScalar(self.chemical_potential_constraint),
             ),
             ("Angular momentum:", Value::Scalar(self.angular_momentum)),
             ("Position axes:", Value::Pair(self.position_axes)),
@@ -57,53 +57,14 @@ impl fmt::Display for ComponentObservables2D {
                 "Residual constraint:",
                 Value::OptionalScalar(self.residual_constraint),
             ),
-        ];
-        let signed = |value: f64| {
-            if value.is_sign_negative() {
-                format!("{value:.decimals$e}")
-            } else {
-                format!(" {value:.decimals$e}")
-            }
-        };
-        let first_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Pair((x, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) | Value::OptionalScalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
+        ]
+    }
+}
 
-        for (index, (label, value)) in entries
-            .iter()
-            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
-            .enumerate()
-        {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<23}")?;
-            match value {
-                Value::Scalar(value) => {
-                    write!(f, " {}", signed(*value))?;
-                }
-                Value::OptionalScalar(value) => {
-                    if let Some(value) = value {
-                        write!(f, " {}", signed(*value))?;
-                    }
-                }
-                Value::Pair((x, y)) => {
-                    write!(
-                        f,
-                        "({:<first_width$}, {})",
-                        signed(*x),
-                        signed(*y)
-                    )?;
-                }
-            }
-        }
-
-        Ok(())
+impl fmt::Display for ComponentObservables2D {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let entries = self.entries();
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 
@@ -118,34 +79,27 @@ pub struct Observables2D2C {
 
 impl fmt::Display for Observables2D2C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let decimals = f.precision().unwrap_or(6);
-        write!(
-            f,
-            "Component 1:\n{:.decimals$}\n\nComponent 2:\n{:.decimals$}",
-            self.component1, self.component2
-        )?;
+        let component1 = self.component1.entries();
+        let component2 = self.component2.entries();
         let entries = [
-            ("Interaction energy:", Some(self.interaction_energy)),
-            ("Total energy:", Some(self.total_energy)),
-            ("Total energy rotating:", self.total_energy_rotating),
+            (
+                "Interaction energy:",
+                Value::Scalar(self.interaction_energy),
+            ),
+            ("Total energy:", Value::Scalar(self.total_energy)),
+            (
+                "Total energy rotating:",
+                Value::OptionalScalar(self.total_energy_rotating),
+            ),
         ];
-        for (index, (label, value)) in entries
-            .iter()
-            .filter_map(|(label, value)| value.map(|value| (label, value)))
-            .enumerate()
-        {
-            if index == 0 {
-                writeln!(f)?;
-            }
-            writeln!(f)?;
-            write!(f, "{label:<23} ")?;
-            if !value.is_sign_negative() {
-                write!(f, " ")?;
-            }
-            write!(f, "{value:.decimals$e}")?;
-        }
-
-        Ok(())
+        let columns =
+            DisplayColumns::new(f, &[&component1, &component2, &entries]);
+        writeln!(f, "Component 1:")?;
+        columns.write_entries(f, &component1)?;
+        writeln!(f, "\n\nComponent 2:")?;
+        columns.write_entries(f, &component2)?;
+        write!(f, "\n\n")?;
+        columns.write_entries(f, &entries)
     }
 }
 
@@ -216,6 +170,18 @@ impl Condensate<System2D2C> {
             return self.chemical_potential_gpu(component, time);
         }
         Ok(self.chemical_potential_cpu(component, time))
+    }
+
+    pub fn chemical_potential_constraint(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_constraint_gpu(component, time);
+        }
+        Ok(self.chemical_potential_constraint_cpu(component, time))
     }
 
     pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {

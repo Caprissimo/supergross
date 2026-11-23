@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -18,33 +20,29 @@ pub struct ComponentObservables1D {
     pub residual: f64,
 }
 
+impl ComponentObservables1D {
+    fn entries(&self) -> [(&'static str, Value); 9] {
+        [
+            ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
+            ("Trap energy:", Value::Scalar(self.trap_energy)),
+            (
+                "Chemical potential:",
+                Value::Scalar(self.chemical_potential),
+            ),
+            ("Position:", Value::Scalar(self.position)),
+            ("Position squared:", Value::Scalar(self.position_sqr)),
+            ("Momentum:", Value::Scalar(self.momentum)),
+            ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
+            ("Norm squared:", Value::Scalar(self.norm_sqr)),
+            ("Residual:", Value::Scalar(self.residual)),
+        ]
+    }
+}
+
 impl fmt::Display for ComponentObservables1D {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let decimals = f.precision().unwrap_or(6);
-        let entries = [
-            ("Kinetic energy:", self.kinetic_energy),
-            ("Trap energy:", self.trap_energy),
-            ("Chemical potential:", self.chemical_potential),
-            ("Position:", self.position),
-            ("Position squared:", self.position_sqr),
-            ("Momentum:", self.momentum),
-            ("Momentum squared:", self.momentum_sqr),
-            ("Norm squared:", self.norm_sqr),
-            ("Residual:", self.residual),
-        ];
-
-        for (index, (label, value)) in entries.iter().enumerate() {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<20}")?;
-            if !value.is_sign_negative() {
-                write!(f, " ")?;
-            }
-            write!(f, "{value:.decimals$e}")?;
-        }
-
-        Ok(())
+        let entries = self.entries();
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 
@@ -58,29 +56,23 @@ pub struct Observables1D2C {
 
 impl fmt::Display for Observables1D2C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let decimals = f.precision().unwrap_or(6);
-        write!(
-            f,
-            "Component 1:\n{:.decimals$}\n\nComponent 2:\n{:.decimals$}",
-            self.component1, self.component2
-        )?;
+        let component1 = self.component1.entries();
+        let component2 = self.component2.entries();
         let entries = [
-            ("Interaction energy:", self.interaction_energy),
-            ("Total energy:", self.total_energy),
+            (
+                "Interaction energy:",
+                Value::Scalar(self.interaction_energy),
+            ),
+            ("Total energy:", Value::Scalar(self.total_energy)),
         ];
-        for (index, (label, value)) in entries.iter().enumerate() {
-            if index == 0 {
-                writeln!(f)?;
-            }
-            writeln!(f)?;
-            write!(f, "{label:<20}")?;
-            if !value.is_sign_negative() {
-                write!(f, " ")?;
-            }
-            write!(f, "{value:.decimals$e}")?;
-        }
-
-        Ok(())
+        let columns =
+            DisplayColumns::new(f, &[&component1, &component2, &entries]);
+        writeln!(f, "Component 1:")?;
+        columns.write_entries(f, &component1)?;
+        writeln!(f, "\n\nComponent 2:")?;
+        columns.write_entries(f, &component2)?;
+        write!(f, "\n\n")?;
+        columns.write_entries(f, &entries)
     }
 }
 

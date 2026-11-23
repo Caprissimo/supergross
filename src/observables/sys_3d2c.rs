@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -20,15 +22,9 @@ pub struct ComponentObservables3D {
     pub residual: f64,
 }
 
-impl fmt::Display for ComponentObservables3D {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        enum Value {
-            Scalar(f64),
-            Triple((f64, f64, f64)),
-        }
-
-        let decimals = f.precision().unwrap_or(6);
-        let entries = [
+impl ComponentObservables3D {
+    fn entries(&self) -> [(&'static str, Value); 11] {
+        [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
             (
@@ -49,54 +45,14 @@ impl fmt::Display for ComponentObservables3D {
             ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
-        ];
-        let signed = |value: f64| {
-            if value.is_sign_negative() {
-                format!("{value:.decimals$e}")
-            } else {
-                format!(" {value:.decimals$e}")
-            }
-        };
-        let first_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Triple((x, _, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
+        ]
+    }
+}
 
-        let second_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Triple((_, y, _)) => Some(signed(*y).len()),
-                Value::Scalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
-
-        for (index, (label, value)) in entries.iter().enumerate() {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<23}")?;
-            match value {
-                Value::Scalar(value) => {
-                    write!(f, " {}", signed(*value))?;
-                }
-                Value::Triple((x, y, z)) => {
-                    write!(
-                        f,
-                        "({:<first_width$}, {:<second_width$}, {})",
-                        signed(*x),
-                        signed(*y),
-                        signed(*z)
-                    )?;
-                }
-            }
-        }
-
-        Ok(())
+impl fmt::Display for ComponentObservables3D {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let entries = self.entries();
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 
@@ -110,29 +66,23 @@ pub struct Observables3D2C {
 
 impl fmt::Display for Observables3D2C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let decimals = f.precision().unwrap_or(6);
-        write!(
-            f,
-            "Component 1:\n{:.decimals$}\n\nComponent 2:\n{:.decimals$}",
-            self.component1, self.component2
-        )?;
+        let component1 = self.component1.entries();
+        let component2 = self.component2.entries();
         let entries = [
-            ("Interaction energy:", self.interaction_energy),
-            ("Total energy:", self.total_energy),
+            (
+                "Interaction energy:",
+                Value::Scalar(self.interaction_energy),
+            ),
+            ("Total energy:", Value::Scalar(self.total_energy)),
         ];
-        for (index, (label, value)) in entries.iter().enumerate() {
-            if index == 0 {
-                writeln!(f)?;
-            }
-            writeln!(f)?;
-            write!(f, "{label:<23} ")?;
-            if !value.is_sign_negative() {
-                write!(f, " ")?;
-            }
-            write!(f, "{value:.decimals$e}")?;
-        }
-
-        Ok(())
+        let columns =
+            DisplayColumns::new(f, &[&component1, &component2, &entries]);
+        writeln!(f, "Component 1:")?;
+        columns.write_entries(f, &component1)?;
+        writeln!(f, "\n\nComponent 2:")?;
+        columns.write_entries(f, &component2)?;
+        write!(f, "\n\n")?;
+        columns.write_entries(f, &entries)
     }
 }
 

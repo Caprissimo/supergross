@@ -41,19 +41,22 @@ fn component_observables(
     residual_constraint: Option<f64>,
     angular_momentum: f64,
     omega: f64,
+    constraint_omega: Option<f64>,
 ) -> ComponentObservables2D {
     let kinetic_energy = 0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr);
     let norm_sqr = position.moments.norm_sqr;
+    let chemical_potential = (kinetic_energy
+        + position.energy.trap
+        + position.energy.interaction_potential)
+        / norm_sqr;
 
     ComponentObservables2D {
         kinetic_energy,
         angular_momentum,
         trap_energy: position.energy.trap,
-        chemical_potential: (kinetic_energy
-            + position.energy.trap
-            + position.energy.interaction_potential)
-            / norm_sqr
-            - omega * angular_momentum,
+        chemical_potential: chemical_potential - omega * angular_momentum,
+        chemical_potential_constraint: constraint_omega
+            .map(|omega| chemical_potential - omega * angular_momentum),
         position_axes: (
             position.moments.x / norm_sqr,
             position.moments.y / norm_sqr,
@@ -85,6 +88,7 @@ impl Condensate<System2D2C> {
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let constraint_omega = self.ground_state_effective_omega();
         let residual1 = self.residual_cpu(ComponentId::First, time, omega);
         let residual2 = self.residual_cpu(ComponentId::Second, time, omega);
         let component1 = component_observables(
@@ -98,6 +102,7 @@ impl Condensate<System2D2C> {
                 position.component1.moments.norm_sqr,
             ),
             omega.unwrap_or(0.0),
+            constraint_omega,
         );
         let component2 = component_observables(
             position.component2,
@@ -110,6 +115,7 @@ impl Condensate<System2D2C> {
                 position.component2.moments.norm_sqr,
             ),
             omega.unwrap_or(0.0),
+            constraint_omega,
         );
         let total_energy = component1.kinetic_energy
             + component2.kinetic_energy
@@ -252,6 +258,26 @@ impl Condensate<System2D2C> {
         component: ComponentId,
         time: f64,
     ) -> f64 {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        self.compute_chemical_potential_cpu(component, time, omega)
+    }
+
+    pub(crate) fn chemical_potential_constraint_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Option<f64> {
+        self.ground_state_effective_omega().map(|omega| {
+            self.compute_chemical_potential_cpu(component, time, Some(omega))
+        })
+    }
+
+    fn compute_chemical_potential_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+        omega: Option<f64>,
+    ) -> f64 {
         let position = self.component_position_quantities(component, time);
         let mass_inv = match component {
             ComponentId::First => self.comps.c1.mass_inv,
@@ -264,8 +290,7 @@ impl Condensate<System2D2C> {
                 + position.energy.interaction_potential)
                 / position.moments.norm_sqr;
 
-        if let Some(frame) = &self.frame {
-            let omega = (frame.omega)(time);
+        if let Some(omega) = omega {
             chemical_potential
                 - omega
                     * self.angular_momentum_with_norm_cpu(

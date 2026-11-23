@@ -42,8 +42,10 @@ impl Condensate<System2D1C> {
             .map(|frame| (frame.omega)(time) * angular_momentum);
         let chemical_potential =
             (kinetic_energy + position.trap + position.interaction_potential)
-                / position.norm_sqr
-                - rotation.unwrap_or(0.0);
+                / position.norm_sqr;
+        let chemical_potential_constraint = self
+            .ground_state_effective_omega()
+            .map(|omega| chemical_potential - omega * angular_momentum);
         let total_energy_rotating = rotation
             .map(|rotation| total_energy - rotation * position.norm_sqr);
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
@@ -56,7 +58,8 @@ impl Condensate<System2D1C> {
             interaction_energy: position.interaction_energy,
             total_energy,
             total_energy_rotating,
-            chemical_potential,
+            chemical_potential: chemical_potential - rotation.unwrap_or(0.0),
+            chemical_potential_constraint,
             angular_momentum,
             position_axes: (
                 position.x / position.norm_sqr,
@@ -129,6 +132,24 @@ impl Condensate<System2D1C> {
     }
 
     pub(crate) fn chemical_potential_gpu(&mut self, time: f64) -> Result<f64> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        self.compute_chemical_potential_gpu(time, omega)
+    }
+
+    pub(crate) fn chemical_potential_constraint_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.compute_chemical_potential_gpu(time, Some(omega)))
+            .transpose()
+    }
+
+    fn compute_chemical_potential_gpu(
+        &mut self,
+        time: f64,
+        omega: Option<f64>,
+    ) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
         let chemical_potential = (0.5
@@ -138,8 +159,7 @@ impl Condensate<System2D1C> {
             + position.interaction_potential)
             / position.norm_sqr;
 
-        if let Some(frame) = &self.frame {
-            let omega = (frame.omega)(time);
+        if let Some(omega) = omega {
             Ok(chemical_potential
                 - omega
                     * self.angular_momentum_with_norm_gpu(position.norm_sqr)?)

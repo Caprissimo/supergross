@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System2D1C;
@@ -12,6 +14,7 @@ pub struct Observables2D1C {
     pub total_energy: f64,
     pub total_energy_rotating: Option<f64>,
     pub chemical_potential: f64,
+    pub chemical_potential_constraint: Option<f64>,
     pub angular_momentum: f64,
     pub position_axes: (f64, f64),
     pub position_sqr_axes: (f64, f64),
@@ -26,13 +29,6 @@ pub struct Observables2D1C {
 
 impl fmt::Display for Observables2D1C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        enum Value {
-            Scalar(f64),
-            OptionalScalar(Option<f64>),
-            Pair((f64, f64)),
-        }
-
-        let decimals = f.precision().unwrap_or(6);
         let entries = [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
@@ -48,6 +44,10 @@ impl fmt::Display for Observables2D1C {
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Chemical potential constraint:",
+                Value::OptionalScalar(self.chemical_potential_constraint),
             ),
             ("Angular momentum:", Value::Scalar(self.angular_momentum)),
             ("Position axes:", Value::Pair(self.position_axes)),
@@ -69,52 +69,7 @@ impl fmt::Display for Observables2D1C {
                 Value::OptionalScalar(self.residual_constraint),
             ),
         ];
-        let signed = |value: f64| {
-            if value.is_sign_negative() {
-                format!("{value:.decimals$e}")
-            } else {
-                format!(" {value:.decimals$e}")
-            }
-        };
-        let first_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Pair((x, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) | Value::OptionalScalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
-
-        for (index, (label, value)) in entries
-            .iter()
-            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
-            .enumerate()
-        {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<23}")?;
-            match value {
-                Value::Scalar(value) => {
-                    write!(f, " {}", signed(*value))?;
-                }
-                Value::OptionalScalar(value) => {
-                    if let Some(value) = value {
-                        write!(f, " {}", signed(*value))?;
-                    }
-                }
-                Value::Pair((x, y)) => {
-                    write!(
-                        f,
-                        "({:<first_width$}, {})",
-                        signed(*x),
-                        signed(*y)
-                    )?;
-                }
-            }
-        }
-
-        Ok(())
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 
@@ -181,6 +136,17 @@ impl Condensate<System2D1C> {
             return self.chemical_potential_gpu(time);
         }
         Ok(self.chemical_potential_cpu(time))
+    }
+
+    pub fn chemical_potential_constraint(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_constraint_gpu(time);
+        }
+        Ok(self.chemical_potential_constraint_cpu(time))
     }
 
     pub fn angular_momentum(&mut self) -> Result<f64> {

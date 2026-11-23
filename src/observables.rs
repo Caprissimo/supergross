@@ -1,4 +1,5 @@
 mod cpu;
+mod display;
 #[cfg(feature = "cuda")]
 mod gpu;
 mod sys_1d1c;

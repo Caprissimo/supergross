@@ -1,5 +1,7 @@
 use std::fmt;
 
+use super::display::{DisplayColumns, Value};
+
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System3D1C;
@@ -24,13 +26,6 @@ pub struct Observables3D1C {
 
 impl fmt::Display for Observables3D1C {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        enum Value {
-            Scalar(f64),
-            OptionalScalar(Option<f64>),
-            Triple((f64, f64, f64)),
-        }
-
-        let decimals = f.precision().unwrap_or(6);
         let entries = [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
@@ -62,62 +57,7 @@ impl fmt::Display for Observables3D1C {
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
         ];
-        let signed = |value: f64| {
-            if value.is_sign_negative() {
-                format!("{value:.decimals$e}")
-            } else {
-                format!(" {value:.decimals$e}")
-            }
-        };
-        let first_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Triple((x, _, _)) => Some(signed(*x).len()),
-                Value::Scalar(_) | Value::OptionalScalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
-
-        let second_width = entries
-            .iter()
-            .filter_map(|(_, value)| match value {
-                Value::Triple((_, y, _)) => Some(signed(*y).len()),
-                Value::Scalar(_) | Value::OptionalScalar(_) => None,
-            })
-            .max()
-            .unwrap_or(0);
-
-        for (index, (label, value)) in entries
-            .iter()
-            .filter(|(_, value)| !matches!(value, Value::OptionalScalar(None)))
-            .enumerate()
-        {
-            if index > 0 {
-                writeln!(f)?;
-            }
-            write!(f, "{label:<23}")?;
-            match value {
-                Value::Scalar(value) => {
-                    write!(f, " {}", signed(*value))?;
-                }
-                Value::OptionalScalar(value) => {
-                    if let Some(value) = value {
-                        write!(f, " {}", signed(*value))?;
-                    }
-                }
-                Value::Triple((x, y, z)) => {
-                    write!(
-                        f,
-                        "({:<first_width$}, {:<second_width$}, {})",
-                        signed(*x),
-                        signed(*y),
-                        signed(*z)
-                    )?;
-                }
-            }
-        }
-
-        Ok(())
+        DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
 }
 
