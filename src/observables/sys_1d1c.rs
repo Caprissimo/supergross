@@ -12,6 +12,7 @@ pub struct Observables1D1C {
     pub trap_energy: f64,
     pub interaction_energy: f64,
     pub total_energy: f64,
+    pub total_energy_moving: Option<f64>,
     pub chemical_potential: f64,
     pub position: f64,
     pub position_sqr: f64,
@@ -31,6 +32,10 @@ impl fmt::Display for Observables1D1C {
                 Value::Scalar(self.interaction_energy),
             ),
             ("Total energy:", Value::Scalar(self.total_energy)),
+            (
+                "Total energy moving:",
+                Value::OptionalScalar(self.total_energy_moving),
+            ),
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
@@ -95,6 +100,14 @@ impl Condensate<System1D1C> {
         Ok(self.total_energy_cpu(time))
     }
 
+    pub fn total_energy_moving(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_moving_gpu(time);
+        }
+        Ok(self.total_energy_moving_cpu(time))
+    }
+
     pub fn chemical_potential(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -144,10 +157,14 @@ impl Condensate<System1D1C> {
     }
 
     pub fn residual(&mut self, time: f64) -> Result<f64> {
+        let velocity = self
+            .frame
+            .as_ref()
+            .map_or(0.0, |frame| (frame.velocity)(time));
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(time);
+            return self.residual_gpu(time, velocity);
         }
-        Ok(self.residual_cpu(time))
+        Ok(self.residual_cpu(time, velocity))
     }
 }

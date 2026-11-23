@@ -19,6 +19,7 @@ impl Condensate<System1D2C> {
             operator_c1,
             step,
             self.comps.c1.mass_inv,
+            0.0,
         );
 
         build_kinetic_operator_1d(
@@ -26,6 +27,7 @@ impl Condensate<System1D2C> {
             operator_c2,
             step,
             self.comps.c2.mass_inv,
+            0.0,
         );
     }
 

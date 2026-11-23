@@ -11,16 +11,18 @@ impl Condensate<System1D1C> {
         &self,
         operator: &mut Array1<f64>,
         step: f64,
+        velocity: f64,
     ) {
         build_kinetic_operator_1d(
             &self.grid.x.mom,
             operator,
             step,
             self.comps.c1.mass_inv,
+            velocity,
         );
     }
 
-    pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64) {
+    pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64, velocity: f64) {
         let psi = &self.comps.c1.psi;
         let h_psi = &mut self.comps.workspace;
 
@@ -29,7 +31,8 @@ impl Condensate<System1D1C> {
         Zip::from(h_psi.view_mut())
             .and(&self.grid.x.mom)
             .par_for_each(|h_psi_i, &px| {
-                *h_psi_i *= 0.5 * self.comps.c1.mass_inv * px * px;
+                *h_psi_i *=
+                    0.5 * self.comps.c1.mass_inv * px * px - velocity * px;
             });
 
         ndifft_inplace_par(&mut *h_psi, &self.grid.x.fft, 0);

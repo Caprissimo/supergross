@@ -11,6 +11,7 @@ pub(crate) fn build_kinetic_operator_1d(
     operator: &mut CudaSlice<f64>,
     step: f64,
     mass_inv: f64,
+    velocity: f64,
     grid_size_inv: f64,
     stream: &Arc<CudaStream>,
     kernel: &CudaFunction,
@@ -23,6 +24,7 @@ pub(crate) fn build_kinetic_operator_1d(
             .arg(operator)
             .arg(&step)
             .arg(&mass_inv)
+            .arg(&velocity)
             .arg(&grid_size_inv)
             .launch(config)?;
     }
@@ -44,12 +46,13 @@ pub(crate) fn build_kinetic_operator_2d(
         operator.0,
         step,
         mass_inv,
+        0.0,
         grid_size_inv,
         stream,
         kernel,
     )?;
     build_kinetic_operator_1d(
-        p.1, operator.1, step, mass_inv, 1.0, stream, kernel,
+        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
 
@@ -71,15 +74,16 @@ pub(crate) fn build_kinetic_operator_3d(
         operator.0,
         step,
         mass_inv,
+        0.0,
         grid_size_inv,
         stream,
         kernel,
     )?;
     build_kinetic_operator_1d(
-        p.1, operator.1, step, mass_inv, 1.0, stream, kernel,
+        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )?;
     build_kinetic_operator_1d(
-        p.2, operator.2, step, mass_inv, 1.0, stream, kernel,
+        p.2, operator.2, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
 

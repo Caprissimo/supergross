@@ -60,7 +60,7 @@ impl Condensate<System1D1C> {
         self.normalize_cpu()?;
 
         let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
-        self.build_kinetic_operator_cpu(&mut kinetic_operator, dt);
+        let mut operator_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
@@ -78,6 +78,19 @@ impl Condensate<System1D1C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+            let velocity = self
+                .frame
+                .as_ref()
+                .map_or(0.0, |frame| (frame.velocity)(midpoint));
+            if operator_velocity != Some(velocity) {
+                self.build_kinetic_operator_cpu(
+                    &mut kinetic_operator,
+                    dt,
+                    velocity,
+                );
+
+                operator_velocity = Some(velocity);
+            }
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
@@ -96,11 +109,13 @@ impl Condensate<System1D1C> {
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: true,
-                residual: self.residual_cpu(self.imaginary_time),
-                rebuild: self.build_kinetic_operator_cpu(
-                    &mut kinetic_operator,
-                    dt,
-                )
+                residual: {
+                    let velocity = self.frame.as_ref().map_or(0.0, |frame| {
+                        (frame.velocity)(self.imaginary_time)
+                    });
+                    self.residual_cpu(self.imaginary_time, velocity)
+                },
+                rebuild: operator_velocity = None
             );
 
             if convergence.is_some() && residual_satisfied {

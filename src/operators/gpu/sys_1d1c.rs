@@ -13,19 +13,25 @@ impl Condensate<System1D1C> {
         &self,
         operator: &mut CudaSlice<f64>,
         step: f64,
+        velocity: f64,
     ) -> Result<()> {
         build_kinetic_operator_1d(
             &self.gpu.grid.x.mom,
             operator,
             step,
             self.comps.c1.mass_inv,
+            velocity,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
         )
     }
 
-    pub(crate) fn apply_gp_operator_gpu(&mut self, time: f64) -> Result<()> {
+    pub(crate) fn apply_gp_operator_gpu(
+        &mut self,
+        time: f64,
+        velocity: f64,
+    ) -> Result<()> {
         let gp_potential =
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 
@@ -47,6 +53,7 @@ impl Condensate<System1D1C> {
                 .arg(&mut self.gpu.comps.workspace)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&self.comps.c1.mass_inv)
+                .arg(&velocity)
                 .arg(&self.grid.grid_size_inv)
                 .launch(self.gpu.state.launch_config)?;
         }

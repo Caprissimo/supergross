@@ -61,12 +61,14 @@ extern "C" __global__ void build_kinetic_operator(
     double* kinetic_operator,
     double step,
     double mass_inv,
+    double velocity,
     double grid_size_inv
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    kinetic_operator[idx] =
-        exp(-0.5 * step * mass_inv * p[idx] * p[idx]) * grid_size_inv;
+    kinetic_operator[idx] = exp(
+        -0.5 * step * mass_inv * p[idx] * p[idx] + velocity * step * p[idx]
+    ) * grid_size_inv;
 }
 
 extern "C" __global__ void build_kinetic_operator_complex(

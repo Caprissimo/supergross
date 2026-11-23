@@ -21,6 +21,7 @@ impl Condensate<System1D2C> {
             operator_c1,
             step,
             self.comps.c1.mass_inv,
+            0.0,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
@@ -31,6 +32,7 @@ impl Condensate<System1D2C> {
             operator_c2,
             step,
             self.comps.c2.mass_inv,
+            0.0,
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
@@ -73,6 +75,7 @@ impl Condensate<System1D2C> {
                 .arg(&mut self.gpu.comps.workspace)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&mass_inv)
+                .arg(&0.0_f64)
                 .arg(&self.grid.grid_size_inv)
                 .launch(self.gpu.state.launch_config)?;
         }
