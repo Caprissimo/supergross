@@ -112,6 +112,12 @@ impl Condensate<System1D2C> {
 
         self.normalize_gpu()?;
 
+        if let Some(constraint) = self.ground_state_constraint.as_mut() {
+            constraint.reset(self.imaginary_time);
+            let momentum = self.mean_momentum_gpu()?;
+            self.update_ground_state_multiplier(momentum);
+        }
+
         let mut kinetic_operator_c1 = self
             .gpu
             .state
@@ -125,7 +131,9 @@ impl Condensate<System1D2C> {
         let mut operator_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
-        let mut status = if convergence.is_some() {
+        let convergence_enabled =
+            convergence.is_some() || self.constraint_convergence_enabled();
+        let mut status = if convergence_enabled {
             ConvergenceStatus::NotConverged
         } else {
             ConvergenceStatus::NotChecked
@@ -143,7 +151,9 @@ impl Condensate<System1D2C> {
             let velocity = self
                 .frame
                 .as_ref()
-                .map_or(0.0, |frame| (frame.velocity)(midpoint));
+                .map(|frame| (frame.velocity)(midpoint))
+                .or_else(|| self.ground_state_effective_velocity())
+                .unwrap_or(0.0);
             if operator_velocity != Some(velocity) {
                 self.build_kinetic_operator_gpu(
                     &mut kinetic_operator_c1,
@@ -167,6 +177,14 @@ impl Condensate<System1D2C> {
 
             self.imaginary_time += dt;
 
+            let momentum = if self.ground_state_constraint.is_some() {
+                let momentum = self.mean_momentum_gpu()?;
+                self.update_ground_state_multiplier(momentum);
+                Some(momentum)
+            } else {
+                None
+            };
+
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
@@ -175,9 +193,12 @@ impl Condensate<System1D2C> {
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: true,
                 residual: {
-                    let velocity = self.frame.as_ref().map_or(0.0, |frame| {
-                        (frame.velocity)(self.imaginary_time)
-                    });
+                    let velocity = self
+                        .frame
+                        .as_ref()
+                        .map(|frame| (frame.velocity)(self.imaginary_time))
+                        .or_else(|| self.ground_state_effective_velocity())
+                        .unwrap_or(0.0);
                     let residual1 =
                         self.residual_gpu(ComponentId::First, self.imaginary_time, velocity)?;
                     let residual2 =
@@ -187,7 +208,10 @@ impl Condensate<System1D2C> {
                 rebuild: operator_velocity = None
             );
 
-            if convergence.is_some() && residual_satisfied {
+            if convergence_enabled
+                && residual_satisfied
+                && self.ground_state_constraint_satisfied(momentum)
+            {
                 status = ConvergenceStatus::Converged;
                 break;
             }

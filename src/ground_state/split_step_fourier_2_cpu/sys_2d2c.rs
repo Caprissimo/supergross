@@ -142,13 +142,6 @@ impl Condensate<System2D2C> {
         ndifft_inplace_par(psi1, &grid.y.fft, 1);
     }
 
-    fn ground_state_angular_momentum_cpu(&mut self) -> f64 {
-        let norm_sqr =
-            self.comps.c1.normalization + self.comps.c2.normalization;
-        self.angular_momentum_with_norm_cpu(ComponentId::First, norm_sqr)
-            + self.angular_momentum_with_norm_cpu(ComponentId::Second, norm_sqr)
-    }
-
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -186,7 +179,7 @@ impl Condensate<System2D2C> {
         let mut angular_momentum = 0.0;
         if let Some(constraint) = self.ground_state_constraint.as_mut() {
             constraint.reset(self.imaginary_time);
-            angular_momentum = self.ground_state_angular_momentum_cpu();
+            angular_momentum = self.mean_angular_momentum_cpu();
         }
 
         let mut residual_controller = convergence.map(ResidualController::new);
@@ -242,7 +235,7 @@ impl Condensate<System2D2C> {
             })?;
 
             if self.ground_state_constraint.is_some() && cycle_complete {
-                angular_momentum = self.ground_state_angular_momentum_cpu();
+                angular_momentum = self.mean_angular_momentum_cpu();
             }
 
             let angular_satisfied = self.ground_state_constraint_satisfied(

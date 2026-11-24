@@ -38,25 +38,33 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    residual_constraint: Option<f64>,
     velocity: f64,
+    constraint_velocity: Option<f64>,
 ) -> ComponentObservables1D {
     let kinetic_energy = 0.5 * mass_inv * momentum.momentum_sqr_integral;
     let norm_sqr = position.moments.norm_sqr;
+    let chemical_potential_integral = kinetic_energy
+        + position.energy.trap
+        + position.energy.interaction_potential;
 
     ComponentObservables1D {
         kinetic_energy,
         trap_energy: position.energy.trap,
-        chemical_potential: (kinetic_energy
-            + position.energy.trap
-            + position.energy.interaction_potential
+        chemical_potential: (chemical_potential_integral
             - velocity * momentum.momentum_integral)
             / norm_sqr,
+        chemical_potential_constraint: constraint_velocity.map(|v| {
+            (chemical_potential_integral - v * momentum.momentum_integral)
+                / norm_sqr
+        }),
         position: position.moments.x / norm_sqr,
         position_sqr: position.moments.x_sqr / norm_sqr,
         momentum: momentum.momentum_integral / momentum.norm_sqr,
         momentum_sqr: momentum.momentum_sqr_integral / momentum.norm_sqr,
         norm_sqr,
         residual,
+        residual_constraint,
     }
 }
 
@@ -68,6 +76,7 @@ impl Condensate<System1D2C> {
         let frame_velocity =
             self.frame.as_ref().map(|frame| (frame.velocity)(time));
         let velocity = frame_velocity.unwrap_or(0.0);
+        let constraint_velocity = self.ground_state_effective_velocity();
         let residual1 = self.residual_cpu(ComponentId::First, time, velocity);
         let residual2 = self.residual_cpu(ComponentId::Second, time, velocity);
         let component1 = component_observables(
@@ -75,14 +84,18 @@ impl Condensate<System1D2C> {
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            self.residual_constraint_cpu(ComponentId::First, time),
             velocity,
+            constraint_velocity,
         );
         let component2 = component_observables(
             position.component2,
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            self.residual_constraint_cpu(ComponentId::Second, time),
             velocity,
+            constraint_velocity,
         );
 
         let total_energy = component1.kinetic_energy
@@ -198,6 +211,25 @@ impl Condensate<System1D2C> {
             .frame
             .as_ref()
             .map_or(0.0, |frame| (frame.velocity)(time));
+        self.compute_chemical_potential_cpu(component, time, velocity)
+    }
+
+    pub(crate) fn chemical_potential_constraint_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Option<f64> {
+        self.ground_state_effective_velocity().map(|velocity| {
+            self.compute_chemical_potential_cpu(component, time, velocity)
+        })
+    }
+
+    fn compute_chemical_potential_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+        velocity: f64,
+    ) -> f64 {
         let position = self.component_position_quantities(component, time);
         let mass_inv = match component {
             ComponentId::First => self.comps.c1.mass_inv,
@@ -234,6 +266,13 @@ impl Condensate<System1D2C> {
         momentum.momentum_integral / momentum.norm_sqr
     }
 
+    pub(crate) fn mean_momentum_cpu(&mut self) -> f64 {
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        (momentum1.momentum_integral + momentum2.momentum_integral)
+            / (momentum1.norm_sqr + momentum2.norm_sqr)
+    }
+
     pub(crate) fn momentum_sqr_cpu(&mut self, component: ComponentId) -> f64 {
         let momentum = self.momentum_quantities(component);
         momentum.momentum_sqr_integral / momentum.norm_sqr
@@ -260,6 +299,15 @@ impl Condensate<System1D2C> {
         };
         let h_psi = &mut self.comps.workspace;
         compute_residual(psi, h_psi, self.grid.x.spacing)
+    }
+
+    pub(crate) fn residual_constraint_cpu(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Option<f64> {
+        self.ground_state_effective_velocity()
+            .map(|velocity| self.residual_cpu(component, time, velocity))
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

@@ -1,7 +1,7 @@
-use approx::assert_relative_eq;
+use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    ComponentId, Condensate, ConvergenceStatus, GroundStateMethod,
+    ComponentId, Condensate, Constraint, ConvergenceStatus, GroundStateMethod,
     ResidualConvergence, System1D2C, closure,
 };
 
@@ -111,4 +111,44 @@ fn mf_mov() {
         let momentum = condensate.momentum(component).unwrap();
         assert_relative_eq!(momentum, velocity, max_relative = 1.0e-5);
     }
+}
+
+#[test]
+fn mf_mom() {
+    let mut condensate = mf_condensate();
+    let target = 1.0;
+    let tolerance = 1.0e-5;
+    condensate
+        .set_ground_state_momentum(Constraint {
+            target,
+            tolerance: Some(tolerance),
+            penalty_strength: 1.0,
+            multiplier_rate: 1.0,
+        })
+        .unwrap();
+
+    let dt = 2.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Cpu {
+        dt,
+        max_iter: 5000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    let momentum1 = condensate.momentum(ComponentId::First).unwrap();
+    let momentum2 = condensate.momentum(ComponentId::Second).unwrap();
+    let norm_sqr1 = condensate.norm_sqr(ComponentId::First).unwrap();
+    let norm_sqr2 = condensate.norm_sqr(ComponentId::Second).unwrap();
+    let momentum = (norm_sqr1 * momentum1 + norm_sqr2 * momentum2)
+        / (norm_sqr1 + norm_sqr2);
+    assert_abs_diff_eq!(momentum, target, epsilon = tolerance);
 }

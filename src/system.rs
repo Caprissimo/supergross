@@ -77,7 +77,7 @@ impl System for System1D2C {
 
     type Frame = MovingFrame1D;
     type DipolarInteraction = Infallible;
-    type GroundStateConstraint = Infallible;
+    type GroundStateConstraint = ConstraintScalar;
 
     type Observables = Observables1D2C;
 

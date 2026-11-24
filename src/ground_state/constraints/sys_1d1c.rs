@@ -11,6 +11,7 @@ impl Condensate<System1D1C> {
         config.validate()?;
         self.ground_state_constraint =
             Some(ConstraintScalar::new(config, self.imaginary_time));
+
         Ok(())
     }
 

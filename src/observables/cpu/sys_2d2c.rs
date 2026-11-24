@@ -236,7 +236,14 @@ impl Condensate<System2D2C> {
         self.angular_momentum_with_norm_cpu(component, norm_sqr)
     }
 
-    pub(crate) fn angular_momentum_with_norm_cpu(
+    pub(crate) fn mean_angular_momentum_cpu(&mut self) -> f64 {
+        let norm_sqr =
+            self.comps.c1.normalization + self.comps.c2.normalization;
+        self.angular_momentum_with_norm_cpu(ComponentId::First, norm_sqr)
+            + self.angular_momentum_with_norm_cpu(ComponentId::Second, norm_sqr)
+    }
+
+    fn angular_momentum_with_norm_cpu(
         &mut self,
         component: ComponentId,
         norm_sqr: f64,

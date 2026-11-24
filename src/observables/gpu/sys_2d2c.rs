@@ -216,7 +216,19 @@ impl Condensate<System2D2C> {
         self.angular_momentum_with_norm_gpu(component, norm_sqr)
     }
 
-    pub(crate) fn angular_momentum_with_norm_gpu(
+    pub(crate) fn mean_angular_momentum_gpu(&mut self) -> Result<f64> {
+        let norm_sqr =
+            self.comps.c1.normalization + self.comps.c2.normalization;
+        Ok(
+            self.angular_momentum_with_norm_gpu(ComponentId::First, norm_sqr)?
+                + self.angular_momentum_with_norm_gpu(
+                    ComponentId::Second,
+                    norm_sqr,
+                )?,
+        )
+    }
+
+    fn angular_momentum_with_norm_gpu(
         &mut self,
         component: ComponentId,
         norm_sqr: f64,
