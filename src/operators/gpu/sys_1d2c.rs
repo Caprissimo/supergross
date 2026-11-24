@@ -1,6 +1,6 @@
-use super::build_kinetic_operator_1d;
+use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
 
-use cudarc::cufft::FftDirection;
+use cudarc::cufft::{FftDirection, sys::double2};
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
@@ -37,6 +37,36 @@ impl Condensate<System1D2C> {
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
+        )
+    }
+
+    pub(crate) fn build_kinetic_operator_complex_gpu(
+        &self,
+        operator_c1: &mut CudaSlice<double2>,
+        operator_c2: &mut CudaSlice<double2>,
+        step: f64,
+        velocity: f64,
+    ) -> Result<()> {
+        build_kinetic_operator_complex_1d(
+            &self.gpu.grid.x.mom,
+            operator_c1,
+            step,
+            self.comps.c1.mass_inv,
+            velocity,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.kernels.general.build_kinetic_operator_complex,
+        )?;
+
+        build_kinetic_operator_complex_1d(
+            &self.gpu.grid.x.mom,
+            operator_c2,
+            step,
+            self.comps.c2.mass_inv,
+            velocity,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.kernels.general.build_kinetic_operator_complex,
         )
     }
 

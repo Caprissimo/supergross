@@ -3,7 +3,10 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_1D_SOURCE, OPERATOR_2C_SOURCE};
-use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
+use super::{
+    EvolveSsf2Kernels, GeneralKernels, GroundStateSsf2Kernels, OperatorKernels,
+    compile,
+};
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System1D2C;
@@ -15,6 +18,10 @@ const OPERATOR_SOURCE: &str = include_str!(concat!(
 const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_1d2c.cu"
+));
+const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/evolve/sys_1d2c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -29,6 +36,7 @@ pub struct Kernels1D2C {
     pub(crate) general: GeneralKernels,
     pub(crate) operators: OperatorKernels,
     pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
+    pub(crate) evolve_ssf2: Option<EvolveSsf2Kernels>,
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
 }
@@ -47,6 +55,7 @@ impl Kernels1D2C {
                 OPERATOR_2C_SOURCE,
             )?,
             ground_state_ssf2: None,
+            evolve_ssf2: None,
             position_quantities: None,
             momentum_quantities: momentum_module
                 .load_function("momentum_quantities")?,
@@ -61,6 +70,7 @@ impl Kernels1D2C {
     pub(crate) fn invalidate_potential_kernels(&mut self) {
         self.operators.invalidate();
         self.ground_state_ssf2 = None;
+        self.evolve_ssf2 = None;
     }
 
     pub(crate) fn invalidate_position_quantities(&mut self) {
@@ -85,6 +95,19 @@ impl Condensate<System1D2C> {
                     self.gpu.comps.kernel_source(SPLIT_STEP_FOURIER_2_SOURCE),
                     self.dipolar_interaction.is_some(),
                 )?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_evolve_ssf2_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.evolve_ssf2.is_none() {
+            self.gpu.kernels.evolve_ssf2 = Some(EvolveSsf2Kernels::compile(
+                &self.gpu.state.context,
+                self.gpu
+                    .comps
+                    .kernel_source(SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE),
+            )?);
         }
 
         Ok(())
