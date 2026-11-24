@@ -24,7 +24,7 @@ const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/frame/ground_state/sys_2d2c.cu"
 ));
-const EVOLVE_SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
+const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/evolve/sys_2d2c.cu"
 ));
@@ -126,7 +126,7 @@ impl Condensate<System2D2C> {
                 &self.gpu.state.context,
                 self.gpu
                     .comps
-                    .kernel_source(EVOLVE_SPLIT_STEP_FOURIER_2_SOURCE),
+                    .kernel_source(SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE),
             )?);
         }
 

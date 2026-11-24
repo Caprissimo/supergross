@@ -86,11 +86,7 @@ impl Condensate<System1D2C> {
 
         let mut kinetic_operator_c1 = Array1::zeros(self.grid.x.mom.len());
         let mut kinetic_operator_c2 = Array1::zeros(self.grid.x.mom.len());
-        self.build_kinetic_operator_cpu(
-            &mut kinetic_operator_c1,
-            &mut kinetic_operator_c2,
-            dt,
-        );
+        let mut operator_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
@@ -108,6 +104,19 @@ impl Condensate<System1D2C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+            let velocity = self
+                .frame
+                .as_ref()
+                .map_or(0.0, |frame| (frame.velocity)(midpoint));
+            if operator_velocity != Some(velocity) {
+                self.build_kinetic_operator_cpu(
+                    &mut kinetic_operator_c1,
+                    &mut kinetic_operator_c2,
+                    dt,
+                    velocity,
+                );
+                operator_velocity = Some(velocity);
+            }
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
@@ -130,17 +139,16 @@ impl Condensate<System1D2C> {
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: true,
                 residual: {
+                    let velocity = self.frame.as_ref().map_or(0.0, |frame| {
+                        (frame.velocity)(self.imaginary_time)
+                    });
                     let residual1 =
-                        self.residual_cpu(ComponentId::First, self.imaginary_time);
+                        self.residual_cpu(ComponentId::First, self.imaginary_time, velocity);
                     let residual2 =
-                        self.residual_cpu(ComponentId::Second, self.imaginary_time);
+                        self.residual_cpu(ComponentId::Second, self.imaginary_time, velocity);
                     residual1.max(residual2)
                 },
-                rebuild: self.build_kinetic_operator_cpu(
-                    &mut kinetic_operator_c1,
-                    &mut kinetic_operator_c2,
-                    dt,
-                )
+                rebuild: operator_velocity = None
             );
 
             if convergence.is_some() && residual_satisfied {

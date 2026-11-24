@@ -52,6 +52,7 @@ pub struct Observables1D2C {
     pub component2: ComponentObservables1D,
     pub interaction_energy: f64,
     pub total_energy: f64,
+    pub total_energy_moving: Option<f64>,
 }
 
 impl fmt::Display for Observables1D2C {
@@ -64,6 +65,10 @@ impl fmt::Display for Observables1D2C {
                 Value::Scalar(self.interaction_energy),
             ),
             ("Total energy:", Value::Scalar(self.total_energy)),
+            (
+                "Total energy moving:",
+                Value::OptionalScalar(self.total_energy_moving),
+            ),
         ];
         let columns =
             DisplayColumns::new(f, &[&component1, &component2, &entries]);
@@ -133,6 +138,14 @@ impl Condensate<System1D2C> {
         Ok(self.total_energy_cpu(time))
     }
 
+    pub fn total_energy_moving(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_moving_gpu(time);
+        }
+        Ok(self.total_energy_moving_cpu(time))
+    }
+
     pub fn chemical_potential(
         &mut self,
         component: ComponentId,
@@ -190,10 +203,14 @@ impl Condensate<System1D2C> {
         component: ComponentId,
         time: f64,
     ) -> Result<f64> {
+        let velocity = self
+            .frame
+            .as_ref()
+            .map_or(0.0, |frame| (frame.velocity)(time));
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.residual_gpu(component, time);
+            return self.residual_gpu(component, time, velocity);
         }
-        Ok(self.residual_cpu(component, time))
+        Ok(self.residual_cpu(component, time, velocity))
     }
 }

@@ -75,7 +75,7 @@ impl System for System1D2C {
     type Grid = Grid1D;
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
 
-    type Frame = Infallible;
+    type Frame = MovingFrame1D;
     type DipolarInteraction = Infallible;
     type GroundStateConstraint = Infallible;
 

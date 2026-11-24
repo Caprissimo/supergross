@@ -1,7 +1,8 @@
-use super::build_kinetic_operator_1d;
+use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
 
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
+use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::system::System1D1C;
@@ -14,6 +15,21 @@ impl Condensate<System1D1C> {
         velocity: f64,
     ) {
         build_kinetic_operator_1d(
+            &self.grid.x.mom,
+            operator,
+            step,
+            self.comps.c1.mass_inv,
+            velocity,
+        );
+    }
+
+    pub(crate) fn build_kinetic_operator_complex_cpu(
+        &self,
+        operator: &mut Array1<Complex<f64>>,
+        step: f64,
+        velocity: f64,
+    ) {
+        build_kinetic_operator_complex_1d(
             &self.grid.x.mom,
             operator,
             step,

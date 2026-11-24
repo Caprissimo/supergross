@@ -9,5 +9,6 @@ mod two_dimensions;
 
 pub(crate) use kinetic::{
     build_kinetic_operator_1d, build_kinetic_operator_2d,
-    build_kinetic_operator_3d, build_kinetic_operator_complex_2d,
+    build_kinetic_operator_3d, build_kinetic_operator_complex_1d,
+    build_kinetic_operator_complex_2d,
 };

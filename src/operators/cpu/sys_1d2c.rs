@@ -13,13 +13,14 @@ impl Condensate<System1D2C> {
         operator_c1: &mut Array1<f64>,
         operator_c2: &mut Array1<f64>,
         step: f64,
+        velocity: f64,
     ) {
         build_kinetic_operator_1d(
             &self.grid.x.mom,
             operator_c1,
             step,
             self.comps.c1.mass_inv,
-            0.0,
+            velocity,
         );
 
         build_kinetic_operator_1d(
@@ -27,7 +28,7 @@ impl Condensate<System1D2C> {
             operator_c2,
             step,
             self.comps.c2.mass_inv,
-            0.0,
+            velocity,
         );
     }
 
@@ -35,6 +36,7 @@ impl Condensate<System1D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        velocity: f64,
     ) {
         let (selected, other) = match component {
             ComponentId::First => (&self.comps.c1, &self.comps.c2),
@@ -49,7 +51,7 @@ impl Condensate<System1D2C> {
         Zip::from(h_psi.view_mut())
             .and(&self.grid.x.mom)
             .par_for_each(|h_psi_i, &px| {
-                *h_psi_i *= 0.5 * selected.mass_inv * px * px;
+                *h_psi_i *= 0.5 * selected.mass_inv * px * px - velocity * px;
             });
 
         ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);

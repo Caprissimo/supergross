@@ -38,6 +38,7 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    velocity: f64,
 ) -> ComponentObservables1D {
     let kinetic_energy = 0.5 * mass_inv * momentum.momentum_sqr_integral;
     let norm_sqr = position.moments.norm_sqr;
@@ -47,7 +48,8 @@ fn component_observables(
         trap_energy: position.energy.trap,
         chemical_potential: (kinetic_energy
             + position.energy.trap
-            + position.energy.interaction_potential)
+            + position.energy.interaction_potential
+            - velocity * momentum.momentum_integral)
             / norm_sqr,
         position: position.moments.x / norm_sqr,
         position_sqr: position.moments.x_sqr / norm_sqr,
@@ -63,27 +65,38 @@ impl Condensate<System1D2C> {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
-        let residual1 = self.residual_cpu(ComponentId::First, time);
-        let residual2 = self.residual_cpu(ComponentId::Second, time);
+        let frame_velocity =
+            self.frame.as_ref().map(|frame| (frame.velocity)(time));
+        let velocity = frame_velocity.unwrap_or(0.0);
+        let residual1 = self.residual_cpu(ComponentId::First, time, velocity);
+        let residual2 = self.residual_cpu(ComponentId::Second, time, velocity);
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            velocity,
         );
         let component2 = component_observables(
             position.component2,
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            velocity,
         );
 
+        let total_energy = component1.kinetic_energy
+            + component2.kinetic_energy
+            + component1.trap_energy
+            + component2.trap_energy
+            + position.interaction_energy;
         Observables1D2C {
-            total_energy: component1.kinetic_energy
-                + component2.kinetic_energy
-                + component1.trap_energy
-                + component2.trap_energy
-                + position.interaction_energy,
+            total_energy,
+            total_energy_moving: frame_velocity.map(|v| {
+                total_energy
+                    - v * (momentum1.momentum_integral
+                        + momentum2.momentum_integral)
+            }),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -150,6 +163,19 @@ impl Condensate<System1D2C> {
     }
 
     pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
+        self.compute_total_energy_cpu(time, None)
+    }
+
+    pub(crate) fn total_energy_moving_cpu(&mut self, time: f64) -> Option<f64> {
+        let velocity = (self.frame.as_ref()?.velocity)(time);
+        Some(self.compute_total_energy_cpu(time, Some(velocity)))
+    }
+
+    fn compute_total_energy_cpu(
+        &mut self,
+        time: f64,
+        velocity: Option<f64>,
+    ) -> f64 {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
@@ -158,6 +184,9 @@ impl Condensate<System1D2C> {
             + position.component1.energy.trap
             + position.component2.energy.trap
             + position.interaction_energy
+            - velocity.map_or(0.0, |v| {
+                v * (momentum1.momentum_integral + momentum2.momentum_integral)
+            })
     }
 
     pub(crate) fn chemical_potential_cpu(
@@ -165,6 +194,10 @@ impl Condensate<System1D2C> {
         component: ComponentId,
         time: f64,
     ) -> f64 {
+        let velocity = self
+            .frame
+            .as_ref()
+            .map_or(0.0, |frame| (frame.velocity)(time));
         let position = self.component_position_quantities(component, time);
         let mass_inv = match component {
             ComponentId::First => self.comps.c1.mass_inv,
@@ -173,7 +206,8 @@ impl Condensate<System1D2C> {
         let momentum = self.momentum_quantities(component);
         (0.5 * mass_inv * momentum.momentum_sqr_integral
             + position.energy.trap
-            + position.energy.interaction_potential)
+            + position.energy.interaction_potential
+            - velocity * momentum.momentum_integral)
             / position.moments.norm_sqr
     }
 
@@ -217,8 +251,9 @@ impl Condensate<System1D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        velocity: f64,
     ) -> f64 {
-        self.apply_gp_operator_cpu(component, time);
+        self.apply_gp_operator_cpu(component, time, velocity);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,

@@ -5,8 +5,7 @@ use supergross::{
     ResidualConvergence, System1D1C, closure,
 };
 
-#[test]
-fn mf() {
+fn mf_condensate() -> Condensate<System1D1C> {
     let mut condensate =
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
@@ -18,6 +17,12 @@ fn mf() {
         .initialize_psi(closure!(|x| (-0.5 * 0.4 * x * x).exp()))
         .unwrap();
 
+    condensate
+}
+
+#[test]
+fn mf() {
+    let mut condensate = mf_condensate();
     let dt = 2.0e-2;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -49,17 +54,7 @@ fn mf() {
 
 #[test]
 fn mf_mov() {
-    let mut condensate =
-        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
-    condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
-    let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
-    condensate
-        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
-    condensate
-        .initialize_psi(closure!(|x| (-0.5 * 0.4 * x * x).exp()))
-        .unwrap();
-
+    let mut condensate = mf_condensate();
     let velocity = 1.0;
     condensate.set_moving_frame(move |_| velocity).unwrap();
 
@@ -86,17 +81,7 @@ fn mf_mov() {
 
 #[test]
 fn mf_mom() {
-    let mut condensate =
-        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
-    condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
-    let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
-    condensate
-        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
-    condensate
-        .initialize_psi(closure!(|x| (-0.5 * 0.4 * x * x).exp()))
-        .unwrap();
-
+    let mut condensate = mf_condensate();
     let target = 1.0;
     let tolerance = 1.0e-5;
     condensate

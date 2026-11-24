@@ -5,8 +5,7 @@ use supergross::{
     ResidualConvergence, System1D2C, closure,
 };
 
-#[test]
-fn mf() {
+fn mf_condensate() -> Condensate<System1D2C> {
     let mut condensate =
         Condensate::<System1D2C>::new(7, 16.0, (1.0, 1.0), (1.0, 1.0)).unwrap();
     condensate.set_trap(ComponentId::First, closure!(|x, _t| 0.5 * x * x));
@@ -40,6 +39,12 @@ fn mf() {
         )
         .unwrap();
 
+    condensate
+}
+
+#[test]
+fn mf() {
+    let mut condensate = mf_condensate();
     let dt = 2.0e-2;
     let convergence = Some(ResidualConvergence {
         tolerance: 1.0e-5,
@@ -77,4 +82,33 @@ fn mf() {
         chemical_potential_reference,
         max_relative = 1.0e-5
     );
+}
+
+#[test]
+fn mf_mov() {
+    let mut condensate = mf_condensate();
+    let velocity = 1.0;
+    condensate.set_moving_frame(move |_| velocity).unwrap();
+
+    let dt = 2.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Gpu {
+        dt,
+        max_iter: 5000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    for component in [ComponentId::First, ComponentId::Second] {
+        let momentum = condensate.momentum(component).unwrap();
+        assert_relative_eq!(momentum, velocity, max_relative = 1.0e-5);
+    }
 }
