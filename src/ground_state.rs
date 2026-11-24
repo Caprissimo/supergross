@@ -13,8 +13,8 @@ mod sys_3d2c;
 use crate::error::Result;
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
-pub use constraints::AngularMomentumConstraint;
-pub(crate) use constraints::GroundStateConstraint2D;
+pub use constraints::Constraint;
+pub(crate) use constraints::ConstraintScalar;
 pub use convergence::ResidualConvergence;
 pub(crate) use convergence::{ResidualController, residual_satisfied};
 

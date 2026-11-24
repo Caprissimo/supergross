@@ -14,12 +14,14 @@ pub struct Observables1D1C {
     pub total_energy: f64,
     pub total_energy_moving: Option<f64>,
     pub chemical_potential: f64,
+    pub chemical_potential_constraint: Option<f64>,
     pub position: f64,
     pub position_sqr: f64,
     pub momentum: f64,
     pub momentum_sqr: f64,
     pub norm_sqr: f64,
     pub residual: f64,
+    pub residual_constraint: Option<f64>,
 }
 
 impl fmt::Display for Observables1D1C {
@@ -40,12 +42,20 @@ impl fmt::Display for Observables1D1C {
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
             ),
+            (
+                "Chemical potential constraint:",
+                Value::OptionalScalar(self.chemical_potential_constraint),
+            ),
             ("Position:", Value::Scalar(self.position)),
             ("Position squared:", Value::Scalar(self.position_sqr)),
             ("Momentum:", Value::Scalar(self.momentum)),
             ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
+            (
+                "Residual constraint:",
+                Value::OptionalScalar(self.residual_constraint),
+            ),
         ];
         DisplayColumns::new(f, &[&entries]).write_entries(f, &entries)
     }
@@ -116,6 +126,17 @@ impl Condensate<System1D1C> {
         Ok(self.chemical_potential_cpu(time))
     }
 
+    pub fn chemical_potential_constraint(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_constraint_gpu(time);
+        }
+        Ok(self.chemical_potential_constraint_cpu(time))
+    }
+
     pub fn position(&mut self) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -166,5 +187,13 @@ impl Condensate<System1D1C> {
             return self.residual_gpu(time, velocity);
         }
         Ok(self.residual_cpu(time, velocity))
+    }
+
+    pub fn residual_constraint(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.residual_constraint_gpu(time);
+        }
+        Ok(self.residual_constraint_cpu(time))
     }
 }

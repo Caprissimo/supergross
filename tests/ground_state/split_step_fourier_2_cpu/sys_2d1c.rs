@@ -2,8 +2,8 @@ use approx::{assert_abs_diff_eq, assert_relative_eq};
 use num_complex::Complex;
 
 use supergross::{
-    AngularMomentumConstraint, Condensate, ConvergenceStatus,
-    GroundStateMethod, ResidualConvergence, System2D1C, closure,
+    Condensate, Constraint, ConvergenceStatus, GroundStateMethod,
+    ResidualConvergence, System2D1C, closure,
 };
 
 #[test]
@@ -113,7 +113,7 @@ fn mf_ang() {
     let angular_momentum_target = 0.25;
     let angular_momentum_tolerance = 1.0e-5;
     condensate
-        .set_ground_state_angular_momentum(AngularMomentumConstraint {
+        .set_ground_state_angular_momentum(Constraint {
             target: angular_momentum_target,
             tolerance: Some(angular_momentum_tolerance),
             penalty_strength: 1.0,

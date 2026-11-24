@@ -1,8 +1,8 @@
-use approx::assert_relative_eq;
+use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    Condensate, ConvergenceStatus, GroundStateMethod, ResidualConvergence,
-    System1D1C, closure,
+    Condensate, Constraint, ConvergenceStatus, GroundStateMethod,
+    ResidualConvergence, System1D1C, closure,
 };
 
 #[test]
@@ -82,4 +82,49 @@ fn mf_mov() {
 
     let momentum = condensate.momentum().unwrap();
     assert_relative_eq!(momentum, velocity, max_relative = 1.0e-5);
+}
+
+#[test]
+fn mf_mom() {
+    let mut condensate =
+        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
+    condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
+    let g = 12.5484;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate
+        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+    condensate
+        .initialize_psi(closure!(|x| (-0.5 * 0.4 * x * x).exp()))
+        .unwrap();
+
+    let target = 1.0;
+    let tolerance = 1.0e-5;
+    condensate
+        .set_ground_state_momentum(Constraint {
+            target,
+            tolerance: Some(tolerance),
+            penalty_strength: 1.0,
+            multiplier_rate: 1.0,
+        })
+        .unwrap();
+
+    let dt = 2.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Cpu {
+        dt,
+        max_iter: 5000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    let momentum = condensate.momentum().unwrap();
+    assert_abs_diff_eq!(momentum, target, epsilon = tolerance);
 }

@@ -35,11 +35,15 @@ impl Condensate<System1D1C> {
         let velocity = self.frame.as_ref().map(|frame| (frame.velocity)(time));
         let translation = velocity.map(|v| v * momentum.momentum_integral);
         let total_energy_moving = translation.map(|shift| total_energy - shift);
-        let chemical_potential =
-            (kinetic_energy + position.trap + position.interaction_potential
-                - translation.unwrap_or(0.0))
-                / position.norm_sqr;
+        let chemical_potential_integral =
+            kinetic_energy + position.trap + position.interaction_potential;
+        let chemical_potential_constraint =
+            self.ground_state_effective_velocity().map(|v| {
+                (chemical_potential_integral - v * momentum.momentum_integral)
+                    / position.norm_sqr
+            });
         let residual = self.residual_gpu(time, velocity.unwrap_or(0.0))?;
+        let residual_constraint = self.residual_constraint_gpu(time)?;
 
         Ok(Observables1D1C {
             kinetic_energy,
@@ -47,13 +51,17 @@ impl Condensate<System1D1C> {
             interaction_energy: position.interaction_energy,
             total_energy,
             total_energy_moving,
-            chemical_potential,
+            chemical_potential: (chemical_potential_integral
+                - translation.unwrap_or(0.0))
+                / position.norm_sqr,
+            chemical_potential_constraint,
             position: position.x / position.norm_sqr,
             position_sqr: position.x_sqr / position.norm_sqr,
             momentum: momentum.momentum_integral / momentum.norm_sqr,
             momentum_sqr: momentum.momentum_sqr_integral / momentum.norm_sqr,
             norm_sqr: position.norm_sqr,
             residual,
+            residual_constraint,
         })
     }
 
@@ -109,6 +117,25 @@ impl Condensate<System1D1C> {
 
     pub(crate) fn chemical_potential_gpu(&mut self, time: f64) -> Result<f64> {
         let velocity = self.frame.as_ref().map(|frame| (frame.velocity)(time));
+        self.compute_chemical_potential_gpu(time, velocity)
+    }
+
+    pub(crate) fn chemical_potential_constraint_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_velocity()
+            .map(|velocity| {
+                self.compute_chemical_potential_gpu(time, Some(velocity))
+            })
+            .transpose()
+    }
+
+    fn compute_chemical_potential_gpu(
+        &mut self,
+        time: f64,
+        velocity: Option<f64>,
+    ) -> Result<f64> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
         Ok(
@@ -159,6 +186,15 @@ impl Condensate<System1D1C> {
             &mut self.gpu.state,
             &self.gpu.kernels.general,
         )
+    }
+
+    pub(crate) fn residual_constraint_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_velocity()
+            .map(|velocity| self.residual_gpu(time, velocity))
+            .transpose()
     }
 
     fn position_quantities_gpu(
