@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_1C_SOURCE, OPERATOR_2D_SOURCE};
-use super::two_dimensions::{ANGULAR_MOMENTUM_SOURCE, RotationKernels2D};
+use super::two_dimensions::{ANGULAR_MOMENTUM_2D_SOURCE, RotationKernels2D};
 use super::{
     EvolveSsf2Kernels, GeneralKernels, GroundStateSsf2Kernels, OperatorKernels,
     compile,
@@ -60,7 +60,7 @@ impl Kernels2D1C {
             context,
         )?;
         let angular_module = compile(
-            format!("{GENERAL_SOURCE}\n{ANGULAR_MOMENTUM_SOURCE}"),
+            format!("{GENERAL_SOURCE}\n{ANGULAR_MOMENTUM_2D_SOURCE}"),
             context,
         )?;
         Ok(Self {

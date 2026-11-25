@@ -54,6 +54,8 @@ impl Condensate<System3D1C> {
             dipolar_energy,
             total_energy,
             chemical_potential,
+            angular_momentum_axes: self
+                .angular_momentum_axes_with_norm_gpu(position.norm_sqr)?,
             position_axes: (
                 position.x / position.norm_sqr,
                 position.y / position.norm_sqr,
@@ -160,6 +162,29 @@ impl Condensate<System3D1C> {
         let [energy] =
             workspace.reduce::<1>(reduce_sums, self.grid.dxdydz, stream)?;
         Ok(Some(energy))
+    }
+
+    pub(crate) fn angular_momentum_axes_gpu(
+        &mut self,
+    ) -> Result<(f64, f64, f64)> {
+        let norm_sqr = self.norm_sqr_gpu()?;
+        self.angular_momentum_axes_with_norm_gpu(norm_sqr)
+    }
+
+    fn angular_momentum_axes_with_norm_gpu(
+        &mut self,
+        norm_sqr: f64,
+    ) -> Result<(f64, f64, f64)> {
+        three_dimensions::angular_momentum_axes(
+            &self.gpu.comps.c1.psi,
+            &mut self.gpu.comps.workspace,
+            &self.grid,
+            &self.gpu.grid,
+            &mut self.gpu.state,
+            &self.gpu.kernels.general,
+            &self.gpu.kernels.angular_momentum_axes,
+            norm_sqr,
+        )
     }
 
     pub(crate) fn position_axes_gpu(&mut self) -> Result<(f64, f64, f64)> {

@@ -38,6 +38,7 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    angular_momentum_axes: (f64, f64, f64),
 ) -> ComponentObservables3D {
     let kinetic_energy =
         0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -50,6 +51,7 @@ fn component_observables(
             + position.energy.trap
             + position.energy.interaction_potential)
             / norm_sqr,
+        angular_momentum_axes,
         position_axes: (
             position.moments.x / norm_sqr,
             position.moments.y / norm_sqr,
@@ -93,12 +95,20 @@ impl Condensate<System3D2C> {
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            self.angular_momentum_axes_with_norm_cpu(
+                ComponentId::First,
+                position.component1.moments.norm_sqr,
+            ),
         );
         let component2 = component_observables(
             position.component2,
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            self.angular_momentum_axes_with_norm_cpu(
+                ComponentId::Second,
+                position.component2.moments.norm_sqr,
+            ),
         );
 
         Observables3D2C {
@@ -204,6 +214,31 @@ impl Condensate<System3D2C> {
             + position.energy.trap
             + position.energy.interaction_potential)
             / position.moments.norm_sqr
+    }
+
+    pub(crate) fn angular_momentum_axes_cpu(
+        &mut self,
+        component: ComponentId,
+    ) -> (f64, f64, f64) {
+        let norm_sqr = self.norm_sqr_cpu(component);
+        self.angular_momentum_axes_with_norm_cpu(component, norm_sqr)
+    }
+
+    fn angular_momentum_axes_with_norm_cpu(
+        &mut self,
+        component: ComponentId,
+        norm_sqr: f64,
+    ) -> (f64, f64, f64) {
+        let psi = match component {
+            ComponentId::First => &self.comps.c1.psi,
+            ComponentId::Second => &self.comps.c2.psi,
+        };
+        three_dimensions::angular_momentum_axes(
+            psi,
+            &mut self.comps.workspace,
+            &self.grid,
+            norm_sqr,
+        )
     }
 
     pub(crate) fn position_axes_cpu(

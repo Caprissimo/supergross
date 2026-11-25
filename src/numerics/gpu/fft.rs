@@ -8,8 +8,8 @@ use cudarc::driver::{CudaSlice, CudaStream, DevicePtr, DevicePtrMut};
 use crate::error::Result;
 
 pub(crate) fn fft_z2z_into(
-    input: &CudaSlice<double2>,
-    output: &mut CudaSlice<double2>,
+    input: &impl DevicePtr<double2>,
+    output: &mut impl DevicePtrMut<double2>,
     stream: &Arc<CudaStream>,
     fft: &CudaFft,
     direction: FftDirection,
@@ -31,7 +31,7 @@ pub(crate) fn fft_z2z_into(
 }
 
 pub(crate) fn fft_z2z_in_place(
-    data: &mut CudaSlice<double2>,
+    data: &mut impl DevicePtrMut<double2>,
     stream: &Arc<CudaStream>,
     fft: &CudaFft,
     direction: FftDirection,
@@ -45,6 +45,28 @@ pub(crate) fn fft_z2z_in_place(
             ptr as *mut sys::cufftDoubleComplex,
             ptr as *mut sys::cufftDoubleComplex,
             direction as i32,
+        )?;
+    }
+
+    Ok(())
+}
+
+pub(crate) fn fft_z2z_slabs_into(
+    input: &CudaSlice<double2>,
+    output: &mut CudaSlice<double2>,
+    slab_size: usize,
+    stream: &Arc<CudaStream>,
+    fft: &CudaFft,
+    direction: FftDirection,
+) -> Result<()> {
+    for start in (0..input.len()).step_by(slab_size) {
+        let slab = start..start + slab_size;
+        fft_z2z_into(
+            &input.slice(slab.clone()),
+            &mut output.slice_mut(slab),
+            stream,
+            fft,
+            direction,
         )?;
     }
 

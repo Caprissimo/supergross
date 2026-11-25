@@ -12,6 +12,7 @@ pub struct ComponentObservables3D {
     pub kinetic_energy: f64,
     pub trap_energy: f64,
     pub chemical_potential: f64,
+    pub angular_momentum_axes: (f64, f64, f64),
     pub position_axes: (f64, f64, f64),
     pub position_sqr_axes: (f64, f64, f64),
     pub position_sqr: f64,
@@ -23,13 +24,17 @@ pub struct ComponentObservables3D {
 }
 
 impl ComponentObservables3D {
-    fn entries(&self) -> [(&'static str, Value); 11] {
+    fn entries(&self) -> [(&'static str, Value); 12] {
         [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Angular momentum axes:",
+                Value::Triple(self.angular_momentum_axes),
             ),
             ("Position axes:", Value::Triple(self.position_axes)),
             (
@@ -153,6 +158,17 @@ impl Condensate<System3D2C> {
             return self.chemical_potential_gpu(component, time);
         }
         Ok(self.chemical_potential_cpu(component, time))
+    }
+
+    pub fn angular_momentum_axes(
+        &mut self,
+        component: ComponentId,
+    ) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.angular_momentum_axes_gpu(component);
+        }
+        Ok(self.angular_momentum_axes_cpu(component))
     }
 
     pub fn position_axes(

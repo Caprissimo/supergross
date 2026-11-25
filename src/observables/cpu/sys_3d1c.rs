@@ -51,6 +51,8 @@ impl Condensate<System3D1C> {
             dipolar_energy,
             total_energy,
             chemical_potential,
+            angular_momentum_axes: self
+                .angular_momentum_axes_with_norm_cpu(position_norm),
             position_axes: (
                 position.moments.x / position_norm,
                 position.moments.y / position_norm,
@@ -159,6 +161,23 @@ impl Condensate<System3D1C> {
             + position.component_energy.interaction_potential
             + 2.0 * dipolar_energy)
             / position.moments.norm_sqr)
+    }
+
+    pub(crate) fn angular_momentum_axes_cpu(&mut self) -> (f64, f64, f64) {
+        let norm_sqr = self.norm_sqr_cpu();
+        self.angular_momentum_axes_with_norm_cpu(norm_sqr)
+    }
+
+    fn angular_momentum_axes_with_norm_cpu(
+        &mut self,
+        norm_sqr: f64,
+    ) -> (f64, f64, f64) {
+        three_dimensions::angular_momentum_axes(
+            &self.comps.c1.psi,
+            &mut self.comps.workspace,
+            &self.grid,
+            norm_sqr,
+        )
     }
 
     pub(crate) fn position_axes_cpu(&self) -> (f64, f64, f64) {

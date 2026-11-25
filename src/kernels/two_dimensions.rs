@@ -5,7 +5,7 @@ use cudarc::driver::{CudaContext, CudaFunction};
 use super::compile;
 use crate::error::Result;
 
-pub(super) const ANGULAR_MOMENTUM_SOURCE: &str = include_str!(concat!(
+pub(super) const ANGULAR_MOMENTUM_2D_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/angular_momentum/two_dimensions.cu"
 ));

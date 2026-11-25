@@ -3,6 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_1C_SOURCE, OPERATOR_3D_SOURCE};
+use super::three_dimensions::ANGULAR_MOMENTUM_3D_SOURCE;
 use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
 use crate::condensate::Condensate;
 use crate::dipolar::CUTOFF_EXPANSION_THRESHOLD;
@@ -36,13 +37,16 @@ pub struct Kernels3D1C {
     pub(crate) ground_state_ssf2: Option<GroundStateSsf2Kernels>,
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
+    pub(crate) angular_momentum_axes: CudaFunction,
     pub(crate) dipolar: Option<DipolarKernels3D1C>,
 }
 
 impl Kernels3D1C {
     pub(crate) fn new(context: &Arc<CudaContext>) -> Result<Self> {
         let momentum_module = compile(
-            format!("{GENERAL_SOURCE}\n{MOMENTUM_QUANTITIES_SOURCE}"),
+            format!(
+                "{GENERAL_SOURCE}\n{MOMENTUM_QUANTITIES_SOURCE}\n{ANGULAR_MOMENTUM_3D_SOURCE}"
+            ),
             context,
         )?;
         Ok(Self {
@@ -56,6 +60,8 @@ impl Kernels3D1C {
             position_quantities: None,
             momentum_quantities: momentum_module
                 .load_function("momentum_quantities")?,
+            angular_momentum_axes: momentum_module
+                .load_function("angular_momentum_axes")?,
             dipolar: None,
         })
     }

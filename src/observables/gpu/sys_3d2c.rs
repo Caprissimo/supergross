@@ -37,6 +37,7 @@ fn component_observables(
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
+    angular_momentum_axes: (f64, f64, f64),
 ) -> ComponentObservables3D {
     let kinetic_energy =
         0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -49,6 +50,7 @@ fn component_observables(
             + position.trap
             + position.interaction_potential)
             / norm_sqr,
+        angular_momentum_axes,
         position_axes: (
             position.x / norm_sqr,
             position.y / norm_sqr,
@@ -93,12 +95,20 @@ impl Condensate<System3D2C> {
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
+            self.angular_momentum_axes_with_norm_gpu(
+                ComponentId::First,
+                position.component1.norm_sqr,
+            )?,
         );
         let component2 = component_observables(
             position.component2,
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
+            self.angular_momentum_axes_with_norm_gpu(
+                ComponentId::Second,
+                position.component2.norm_sqr,
+            )?,
         );
 
         Ok(Observables3D2C {
@@ -184,6 +194,35 @@ impl Condensate<System3D2C> {
             + position.trap
             + position.interaction_potential)
             / position.norm_sqr)
+    }
+
+    pub(crate) fn angular_momentum_axes_gpu(
+        &mut self,
+        component: ComponentId,
+    ) -> Result<(f64, f64, f64)> {
+        let norm_sqr = self.norm_sqr_gpu(component)?;
+        self.angular_momentum_axes_with_norm_gpu(component, norm_sqr)
+    }
+
+    fn angular_momentum_axes_with_norm_gpu(
+        &mut self,
+        component: ComponentId,
+        norm_sqr: f64,
+    ) -> Result<(f64, f64, f64)> {
+        let psi = match component {
+            ComponentId::First => &self.gpu.comps.c1.psi,
+            ComponentId::Second => &self.gpu.comps.c2.psi,
+        };
+        three_dimensions::angular_momentum_axes(
+            psi,
+            &mut self.gpu.comps.workspace,
+            &self.grid,
+            &self.gpu.grid,
+            &mut self.gpu.state,
+            &self.gpu.kernels.general,
+            &self.gpu.kernels.angular_momentum_axes,
+            norm_sqr,
+        )
     }
 
     pub(crate) fn position_axes_gpu(

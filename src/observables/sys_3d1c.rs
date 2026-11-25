@@ -14,6 +14,7 @@ pub struct Observables3D1C {
     pub dipolar_energy: Option<f64>,
     pub total_energy: f64,
     pub chemical_potential: f64,
+    pub angular_momentum_axes: (f64, f64, f64),
     pub position_axes: (f64, f64, f64),
     pub position_sqr_axes: (f64, f64, f64),
     pub position_sqr: f64,
@@ -41,6 +42,10 @@ impl fmt::Display for Observables3D1C {
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Angular momentum axes:",
+                Value::Triple(self.angular_momentum_axes),
             ),
             ("Position axes:", Value::Triple(self.position_axes)),
             (
@@ -127,6 +132,14 @@ impl Condensate<System3D1C> {
             return self.chemical_potential_gpu(time);
         }
         self.chemical_potential_cpu(time)
+    }
+
+    pub fn angular_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.angular_momentum_axes_gpu();
+        }
+        Ok(self.angular_momentum_axes_cpu())
     }
 
     pub fn position_axes(&mut self) -> Result<(f64, f64, f64)> {
