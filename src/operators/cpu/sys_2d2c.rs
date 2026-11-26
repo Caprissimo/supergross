@@ -1,3 +1,4 @@
+use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 
 use ndarray::{Array1, Zip};
@@ -60,28 +61,25 @@ impl Condensate<System2D2C> {
             ComponentId::First => (&mut self.comps.c1, &self.comps.c2),
             ComponentId::Second => (&mut self.comps.c2, &self.comps.c1),
         };
-        let h_psi = &mut self.comps.workspace;
-
         if let Some(omega) = omega {
-            super::two_dimensions::apply_rotating_operator(
+            apply_rotating_operator(
                 &mut selected.psi,
-                h_psi,
+                &mut self.comps.workspace,
                 &self.grid,
                 selected.mass_inv,
                 omega,
             );
         } else {
-            super::two_dimensions::apply_kinetic_operator(
+            apply_kinetic_operator(
                 &selected.psi,
-                h_psi,
+                &mut self.comps.workspace,
                 &self.grid,
                 selected.mass_inv,
             );
         }
 
-        let psi = &selected.psi;
-        Zip::indexed(h_psi.view_mut())
-            .and(psi)
+        Zip::indexed(self.comps.workspace.view_mut())
+            .and(&selected.psi)
             .and(&other.psi)
             .par_for_each(|(i, j), h_psi_ij, &psi_ij, other_ij| {
                 let selected_density = psi_ij.norm_sqr();

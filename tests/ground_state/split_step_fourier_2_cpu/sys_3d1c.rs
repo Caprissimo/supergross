@@ -1,4 +1,5 @@
-use approx::assert_relative_eq;
+use approx::{assert_abs_diff_eq, assert_relative_eq};
+use num_complex::Complex;
 
 use supergross::{
     Condensate, ConvergenceStatus, GroundStateMethod, ResidualConvergence,
@@ -48,6 +49,58 @@ fn mf() {
         chemical_potential,
         chemical_potential_reference,
         max_relative = 1.0e-5
+    );
+}
+
+#[test]
+fn mf_rot() {
+    let mut condensate =
+        Condensate::<System3D1C>::new((6, 6, 5), (12.0, 12.0, 5.0), 1.0, 1.0)
+            .unwrap();
+    condensate.set_trap(closure!(|(x, y, z), _t| {
+        0.5 * (x * x + y * y + 16.0 * z * z)
+    }));
+    let g = 200.0;
+    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate
+        .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+    condensate
+        .initialize_psi(closure!(|(x, y, z)| {
+            let omega = 0.4;
+            let gaussian = (-0.5 * omega * (x * x + y * y + z * z)).exp();
+            let scale = omega.sqrt();
+            Complex::new(gaussian * (1.0 + scale * x), gaussian * scale * y)
+        }))
+        .unwrap();
+    condensate.set_rotating_frame(|_t| (0.0, 0.0, 0.5)).unwrap();
+
+    let dt = 5.0e-2;
+    let convergence = Some(ResidualConvergence {
+        tolerance: 1.0e-5,
+        check_interval: dt,
+        adaptive: true,
+    });
+    let method = GroundStateMethod::SplitStepFourier2Cpu {
+        dt,
+        max_iter: 10000,
+        convergence,
+    };
+    condensate.set_ground_state_method(method).unwrap();
+    assert_eq!(
+        condensate.ground_state().unwrap(),
+        ConvergenceStatus::Converged
+    );
+
+    let energy = condensate.total_energy(0.0).unwrap();
+
+    // Bao and Shen, J. Comput. Phys. 227 (2008), Table 3
+    let energy_reference = 6.95925961;
+
+    assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
+    assert_abs_diff_eq!(
+        condensate.angular_momentum_axes().unwrap().2,
+        1.0,
+        epsilon = 1.0e-5
     );
 }
 

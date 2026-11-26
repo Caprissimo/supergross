@@ -68,21 +68,23 @@ impl Condensate<System1D2C> {
             ComponentId::Second => (&self.comps.c2, &self.comps.c1),
         };
 
-        let psi = &selected.psi;
-        let h_psi = &mut self.comps.workspace;
+        ndfft_par(
+            &selected.psi,
+            &mut self.comps.workspace,
+            &self.grid.x.fft,
+            0,
+        );
 
-        ndfft_par(psi, h_psi, &self.grid.x.fft, 0);
-
-        Zip::from(h_psi.view_mut())
+        Zip::from(self.comps.workspace.view_mut())
             .and(&self.grid.x.mom)
             .par_for_each(|h_psi_i, &px| {
                 *h_psi_i *= 0.5 * selected.mass_inv * px * px - velocity * px;
             });
 
-        ndifft_inplace_par(h_psi, &self.grid.x.fft, 0);
+        ndifft_inplace_par(&mut self.comps.workspace, &self.grid.x.fft, 0);
 
-        Zip::from(h_psi.view_mut())
-            .and(psi)
+        Zip::from(self.comps.workspace.view_mut())
+            .and(&selected.psi)
             .and(&other.psi)
             .and(&self.grid.x.pos)
             .par_for_each(|h_psi_i, &psi_i, other_i, &x| {

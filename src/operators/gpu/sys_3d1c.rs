@@ -1,11 +1,12 @@
 use super::build_kinetic_operator_3d;
+use super::three_dimensions::{
+    apply_kinetic_operator, apply_rotating_operator,
+};
 
-use cudarc::cufft::FftDirection;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -33,42 +34,36 @@ impl Condensate<System3D1C> {
         )
     }
 
-    pub(crate) fn apply_gp_operator_gpu(&mut self, time: f64) -> Result<()> {
+    pub(crate) fn apply_gp_operator_gpu(
+        &mut self,
+        time: f64,
+        omega: Option<(f64, f64, f64)>,
+    ) -> Result<()> {
         let gp_potential =
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 
-        fft_z2z_into(
-            &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
-            &self.gpu.state.stream,
-            &self.gpu.grid.fft,
-            FftDirection::Forward,
-        )?;
-
-        unsafe {
-            self.gpu
-                .state
-                .stream
-                .launch_builder(
-                    &self.gpu.kernels.operators.apply_kinetic_operator,
-                )
-                .arg(&mut self.gpu.comps.workspace)
-                .arg(&self.gpu.grid.x.mom)
-                .arg(&self.gpu.grid.y.mom)
-                .arg(&self.gpu.grid.z.mom)
-                .arg(&self.comps.c1.mass_inv)
-                .arg(&self.grid.grid_size_inv)
-                .arg(&self.grid.y.size_pow)
-                .arg(&self.grid.z.size_pow)
-                .launch(self.gpu.state.launch_config)?;
+        if let Some(omega) = omega {
+            apply_rotating_operator(
+                &mut self.gpu.comps.c1.psi,
+                &mut self.gpu.comps.workspace,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                self.gpu.kernels.rotation.as_ref().unwrap(),
+                self.comps.c1.mass_inv,
+                omega,
+            )?;
+        } else {
+            apply_kinetic_operator(
+                &self.gpu.comps.c1.psi,
+                &mut self.gpu.comps.workspace,
+                &self.grid,
+                &self.gpu.grid,
+                &self.gpu.state,
+                &self.gpu.kernels.operators.apply_kinetic_operator,
+                self.comps.c1.mass_inv,
+            )?;
         }
-
-        fft_z2z_in_place(
-            &mut self.gpu.comps.workspace,
-            &self.gpu.state.stream,
-            &self.gpu.grid.fft,
-            FftDirection::Inverse,
-        )?;
 
         unsafe {
             let mut launch = self.gpu.state.stream.launch_builder(gp_potential);

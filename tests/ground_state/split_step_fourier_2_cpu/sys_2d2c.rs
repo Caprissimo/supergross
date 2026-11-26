@@ -167,6 +167,16 @@ fn mf_rot() {
     let energy_reference = 2.0 * 8.36059;
 
     assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
+    assert_abs_diff_eq!(
+        condensate.angular_momentum(ComponentId::First).unwrap(),
+        1.0,
+        epsilon = 1.0e-5
+    );
+    assert_abs_diff_eq!(
+        condensate.angular_momentum(ComponentId::Second).unwrap(),
+        1.0,
+        epsilon = 1.0e-5
+    );
 }
 
 #[test]

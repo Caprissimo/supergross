@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_1C_SOURCE, OPERATOR_3D_SOURCE};
-use super::three_dimensions::ANGULAR_MOMENTUM_3D_SOURCE;
+use super::three_dimensions::{ANGULAR_MOMENTUM_3D_SOURCE, RotationKernels3D};
 use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
 use crate::condensate::Condensate;
 use crate::dipolar::CUTOFF_EXPANSION_THRESHOLD;
@@ -17,6 +17,10 @@ const OPERATOR_SOURCE: &str = include_str!(concat!(
 const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_3d1c.cu"
+));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/ground_state/sys_3d1c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -38,6 +42,7 @@ pub struct Kernels3D1C {
     pub(crate) position_quantities: Option<CudaFunction>,
     pub(crate) momentum_quantities: CudaFunction,
     pub(crate) angular_momentum_axes: CudaFunction,
+    pub(crate) rotation: Option<RotationKernels3D>,
     pub(crate) dipolar: Option<DipolarKernels3D1C>,
 }
 
@@ -62,6 +67,7 @@ impl Kernels3D1C {
                 .load_function("momentum_quantities")?,
             angular_momentum_axes: momentum_module
                 .load_function("angular_momentum_axes")?,
+            rotation: None,
             dipolar: None,
         })
     }
@@ -98,6 +104,17 @@ impl Condensate<System3D1C> {
                     self.gpu.comps.kernel_source(SPLIT_STEP_FOURIER_2_SOURCE),
                     self.dipolar_interaction.is_some(),
                 )?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_rotation_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.rotation.is_none() {
+            self.gpu.kernels.rotation = Some(RotationKernels3D::compile(
+                &self.gpu.state.context,
+                ROTATING_STEP_SOURCE,
+            )?);
         }
 
         Ok(())

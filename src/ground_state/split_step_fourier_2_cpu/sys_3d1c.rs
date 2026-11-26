@@ -71,6 +71,86 @@ impl Condensate<System3D1C> {
         ndifft_inplace_par(psi, fft_z, 2);
     }
 
+    fn apply_rotating_step_ssf2cpu(
+        &mut self,
+        step: f64,
+        omega: (f64, f64, f64),
+        reverse: bool,
+    ) {
+        if reverse {
+            self.apply_rotating_step_z_ssf2cpu(step, omega);
+            self.apply_rotating_step_y_ssf2cpu(step, omega);
+            self.apply_rotating_step_x_ssf2cpu(step, omega);
+        } else {
+            self.apply_rotating_step_x_ssf2cpu(step, omega);
+            self.apply_rotating_step_y_ssf2cpu(step, omega);
+            self.apply_rotating_step_z_ssf2cpu(step, omega);
+        }
+    }
+
+    fn apply_rotating_step_x_ssf2cpu(
+        &mut self,
+        step: f64,
+        (_, omega_y, omega_z): (f64, f64, f64),
+    ) {
+        let psi = &mut self.comps.c1.psi;
+        let grid = &self.grid;
+        let mass_inv = self.comps.c1.mass_inv;
+
+        ndfft_inplace_par(psi, &grid.x.fft, 0);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
+            let px = grid.x.mom[i];
+            let a = 0.5 * mass_inv * px * px
+                + (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
+            *psi_ijk *= (-step * a).exp();
+        });
+
+        ndifft_inplace_par(psi, &grid.x.fft, 0);
+    }
+
+    fn apply_rotating_step_y_ssf2cpu(
+        &mut self,
+        step: f64,
+        (omega_x, _, omega_z): (f64, f64, f64),
+    ) {
+        let psi = &mut self.comps.c1.psi;
+        let grid = &self.grid;
+        let mass_inv = self.comps.c1.mass_inv;
+
+        ndfft_inplace_par(psi, &grid.y.fft, 1);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
+            let py = grid.y.mom[j];
+            let b = 0.5 * mass_inv * py * py
+                + (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
+            *psi_ijk *= (-step * b).exp();
+        });
+
+        ndifft_inplace_par(psi, &grid.y.fft, 1);
+    }
+
+    fn apply_rotating_step_z_ssf2cpu(
+        &mut self,
+        step: f64,
+        (omega_x, omega_y, _): (f64, f64, f64),
+    ) {
+        let psi = &mut self.comps.c1.psi;
+        let grid = &self.grid;
+        let mass_inv = self.comps.c1.mass_inv;
+
+        ndfft_inplace_par(psi, &grid.z.fft, 2);
+
+        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
+            let pz = grid.z.mom[k];
+            let c = 0.5 * mass_inv * pz * pz
+                + (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
+            *psi_ijk *= (-step * c).exp();
+        });
+
+        ndifft_inplace_par(psi, &grid.z.fft, 2);
+    }
+
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -84,17 +164,23 @@ impl Condensate<System3D1C> {
 
         self.normalize_cpu()?;
 
-        let mut kinetic_operator_x = Array1::zeros(self.grid.x.mom.len());
-        let mut kinetic_operator_y = Array1::zeros(self.grid.y.mom.len());
-        let mut kinetic_operator_z = Array1::zeros(self.grid.z.mom.len());
-        self.build_kinetic_operator_cpu(
-            (
-                &mut kinetic_operator_x,
-                &mut kinetic_operator_y,
-                &mut kinetic_operator_z,
-            ),
-            dt,
-        );
+        let mut kinetic_operators = if self.frame.is_none() {
+            let mut operator_x = Array1::zeros(self.grid.x.mom.len());
+            let mut operator_y = Array1::zeros(self.grid.y.mom.len());
+            let mut operator_z = Array1::zeros(self.grid.z.mom.len());
+            self.build_kinetic_operator_cpu(
+                (&mut operator_x, &mut operator_y, &mut operator_z),
+                dt,
+            );
+
+            Some((operator_x, operator_y, operator_z))
+        } else {
+            None
+        };
+
+        let max_iter = max_iter.saturating_add(usize::from(
+            kinetic_operators.is_none() && (max_iter & 1) != 0,
+        ));
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let mut status = if convergence.is_some() {
@@ -112,15 +198,21 @@ impl Condensate<System3D1C> {
 
         for iter in 1..=max_iter {
             let midpoint = self.imaginary_time + 0.5 * dt;
+            let cycle_complete = (iter & 1) == 0;
 
             self.update_dipolar_potential_cpu(midpoint)?;
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_ssf2cpu(
-                &kinetic_operator_x,
-                &kinetic_operator_y,
-                &kinetic_operator_z,
-            );
+            if let Some((operator_x, operator_y, operator_z)) =
+                &kinetic_operators
+            {
+                self.apply_momentum_step_ssf2cpu(
+                    operator_x, operator_y, operator_z,
+                );
+            } else if let Some(frame) = &self.frame {
+                let omega = (frame.omega)(midpoint);
+                self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
+            }
 
             self.apply_position_step_ssf2cpu();
 
@@ -134,16 +226,16 @@ impl Condensate<System3D1C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: true,
+                cycle_complete: kinetic_operators.is_some() || cycle_complete,
                 residual: self.residual_cpu(self.imaginary_time)?,
-                rebuild: self.build_kinetic_operator_cpu(
-                    (
-                        &mut kinetic_operator_x,
-                        &mut kinetic_operator_y,
-                        &mut kinetic_operator_z,
-                    ),
-                    dt,
-                )
+                rebuild: if let Some((operator_x, operator_y, operator_z)) =
+                    &mut kinetic_operators
+                {
+                    self.build_kinetic_operator_cpu(
+                        (operator_x, operator_y, operator_z),
+                        dt,
+                    );
+                }
             );
 
             if convergence.is_some() && residual_satisfied {

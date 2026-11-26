@@ -14,9 +14,9 @@ pub(super) fn apply_kinetic_operator(
     ndfft_inplace_par(h_psi, &grid.x.fft, 0);
 
     Zip::indexed(h_psi.view_mut()).par_for_each(|(i, j), h_psi_ij| {
-        *h_psi_ij *= 0.5
-            * mass_inv
-            * (grid.x.mom[i] * grid.x.mom[i] + grid.y.mom[j] * grid.y.mom[j]);
+        let px = grid.x.mom[i];
+        let py = grid.y.mom[j];
+        *h_psi_ij *= 0.5 * mass_inv * (px * px + py * py);
     });
 
     ndifft_inplace_par(h_psi, &grid.x.fft, 0);

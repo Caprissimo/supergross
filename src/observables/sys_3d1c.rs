@@ -13,6 +13,7 @@ pub struct Observables3D1C {
     pub interaction_energy: f64,
     pub dipolar_energy: Option<f64>,
     pub total_energy: f64,
+    pub total_energy_rotating: Option<f64>,
     pub chemical_potential: f64,
     pub angular_momentum_axes: (f64, f64, f64),
     pub position_axes: (f64, f64, f64),
@@ -39,6 +40,10 @@ impl fmt::Display for Observables3D1C {
                 Value::OptionalScalar(self.dipolar_energy),
             ),
             ("Total energy:", Value::Scalar(self.total_energy)),
+            (
+                "Total energy rotating:",
+                Value::OptionalScalar(self.total_energy_rotating),
+            ),
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
@@ -124,6 +129,14 @@ impl Condensate<System3D1C> {
             return self.total_energy_gpu(time);
         }
         self.total_energy_cpu(time)
+    }
+
+    pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_rotating_gpu(time);
+        }
+        self.total_energy_rotating_cpu(time)
     }
 
     pub fn chemical_potential(&mut self, time: f64) -> Result<f64> {

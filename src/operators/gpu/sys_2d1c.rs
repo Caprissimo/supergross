@@ -1,3 +1,4 @@
+use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 
 use cudarc::cufft::sys::double2;
@@ -49,7 +50,7 @@ impl Condensate<System2D1C> {
             self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
 
         if let Some(omega) = omega {
-            super::two_dimensions::apply_rotating_operator(
+            apply_rotating_operator(
                 &mut self.gpu.comps.c1.psi,
                 &mut self.gpu.comps.workspace,
                 &self.grid,
@@ -60,7 +61,7 @@ impl Condensate<System2D1C> {
                 omega,
             )?;
         } else {
-            super::two_dimensions::apply_kinetic_operator(
+            apply_kinetic_operator(
                 &self.gpu.comps.c1.psi,
                 &mut self.gpu.comps.workspace,
                 &self.grid,

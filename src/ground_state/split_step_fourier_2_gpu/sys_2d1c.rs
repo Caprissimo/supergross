@@ -218,8 +218,9 @@ impl Condensate<System2D1C> {
                 None
             };
 
-        let max_iter = max_iter
-            + usize::from(kinetic_operators.is_none() && (max_iter & 1) != 0);
+        let max_iter = max_iter.saturating_add(usize::from(
+            kinetic_operators.is_none() && (max_iter & 1) != 0,
+        ));
 
         let mut omega = 0.0;
         let mut angular_momentum = 0.0;

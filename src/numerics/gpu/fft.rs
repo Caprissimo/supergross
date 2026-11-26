@@ -72,3 +72,22 @@ pub(crate) fn fft_z2z_slabs_into(
 
     Ok(())
 }
+
+pub(crate) fn fft_z2z_slabs_in_place(
+    data: &mut CudaSlice<double2>,
+    slab_size: usize,
+    stream: &Arc<CudaStream>,
+    fft: &CudaFft,
+    direction: FftDirection,
+) -> Result<()> {
+    for start in (0..data.len()).step_by(slab_size) {
+        fft_z2z_in_place(
+            &mut data.slice_mut(start..start + slab_size),
+            stream,
+            fft,
+            direction,
+        )?;
+    }
+
+    Ok(())
+}

@@ -110,8 +110,9 @@ impl Condensate<System2D1C> {
             None
         };
 
-        let num_iter = num_iter
-            + usize::from(kinetic_operators.is_none() && (num_iter & 1) != 0);
+        let num_iter = num_iter.saturating_add(usize::from(
+            kinetic_operators.is_none() && (num_iter & 1) != 0,
+        ));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();

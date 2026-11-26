@@ -1,3 +1,4 @@
+use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 
 use ndarray::{Array1, Zip};
@@ -39,7 +40,7 @@ impl Condensate<System2D1C> {
         omega: Option<f64>,
     ) {
         if let Some(omega) = omega {
-            super::two_dimensions::apply_rotating_operator(
+            apply_rotating_operator(
                 &mut self.comps.c1.psi,
                 &mut self.comps.workspace,
                 &self.grid,
@@ -47,7 +48,7 @@ impl Condensate<System2D1C> {
                 omega,
             );
         } else {
-            super::two_dimensions::apply_kinetic_operator(
+            apply_kinetic_operator(
                 &self.comps.c1.psi,
                 &mut self.comps.workspace,
                 &self.grid,
