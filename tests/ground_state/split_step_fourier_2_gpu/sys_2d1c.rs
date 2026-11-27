@@ -2,8 +2,8 @@ use approx::{assert_abs_diff_eq, assert_relative_eq};
 use num_complex::Complex;
 
 use supergross::{
-    Condensate, Constraint, ConvergenceStatus, GroundStateMethod,
-    ResidualConvergence, System2D1C, closure,
+    AdaptiveResidualConvergence, Condensate, Constraint, ConvergenceStatus,
+    GroundStateMethod, System2D1C, closure,
 };
 
 #[test]
@@ -20,10 +20,13 @@ fn mf() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,
@@ -68,10 +71,13 @@ fn mf_rot() {
     condensate.set_rotating_frame(|_t| 0.4).unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,
@@ -127,10 +133,13 @@ fn mf_ang() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,

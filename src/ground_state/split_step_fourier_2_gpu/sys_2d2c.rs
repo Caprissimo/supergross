@@ -5,7 +5,7 @@ use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
-    ConvergenceStatus, ResidualController, ResidualConvergence,
+    AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
 use crate::numerics::fft_z2z_in_place;
@@ -235,7 +235,7 @@ impl Condensate<System2D2C> {
         &mut self,
         mut dt: f64,
         max_iter: usize,
-        convergence: Option<ResidualConvergence>,
+        convergence: Option<AdaptiveResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
         self.sync_gpu()?;
         self.gpu.state.dirty_gpu();

@@ -1,13 +1,11 @@
-const HISTORY_SIZE: usize = 32;
-const STEP_REDUCTION_FACTOR: f64 = 0.5;
-const MAX_RELATIVE_VARIATION: f64 = 1.0e-8;
-const FLOOR_MARGIN: f64 = 1.25;
-
 #[derive(Debug, Clone, Copy)]
-pub struct ResidualConvergence {
+pub struct AdaptiveResidualConvergence {
     pub tolerance: f64,
     pub check_interval: f64,
-    pub adaptive: bool,
+    pub history_size: usize,
+    pub step_reduction_factor: f64,
+    pub max_relative_variation: f64,
+    pub floor_margin: f64,
 }
 
 pub(crate) enum ResidualDecision {
@@ -17,24 +15,20 @@ pub(crate) enum ResidualDecision {
 }
 
 pub(crate) struct ResidualController {
-    tolerance: f64,
-    check_interval: f64,
+    config: AdaptiveResidualConvergence,
     elapsed_since_check: f64,
-    adaptive: bool,
-    history: [f64; HISTORY_SIZE],
+    history: Vec<f64>,
     history_len: usize,
     history_index: usize,
     estimated_floor: f64,
 }
 
 impl ResidualController {
-    pub(crate) fn new(convergence: ResidualConvergence) -> Self {
+    pub(crate) fn new(config: AdaptiveResidualConvergence) -> Self {
         Self {
-            tolerance: convergence.tolerance,
-            check_interval: convergence.check_interval,
+            config,
             elapsed_since_check: 0.0,
-            adaptive: convergence.adaptive,
-            history: [0.0; HISTORY_SIZE],
+            history: vec![0.0; config.history_size],
             history_len: 0,
             history_index: 0,
             estimated_floor: 0.0,
@@ -52,45 +46,42 @@ impl ResidualController {
             return false;
         }
 
-        if self.check_interval <= 0.0 {
+        if self.config.check_interval <= 0.0 {
             return true;
         }
 
-        if self.elapsed_since_check < self.check_interval {
+        if self.elapsed_since_check < self.config.check_interval {
             return false;
         }
 
-        self.elapsed_since_check %= self.check_interval;
+        self.elapsed_since_check %= self.config.check_interval;
 
         true
     }
 
     pub(crate) fn observe(&mut self, residual: f64) -> ResidualDecision {
-        if residual <= self.tolerance {
+        if residual <= self.config.tolerance {
             return ResidualDecision::Converged;
         }
 
-        if !self.adaptive {
-            return ResidualDecision::Continue;
-        }
-
         self.history[self.history_index] = residual;
-        self.history_index = (self.history_index + 1) % HISTORY_SIZE;
-        self.history_len = (self.history_len + 1).min(HISTORY_SIZE);
+        self.history_index = (self.history_index + 1) % self.history.len();
+        self.history_len = (self.history_len + 1).min(self.history.len());
 
-        let plateau = if self.history_len == HISTORY_SIZE {
+        let plateau = if self.history_len == self.history.len() {
             let (min, max) = self
                 .history
                 .iter()
                 .fold((residual, residual), |(min, max), &value| {
                     (min.min(value), max.max(value))
                 });
-            (max - min) / max < MAX_RELATIVE_VARIATION
+            (max - min) / max < self.config.max_relative_variation
         } else {
             false
         };
 
-        let floor_reached = residual <= FLOOR_MARGIN * self.estimated_floor;
+        let floor_reached =
+            residual <= self.config.floor_margin * self.estimated_floor;
         if !plateau && !floor_reached {
             return ResidualDecision::Continue;
         }
@@ -98,13 +89,13 @@ impl ResidualController {
         if plateau {
             self.estimated_floor = residual;
         }
-        self.estimated_floor *= STEP_REDUCTION_FACTOR * STEP_REDUCTION_FACTOR;
+        self.estimated_floor *= self.config.step_reduction_factor.powi(2);
         self.elapsed_since_check = 0.0;
         self.history_len = 0;
         self.history_index = 0;
 
         ResidualDecision::ReduceStep {
-            factor: STEP_REDUCTION_FACTOR,
+            factor: self.config.step_reduction_factor,
         }
     }
 }

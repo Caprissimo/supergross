@@ -1,8 +1,8 @@
 use std::time::Instant;
 
 use supergross::{
-    Condensate, GroundStateMethod, MonitorConfig, MonitorInterval,
-    ResidualConvergence, System1D1C, closure,
+    AdaptiveResidualConvergence, Condensate, GroundStateMethod, MonitorConfig,
+    MonitorInterval, System1D1C, closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -32,10 +32,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let dt = 1.0e-2;
     let max_iter = 1000;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-4,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,

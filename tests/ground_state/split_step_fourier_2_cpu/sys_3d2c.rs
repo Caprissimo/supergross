@@ -1,8 +1,8 @@
 use approx::assert_relative_eq;
 
 use supergross::{
-    ComponentId, Condensate, ConvergenceStatus, GroundStateMethod,
-    ResidualConvergence, System3D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate, ConvergenceStatus,
+    GroundStateMethod, System3D2C, closure,
 };
 
 #[test]
@@ -52,10 +52,13 @@ fn mf() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-4,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,

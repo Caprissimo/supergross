@@ -1,8 +1,8 @@
 use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    ComponentId, Condensate, Constraint, ConvergenceStatus, GroundStateMethod,
-    ResidualConvergence, System1D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate, Constraint,
+    ConvergenceStatus, GroundStateMethod, System1D2C, closure,
 };
 
 fn mf_condensate() -> Condensate<System1D2C> {
@@ -46,10 +46,13 @@ fn mf_condensate() -> Condensate<System1D2C> {
 fn mf() {
     let mut condensate = mf_condensate();
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
@@ -91,10 +94,13 @@ fn mf_mov() {
     condensate.set_moving_frame(move |_| velocity).unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
@@ -128,10 +134,13 @@ fn mf_mom() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,

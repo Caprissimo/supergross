@@ -3,8 +3,8 @@ use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    Condensate, ConvergenceStatus, EvolveMethod, GroundStateMethod,
-    ResidualConvergence, System2D1C, closure,
+    AdaptiveResidualConvergence, Condensate, ConvergenceStatus, EvolveMethod,
+    GroundStateMethod, System2D1C, closure,
 };
 
 #[test]
@@ -21,10 +21,13 @@ fn mf() {
         .unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-6,
+        floor_margin: 1.25,
     });
     let ground_state_method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
@@ -86,10 +89,13 @@ fn mf_rot() {
     condensate.set_rotating_frame(|_t| 0.4).unwrap();
 
     let dt = 2.0e-2;
-    let convergence = Some(ResidualConvergence {
+    let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
         check_interval: dt,
-        adaptive: true,
+        history_size: 32,
+        step_reduction_factor: 0.5,
+        max_relative_variation: 1.0e-7,
+        floor_margin: 1.25,
     });
     let ground_state_method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,

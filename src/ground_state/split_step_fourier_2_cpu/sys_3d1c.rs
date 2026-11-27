@@ -4,7 +4,7 @@ use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::ground_state::{
-    ConvergenceStatus, ResidualController, ResidualConvergence,
+    AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
 use crate::operators::cpu::apply_position_step_1c;
@@ -155,7 +155,7 @@ impl Condensate<System3D1C> {
         &mut self,
         mut dt: f64,
         max_iter: usize,
-        convergence: Option<ResidualConvergence>,
+        convergence: Option<AdaptiveResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
