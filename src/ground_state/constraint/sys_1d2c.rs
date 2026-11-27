@@ -20,6 +20,8 @@ impl Condensate<System1D2C> {
     }
 
     pub fn ground_state_effective_velocity(&self) -> Option<f64> {
-        self.ground_state_effective_multiplier()
+        self.ground_state_constraint
+            .as_ref()
+            .map(|constraint| constraint.effective_multiplier)
     }
 }

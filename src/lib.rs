@@ -24,7 +24,8 @@ pub use condensate::Condensate;
 pub use error::SupergrossError;
 pub use evolve::EvolveMethod;
 pub use ground_state::{
-    Constraint, ConvergenceStatus, GroundStateMethod, ResidualConvergence,
+    Constraint, Constraint3D, ConvergenceStatus, GroundStateMethod,
+    ResidualConvergence,
 };
 pub use initialization::InitializationBackend;
 pub use monitor::{

@@ -1,8 +1,3 @@
-mod sys_1d1c;
-mod sys_1d2c;
-mod sys_2d1c;
-mod sys_2d2c;
-
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
 use crate::system::System;
@@ -18,13 +13,13 @@ pub struct Constraint {
 
 pub struct ConstraintScalar {
     config: Constraint,
-    effective_multiplier: f64,
+    pub(super) effective_multiplier: f64,
     lagrange_multiplier: f64,
     last_update: f64,
 }
 
 impl ConstraintScalar {
-    fn new(config: Constraint, time: f64) -> Self {
+    pub(super) fn new(config: Constraint, time: f64) -> Self {
         Self {
             config,
             effective_multiplier: 0.0,
@@ -50,7 +45,7 @@ impl ConstraintScalar {
 }
 
 impl Constraint {
-    fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self) -> Result<()> {
         if !self.target.is_finite() {
             return Err(SupergrossError::InvalidArgument {
                 name: "target",
@@ -73,12 +68,6 @@ impl<S> Condensate<S>
 where
     S: System<GroundStateConstraint = ConstraintScalar>,
 {
-    fn ground_state_effective_multiplier(&self) -> Option<f64> {
-        self.ground_state_constraint
-            .as_ref()
-            .map(|constraint| constraint.effective_multiplier)
-    }
-
     pub(crate) fn update_ground_state_multiplier(&mut self, value: f64) -> f64 {
         let constraint = self.ground_state_constraint.as_mut().unwrap();
         constraint.update(value, self.imaginary_time)

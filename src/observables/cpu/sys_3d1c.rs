@@ -39,6 +39,13 @@ impl Condensate<System3D1C> {
         let momentum_norm = momentum.norm_sqr;
         let angular_momentum_axes =
             self.angular_momentum_axes_with_norm_cpu(position_norm);
+        let chemical_potential_constraint =
+            self.ground_state_effective_omega().map(|omega| {
+                chemical_potential
+                    - (omega.0 * angular_momentum_axes.0
+                        + omega.1 * angular_momentum_axes.1
+                        + omega.2 * angular_momentum_axes.2)
+            });
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let rotation = omega.map(|omega| {
             omega.0 * angular_momentum_axes.0
@@ -48,6 +55,10 @@ impl Condensate<System3D1C> {
         let total_energy_rotating =
             rotation.map(|rotation| total_energy - rotation * position_norm);
         let residual = self.residual_with_dipolar_potential_cpu(time, omega);
+        let residual_constraint =
+            self.ground_state_effective_omega().map(|omega| {
+                self.residual_with_dipolar_potential_cpu(time, Some(omega))
+            });
 
         Ok(Observables3D1C {
             kinetic_energy,
@@ -58,6 +69,7 @@ impl Condensate<System3D1C> {
             total_energy_rotating,
             chemical_potential: chemical_potential
                 - rotation.unwrap_or_default(),
+            chemical_potential_constraint,
             angular_momentum_axes,
             position_axes: (
                 position.moments.x / position_norm,
@@ -87,6 +99,7 @@ impl Condensate<System3D1C> {
                 / momentum_norm,
             norm_sqr: position_norm,
             residual,
+            residual_constraint,
         })
     }
 
@@ -178,6 +191,24 @@ impl Condensate<System3D1C> {
     }
 
     pub(crate) fn chemical_potential_cpu(&mut self, time: f64) -> Result<f64> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        self.compute_chemical_potential_cpu(time, omega)
+    }
+
+    pub(crate) fn chemical_potential_constraint_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.compute_chemical_potential_cpu(time, Some(omega)))
+            .transpose()
+    }
+
+    fn compute_chemical_potential_cpu(
+        &mut self,
+        time: f64,
+        omega: Option<(f64, f64, f64)>,
+    ) -> Result<f64> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let dipolar_energy = self.dipolar_energy_cpu(time)?.unwrap_or_default();
@@ -189,8 +220,7 @@ impl Condensate<System3D1C> {
             + 2.0 * dipolar_energy)
             / position.moments.norm_sqr;
 
-        if let Some(frame) = &self.frame {
-            let omega = (frame.omega)(time);
+        if let Some(omega) = omega {
             let angular_momentum_axes = self
                 .angular_momentum_axes_with_norm_cpu(position.moments.norm_sqr);
             Ok(chemical_potential
@@ -207,7 +237,7 @@ impl Condensate<System3D1C> {
         self.angular_momentum_axes_with_norm_cpu(norm_sqr)
     }
 
-    fn angular_momentum_axes_with_norm_cpu(
+    pub(crate) fn angular_momentum_axes_with_norm_cpu(
         &mut self,
         norm_sqr: f64,
     ) -> (f64, f64, f64) {
@@ -273,10 +303,22 @@ impl Condensate<System3D1C> {
         component_norm_sqr_cpu(&self.comps.c1.psi, self.grid.dxdydz)
     }
 
-    pub(crate) fn residual_cpu(&mut self, time: f64) -> Result<f64> {
+    pub(crate) fn residual_cpu(
+        &mut self,
+        time: f64,
+        omega: Option<(f64, f64, f64)>,
+    ) -> Result<f64> {
         self.update_dipolar_potential_cpu(time)?;
-        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         Ok(self.residual_with_dipolar_potential_cpu(time, omega))
+    }
+
+    pub(crate) fn residual_constraint_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_cpu(time, Some(omega)))
+            .transpose()
     }
 
     fn residual_with_dipolar_potential_cpu(
