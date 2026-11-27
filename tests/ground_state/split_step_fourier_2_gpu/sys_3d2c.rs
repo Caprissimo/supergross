@@ -57,7 +57,7 @@ fn mf() {
         check_interval: dt,
         history_size: 32,
         step_reduction_factor: 0.5,
-        max_relative_variation: 1.0e-4,
+        max_relative_variation: 1.0e-6,
         floor_margin: 1.25,
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
