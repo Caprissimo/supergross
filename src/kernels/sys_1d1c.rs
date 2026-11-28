@@ -107,6 +107,7 @@ impl Condensate<System1D1C> {
                 self.gpu
                     .comps
                     .kernel_source(SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE),
+                self.dipolar_interaction.is_some(),
             )?);
         }
 

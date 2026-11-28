@@ -148,10 +148,15 @@ impl EvolveSsf2Kernels {
     pub(crate) fn compile(
         context: &Arc<CudaContext>,
         source: String,
+        dipolar: bool,
     ) -> Result<Self> {
         let module = compile(source, context)?;
         Ok(Self {
-            apply_position_step: module.load_function("apply_position_step")?,
+            apply_position_step: module.load_function(if dipolar {
+                "apply_position_step_ddi"
+            } else {
+                "apply_position_step"
+            })?,
             apply_momentum_step: module.load_function("apply_momentum_step")?,
         })
     }

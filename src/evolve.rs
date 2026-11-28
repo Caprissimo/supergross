@@ -5,6 +5,7 @@ mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
 mod sys_2d2c;
+mod sys_3d1c;
 
 use crate::error::Result;
 use crate::validation::{positive_finite, positive_usize};

@@ -136,3 +136,34 @@ pub(crate) fn build_kinetic_operator_complex_2d(
         p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
+
+pub(crate) fn build_kinetic_operator_complex_3d(
+    p: (&CudaSlice<f64>, &CudaSlice<f64>, &CudaSlice<f64>),
+    operator: (
+        &mut CudaSlice<double2>,
+        &mut CudaSlice<double2>,
+        &mut CudaSlice<double2>,
+    ),
+    step: f64,
+    mass_inv: f64,
+    grid_size_inv: f64,
+    stream: &Arc<CudaStream>,
+    kernel: &CudaFunction,
+) -> Result<()> {
+    build_kinetic_operator_complex_1d(
+        p.0,
+        operator.0,
+        step,
+        mass_inv,
+        0.0,
+        grid_size_inv,
+        stream,
+        kernel,
+    )?;
+    build_kinetic_operator_complex_1d(
+        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
+    )?;
+    build_kinetic_operator_complex_1d(
+        p.2, operator.2, step, mass_inv, 0.0, 1.0, stream, kernel,
+    )
+}

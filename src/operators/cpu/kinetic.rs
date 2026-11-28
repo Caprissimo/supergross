@@ -59,3 +59,18 @@ pub(crate) fn build_kinetic_operator_complex_2d(
     build_kinetic_operator_complex_1d(p.0, operator.0, step, mass_inv, 0.0);
     build_kinetic_operator_complex_1d(p.1, operator.1, step, mass_inv, 0.0);
 }
+
+pub(crate) fn build_kinetic_operator_complex_3d(
+    p: (&Array1<f64>, &Array1<f64>, &Array1<f64>),
+    operator: (
+        &mut Array1<Complex<f64>>,
+        &mut Array1<Complex<f64>>,
+        &mut Array1<Complex<f64>>,
+    ),
+    step: f64,
+    mass_inv: f64,
+) {
+    build_kinetic_operator_complex_1d(p.0, operator.0, step, mass_inv, 0.0);
+    build_kinetic_operator_complex_1d(p.1, operator.1, step, mass_inv, 0.0);
+    build_kinetic_operator_complex_1d(p.2, operator.2, step, mass_inv, 0.0);
+}

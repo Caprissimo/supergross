@@ -1,9 +1,10 @@
-use super::build_kinetic_operator_3d;
 use super::three_dimensions::{
     apply_kinetic_operator, apply_rotating_operator,
 };
+use super::{build_kinetic_operator_3d, build_kinetic_operator_complex_3d};
 
 use ndarray::{Array1, Zip};
+use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::system::System3D1C;
@@ -15,6 +16,23 @@ impl Condensate<System3D1C> {
         step: f64,
     ) {
         build_kinetic_operator_3d(
+            (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
+            operator,
+            step,
+            self.comps.c1.mass_inv,
+        );
+    }
+
+    pub(crate) fn build_kinetic_operator_complex_cpu(
+        &self,
+        operator: (
+            &mut Array1<Complex<f64>>,
+            &mut Array1<Complex<f64>>,
+            &mut Array1<Complex<f64>>,
+        ),
+        step: f64,
+    ) {
+        build_kinetic_operator_complex_3d(
             (&self.grid.x.mom, &self.grid.y.mom, &self.grid.z.mom),
             operator,
             step,

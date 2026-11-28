@@ -11,7 +11,10 @@ impl Condensate<System3D1C> {
         F: Fn(f64) -> (f64, f64, f64) + Send + Sync + 'static,
     {
         #[cfg(feature = "cuda")]
-        self.ensure_rotation_kernels()?;
+        {
+            self.ensure_rotation_kernels()?;
+            self.ensure_rotation_complex_kernels()?;
+        }
 
         self.frame = Some(RotatingFrame3D {
             omega: Arc::new(omega),
