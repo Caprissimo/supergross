@@ -39,8 +39,8 @@ extern "C" __global__ void apply_rotating_step_y(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
     unsigned int idx_x = idx >> (size_y_pow + size_z_pow);
-    unsigned int idx_y = (idx >> size_z_pow) & ((1u << size_y_pow) - 1u);
-    unsigned int idx_z = idx & ((1u << size_z_pow) - 1u);
+    unsigned int idx_y = idx & ((1u << size_y_pow) - 1u);
+    unsigned int idx_z = (idx >> size_y_pow) & ((1u << size_z_pow) - 1u);
 
     double op = 0.5 * mass_inv * py[idx_y] * py[idx_y]
         + (omega_x * z[idx_z] - omega_z * x[idx_x]) * py[idx_y];

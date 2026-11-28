@@ -25,6 +25,7 @@ impl Grid3DGpu {
         let size_y = checked_i32("size_y_pow", grid.y.size)?;
         let size_z = checked_i32("size_z_pow", grid.z.size)?;
         let size_xy = checked_i32("size_xy", grid.x.size * grid.y.size)?;
+        let size_xz = checked_i32("size_xz", grid.x.size * grid.z.size)?;
         let size_yz = checked_i32("size_yz", grid.y.size * grid.z.size)?;
         Ok(Self {
             x: AxisGpu::new(&grid.x, stream)?,
@@ -49,16 +50,11 @@ impl Grid3DGpu {
                 size_yz,
                 stream.clone(),
             )?,
-            fft_y: CudaFft::plan_many(
-                &[size_y],
-                Some(&[size_y]),
-                size_z,
-                1,
-                Some(&[size_y]),
-                size_z,
-                1,
+            // 1D FFTs in the y direction are done on yz-transposed memory
+            fft_y: CudaFft::plan_1d(
+                size_y,
                 cufftType::CUFFT_Z2Z,
-                size_z,
+                size_xz,
                 stream.clone(),
             )?,
             fft_z: CudaFft::plan_1d(

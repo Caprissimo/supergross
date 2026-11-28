@@ -7,7 +7,9 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
-use crate::numerics::{fft_z2z_in_place, fft_z2z_slabs_in_place};
+use crate::numerics::{
+    fft_y_forward_into, fft_y_inverse_transposed_into, fft_z2z_in_place,
+};
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -166,12 +168,12 @@ impl Condensate<System3D1C> {
     ) -> Result<()> {
         let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
 
-        fft_z2z_slabs_in_place(
-            &mut self.gpu.comps.c1.psi,
-            self.grid.y.size * self.grid.z.size,
+        fft_y_forward_into(
+            &self.gpu.comps.c1.psi,
+            &mut self.gpu.comps.workspace_2,
             &self.gpu.state.stream,
-            &self.gpu.grid.fft_y,
-            FftDirection::Forward,
+            &self.gpu.grid,
+            &self.gpu.kernels.transpose_yz,
         )?;
 
         unsafe {
@@ -179,7 +181,7 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.apply_rotating_step_y)
-                .arg(&mut self.gpu.comps.c1.psi)
+                .arg(&mut self.gpu.comps.workspace_2)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&self.gpu.grid.y.mom)
                 .arg(&self.gpu.grid.z.pos)
@@ -193,12 +195,12 @@ impl Condensate<System3D1C> {
                 .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_slabs_in_place(
+        fft_y_inverse_transposed_into(
+            &mut self.gpu.comps.workspace_2,
             &mut self.gpu.comps.c1.psi,
-            self.grid.y.size * self.grid.z.size,
             &self.gpu.state.stream,
-            &self.gpu.grid.fft_y,
-            FftDirection::Inverse,
+            &self.gpu.grid,
+            &self.gpu.kernels.transpose_yz,
         )?;
 
         Ok(())

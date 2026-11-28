@@ -221,6 +221,7 @@ impl Condensate<System3D2C> {
             &mut self.gpu.state,
             &self.gpu.kernels.general,
             &self.gpu.kernels.angular_momentum_axes,
+            &self.gpu.kernels.transpose_yz,
             norm_sqr,
         )
     }

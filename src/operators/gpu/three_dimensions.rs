@@ -5,7 +5,10 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::RotationKernels3D;
-use crate::numerics::{fft_z2z_in_place, fft_z2z_into, fft_z2z_slabs_in_place};
+use crate::numerics::{
+    fft_y_forward_into, fft_y_inverse_transposed_into, fft_z2z_in_place,
+    fft_z2z_into,
+};
 
 pub(super) fn apply_kinetic_operator(
     psi: &CudaSlice<double2>,
@@ -52,10 +55,12 @@ pub(super) fn apply_kinetic_operator(
 pub(super) fn apply_rotating_operator(
     psi: &mut CudaSlice<double2>,
     workspace: &mut CudaSlice<double2>,
+    workspace_2: &mut CudaSlice<double2>,
     grid: &Grid3D,
     grid_gpu: &Grid3DGpu,
     state: &StateGpu,
     rotation: &RotationKernels3D,
+    transpose_yz: &CudaFunction,
     mass_inv: f64,
     (omega_x, omega_y, omega_z): (f64, f64, f64),
 ) -> Result<()> {
@@ -90,27 +95,21 @@ pub(super) fn apply_rotating_operator(
         &grid_gpu.fft_x,
         FftDirection::Inverse,
     )?;
-    fft_z2z_slabs_in_place(
+    fft_y_forward_into(
         workspace,
-        grid.y.size * grid.z.size,
+        workspace_2,
         &state.stream,
-        &grid_gpu.fft_y,
-        FftDirection::Forward,
+        grid_gpu,
+        transpose_yz,
     )?;
-    fft_z2z_slabs_in_place(
-        psi,
-        grid.y.size * grid.z.size,
-        &state.stream,
-        &grid_gpu.fft_y,
-        FftDirection::Forward,
-    )?;
+    fft_y_forward_into(psi, workspace, &state.stream, grid_gpu, transpose_yz)?;
 
     unsafe {
         state
             .stream
             .launch_builder(&rotation.add_rotating_operator_y)
-            .arg(&mut *psi)
             .arg(&mut *workspace)
+            .arg(&mut *workspace_2)
             .arg(&grid_gpu.x.pos)
             .arg(&grid_gpu.y.mom)
             .arg(&grid_gpu.z.pos)
@@ -123,19 +122,19 @@ pub(super) fn apply_rotating_operator(
             .launch(state.launch_config)?;
     }
 
-    fft_z2z_slabs_in_place(
+    fft_y_inverse_transposed_into(
         workspace,
-        grid.y.size * grid.z.size,
-        &state.stream,
-        &grid_gpu.fft_y,
-        FftDirection::Inverse,
-    )?;
-    fft_z2z_slabs_in_place(
         psi,
-        grid.y.size * grid.z.size,
         &state.stream,
-        &grid_gpu.fft_y,
-        FftDirection::Inverse,
+        grid_gpu,
+        transpose_yz,
+    )?;
+    fft_y_inverse_transposed_into(
+        workspace_2,
+        workspace,
+        &state.stream,
+        grid_gpu,
+        transpose_yz,
     )?;
     fft_z2z_in_place(
         workspace,

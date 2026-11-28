@@ -9,6 +9,10 @@ pub(super) const ANGULAR_MOMENTUM_3D_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/angular_momentum/three_dimensions.cu"
 ));
+pub(super) const TRANSPOSE_YZ_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/numerics/transpose_yz.cu"
+));
 const ROTATION_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/frame/three_dimensions.cu"

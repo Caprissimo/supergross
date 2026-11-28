@@ -46,10 +46,12 @@ impl Condensate<System3D1C> {
             apply_rotating_operator(
                 &mut self.gpu.comps.c1.psi,
                 &mut self.gpu.comps.workspace,
+                &mut self.gpu.comps.workspace_2,
                 &self.grid,
                 &self.gpu.grid,
                 &self.gpu.state,
                 self.gpu.kernels.rotation.as_ref().unwrap(),
+                &self.gpu.kernels.transpose_yz,
                 self.comps.c1.mass_inv,
                 omega,
             )?;

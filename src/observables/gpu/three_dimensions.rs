@@ -5,23 +5,23 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::GeneralKernels;
-use crate::numerics::{fft_z2z_into, fft_z2z_slabs_into};
+use crate::numerics::{fft_y_forward_into, fft_z2z_into};
 
 pub(super) fn angular_momentum_axes(
     psi: &CudaSlice<double2>,
-    fft_workspace: &mut CudaSlice<double2>,
+    workspace_fft: &mut CudaSlice<double2>,
     grid: &Grid3D,
     grid_gpu: &Grid3DGpu,
     state: &mut StateGpu,
     general: &GeneralKernels,
     angular_momentum_axes: &CudaFunction,
+    transpose_yz: &CudaFunction,
     norm_sqr: f64,
 ) -> Result<(f64, f64, f64)> {
     let grid_size = grid.grid_size as u32;
     let stream = &state.stream;
     let workspace = &mut state.reduction_workspace;
     let config = workspace.launch_config;
-    let slab_size = grid.y.size * grid.z.size;
 
     for (axis, fft, momentum, positive_position, negative_position, weight) in [
         (
@@ -50,18 +50,17 @@ pub(super) fn angular_momentum_axes(
         ),
     ] {
         if axis == 1 {
-            fft_z2z_slabs_into(
+            fft_y_forward_into(
                 psi,
-                fft_workspace,
-                slab_size,
+                workspace_fft,
                 stream,
-                fft,
-                FftDirection::Forward,
+                grid_gpu,
+                transpose_yz,
             )?;
         } else {
             fft_z2z_into(
                 psi,
-                fft_workspace,
+                workspace_fft,
                 stream,
                 fft,
                 FftDirection::Forward,
@@ -72,7 +71,7 @@ pub(super) fn angular_momentum_axes(
             let mut partials = workspace.partials_mut(3);
             stream
                 .launch_builder(angular_momentum_axes)
-                .arg(&*fft_workspace)
+                .arg(&*workspace_fft)
                 .arg(momentum)
                 .arg(positive_position)
                 .arg(negative_position)

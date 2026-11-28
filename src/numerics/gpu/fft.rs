@@ -3,9 +3,13 @@ use std::sync::Arc;
 use cudarc::cufft::{
     CudaFft, FftDirection, result as cufft_result, sys, sys::double2,
 };
-use cudarc::driver::{CudaSlice, CudaStream, DevicePtr, DevicePtrMut};
+use cudarc::driver::{
+    CudaFunction, CudaSlice, CudaStream, DevicePtr, DevicePtrMut,
+};
 
+use super::transpose::transpose_into;
 use crate::error::Result;
+use crate::grid::Grid3DGpu;
 
 pub(crate) fn fft_z2z_into(
     input: &impl DevicePtr<double2>,
@@ -51,43 +55,36 @@ pub(crate) fn fft_z2z_in_place(
     Ok(())
 }
 
-pub(crate) fn fft_z2z_slabs_into(
+pub(crate) fn fft_y_forward_into(
     input: &CudaSlice<double2>,
     output: &mut CudaSlice<double2>,
-    slab_size: usize,
     stream: &Arc<CudaStream>,
-    fft: &CudaFft,
-    direction: FftDirection,
+    grid: &Grid3DGpu,
+    kernel: &CudaFunction,
 ) -> Result<()> {
-    for start in (0..input.len()).step_by(slab_size) {
-        let slab = start..start + slab_size;
-        fft_z2z_into(
-            &input.slice(slab.clone()),
-            &mut output.slice_mut(slab),
-            stream,
-            fft,
-            direction,
-        )?;
-    }
-
-    Ok(())
+    transpose_into(
+        input,
+        output,
+        (grid.x.pos.len(), grid.y.pos.len(), grid.z.pos.len()),
+        stream,
+        kernel,
+    )?;
+    fft_z2z_in_place(output, stream, &grid.fft_y, FftDirection::Forward)
 }
 
-pub(crate) fn fft_z2z_slabs_in_place(
-    data: &mut CudaSlice<double2>,
-    slab_size: usize,
+pub(crate) fn fft_y_inverse_transposed_into(
+    input: &mut CudaSlice<double2>,
+    output: &mut CudaSlice<double2>,
     stream: &Arc<CudaStream>,
-    fft: &CudaFft,
-    direction: FftDirection,
+    grid: &Grid3DGpu,
+    kernel: &CudaFunction,
 ) -> Result<()> {
-    for start in (0..data.len()).step_by(slab_size) {
-        fft_z2z_in_place(
-            &mut data.slice_mut(start..start + slab_size),
-            stream,
-            fft,
-            direction,
-        )?;
-    }
-
-    Ok(())
+    fft_z2z_in_place(input, stream, &grid.fft_y, FftDirection::Inverse)?;
+    transpose_into(
+        input,
+        output,
+        (grid.x.pos.len(), grid.z.pos.len(), grid.y.pos.len()),
+        stream,
+        kernel,
+    )
 }

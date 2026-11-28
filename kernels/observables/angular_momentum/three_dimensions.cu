@@ -14,7 +14,9 @@ extern "C" __global__ void angular_momentum_axes(
 
     const unsigned int positive_axis = (axis + 1) % 3;
     const unsigned int negative_axis = (axis + 2) % 3;
-    const unsigned int shifts[] = {size_y_pow + size_z_pow, size_z_pow, 0};
+    const unsigned int shifts[] = {size_y_pow + size_z_pow,
+        axis == 1 ? 0u : size_z_pow,
+        axis == 1 ? size_y_pow : 0u};
     const unsigned int masks[] = {
         ~0u,
         (1u << size_y_pow) - 1u,

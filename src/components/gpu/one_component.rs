@@ -14,6 +14,7 @@ pub struct OneComponentGpu {
     pub(crate) c1: ComponentGpu,
     pub(crate) e_int: String,
     pub(crate) workspace: CudaSlice<double2>,
+    pub(crate) workspace_2: CudaSlice<double2>,
 }
 
 impl OneComponentGpu {
@@ -28,6 +29,7 @@ impl OneComponentGpu {
             c1: ComponentGpu::new(&comps.c1, v_ext, v_int, stream)?,
             e_int,
             workspace: stream.alloc_zeros(comps.c1.psi.len())?,
+            workspace_2: stream.alloc_zeros(comps.c1.psi.len())?,
         })
     }
 
