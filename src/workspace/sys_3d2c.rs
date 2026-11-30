@@ -15,6 +15,8 @@ pub struct Workspace3D2C {
 
     #[cfg(feature = "cuda")]
     pub(crate) gpu1: CudaSlice<double2>,
+    #[cfg(feature = "cuda")]
+    pub(crate) gpu2: CudaSlice<double2>,
 }
 
 impl Workspace3D2C {
@@ -28,6 +30,8 @@ impl Workspace3D2C {
             cpu1: Array3::zeros((size_x, size_y, size_z)),
             #[cfg(feature = "cuda")]
             gpu1: stream.alloc_zeros(size_x * size_y * size_z)?,
+            #[cfg(feature = "cuda")]
+            gpu2: stream.alloc_zeros(size_x * size_y * size_z)?,
         })
     }
 }

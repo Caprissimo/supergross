@@ -4,7 +4,7 @@ use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::general::{GENERAL_SOURCE, OPERATOR_2C_SOURCE, OPERATOR_3D_SOURCE};
 use super::three_dimensions::{
-    ANGULAR_MOMENTUM_3D_SOURCE, TRANSPOSE_YZ_SOURCE,
+    ANGULAR_MOMENTUM_3D_SOURCE, RotationKernels3D, TRANSPOSE_YZ_SOURCE,
 };
 use super::{GeneralKernels, GroundStateSsf2Kernels, OperatorKernels, compile};
 use crate::condensate::Condensate;
@@ -19,6 +19,10 @@ const OPERATOR_SOURCE: &str = include_str!(concat!(
 const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_3d2c.cu"
+));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/ground_state/sys_3d2c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -37,6 +41,7 @@ pub struct Kernels3D2C {
     pub(crate) momentum_quantities: CudaFunction,
     pub(crate) angular_momentum_axes: CudaFunction,
     pub(crate) transpose_yz: CudaFunction,
+    pub(crate) rotation: Option<RotationKernels3D>,
 }
 
 impl Kernels3D2C {
@@ -61,6 +66,7 @@ impl Kernels3D2C {
             angular_momentum_axes: momentum_module
                 .load_function("angular_momentum_axes")?,
             transpose_yz: momentum_module.load_function("transpose_yz")?,
+            rotation: None,
         })
     }
 
@@ -96,6 +102,17 @@ impl Condensate<System3D2C> {
                     self.gpu.comps.kernel_source(SPLIT_STEP_FOURIER_2_SOURCE),
                     self.dipolar_interaction.is_some(),
                 )?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_rotation_kernels(&mut self) -> Result<()> {
+        if self.gpu.kernels.rotation.is_none() {
+            self.gpu.kernels.rotation = Some(RotationKernels3D::compile(
+                &self.gpu.state.context,
+                ROTATING_STEP_SOURCE,
+            )?);
         }
 
         Ok(())

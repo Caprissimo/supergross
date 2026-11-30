@@ -158,7 +158,7 @@ impl System for System3D2C {
     type Components = TwoComponents<Ix3, Trap3D, Interaction2C>;
     type Workspace = Workspace3D2C;
 
-    type Frame = Infallible;
+    type Frame = RotatingFrame3D;
     type DipolarInteraction = Infallible;
     type GroundStateConstraint = Infallible;
 

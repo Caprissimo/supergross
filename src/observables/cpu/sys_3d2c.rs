@@ -39,6 +39,7 @@ fn component_observables(
     mass_inv: f64,
     residual: f64,
     angular_momentum_axes: (f64, f64, f64),
+    omega: Option<(f64, f64, f64)>,
 ) -> ComponentObservables3D {
     let kinetic_energy =
         0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -50,7 +51,12 @@ fn component_observables(
         chemical_potential: (kinetic_energy
             + position.energy.trap
             + position.energy.interaction_potential)
-            / norm_sqr,
+            / norm_sqr
+            - omega.map_or(0.0, |omega| {
+                omega.0 * angular_momentum_axes.0
+                    + omega.1 * angular_momentum_axes.1
+                    + omega.2 * angular_momentum_axes.2
+            }),
         angular_momentum_axes,
         position_axes: (
             position.moments.x / norm_sqr,
@@ -88,8 +94,9 @@ impl Condensate<System3D2C> {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
-        let residual1 = self.residual_cpu(ComponentId::First, time);
-        let residual2 = self.residual_cpu(ComponentId::Second, time);
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual1 = self.residual_cpu(ComponentId::First, time, omega);
+        let residual2 = self.residual_cpu(ComponentId::Second, time, omega);
         let component1 = component_observables(
             position.component1,
             momentum1,
@@ -99,6 +106,7 @@ impl Condensate<System3D2C> {
                 ComponentId::First,
                 position.component1.moments.norm_sqr,
             ),
+            omega,
         );
         let component2 = component_observables(
             position.component2,
@@ -109,14 +117,27 @@ impl Condensate<System3D2C> {
                 ComponentId::Second,
                 position.component2.moments.norm_sqr,
             ),
+            omega,
         );
 
+        let total_energy = component1.kinetic_energy
+            + component2.kinetic_energy
+            + component1.trap_energy
+            + component2.trap_energy
+            + position.interaction_energy;
         Observables3D2C {
-            total_energy: component1.kinetic_energy
-                + component2.kinetic_energy
-                + component1.trap_energy
-                + component2.trap_energy
-                + position.interaction_energy,
+            total_energy,
+            total_energy_rotating: omega.map(|omega| {
+                total_energy
+                    - component1.norm_sqr
+                        * (omega.0 * component1.angular_momentum_axes.0
+                            + omega.1 * component1.angular_momentum_axes.1
+                            + omega.2 * component1.angular_momentum_axes.2)
+                    - component2.norm_sqr
+                        * (omega.0 * component2.angular_momentum_axes.0
+                            + omega.1 * component2.angular_momentum_axes.1
+                            + omega.2 * component2.angular_momentum_axes.2)
+            }),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -199,21 +220,60 @@ impl Condensate<System3D2C> {
             + position.interaction_energy
     }
 
+    pub(crate) fn total_energy_rotating_cpu(
+        &mut self,
+        time: f64,
+    ) -> Option<f64> {
+        let omega = (self.frame.as_ref()?.omega)(time);
+        let total_energy = self.total_energy_cpu(time);
+        let norm1 = self.norm_sqr_cpu(ComponentId::First);
+        let norm2 = self.norm_sqr_cpu(ComponentId::Second);
+        let angular1 =
+            self.angular_momentum_axes_with_norm_cpu(ComponentId::First, norm1);
+        let angular2 = self
+            .angular_momentum_axes_with_norm_cpu(ComponentId::Second, norm2);
+        Some(
+            total_energy
+                - norm1
+                    * (omega.0 * angular1.0
+                        + omega.1 * angular1.1
+                        + omega.2 * angular1.2)
+                - norm2
+                    * (omega.0 * angular2.0
+                        + omega.1 * angular2.1
+                        + omega.2 * angular2.2),
+        )
+    }
+
     pub(crate) fn chemical_potential_cpu(
         &mut self,
         component: ComponentId,
         time: f64,
     ) -> f64 {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let position = self.component_position_quantities(component, time);
         let mass_inv = match component {
             ComponentId::First => self.comps.c1.mass_inv,
             ComponentId::Second => self.comps.c2.mass_inv,
         };
         let momentum = self.momentum_quantities(component);
-        (0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
+        let chemical_potential = (0.5
+            * mass_inv
+            * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.energy.trap
             + position.energy.interaction_potential)
-            / position.moments.norm_sqr
+            / position.moments.norm_sqr;
+        chemical_potential
+            - omega.map_or(0.0, |omega| {
+                let angular_momentum_axes = self
+                    .angular_momentum_axes_with_norm_cpu(
+                        component,
+                        position.moments.norm_sqr,
+                    );
+                omega.0 * angular_momentum_axes.0
+                    + omega.1 * angular_momentum_axes.1
+                    + omega.2 * angular_momentum_axes.2
+            })
     }
 
     pub(crate) fn angular_momentum_axes_cpu(
@@ -324,8 +384,9 @@ impl Condensate<System3D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<(f64, f64, f64)>,
     ) -> f64 {
-        self.apply_gp_operator_cpu(component, time);
+        self.apply_gp_operator_cpu(component, time, omega);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,

@@ -170,9 +170,9 @@ fn mf_rot() {
     let energy = condensate.total_energy_rotating(0.0).unwrap().unwrap();
 
     // arXiv:1703.07693, Section 8.1.
-    let energy_reference = 2.0 * 8.36059;
+    let energy_reference = 8.36059;
 
-    assert_relative_eq!(energy, energy_reference, max_relative = 1.0e-5);
+    assert_relative_eq!(energy, 2.0 * energy_reference, max_relative = 1.0e-5);
     assert_abs_diff_eq!(
         condensate.angular_momentum(ComponentId::First).unwrap(),
         1.0,

@@ -1,5 +1,7 @@
 use super::build_kinetic_operator_3d;
-use super::three_dimensions::apply_kinetic_operator;
+use super::three_dimensions::{
+    apply_kinetic_operator, apply_rotating_operator,
+};
 
 use ndarray::{Array1, Zip};
 
@@ -33,18 +35,29 @@ impl Condensate<System3D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<(f64, f64, f64)>,
     ) {
         let (selected, other) = match component {
-            ComponentId::First => (&self.comps.c1, &self.comps.c2),
-            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
+            ComponentId::First => (&mut self.comps.c1, &self.comps.c2),
+            ComponentId::Second => (&mut self.comps.c2, &self.comps.c1),
         };
 
-        apply_kinetic_operator(
-            &selected.psi,
-            &mut self.workspace.cpu1,
-            &self.grid,
-            selected.mass_inv,
-        );
+        if let Some(omega) = omega {
+            apply_rotating_operator(
+                &mut selected.psi,
+                &mut self.workspace.cpu1,
+                &self.grid,
+                selected.mass_inv,
+                omega,
+            );
+        } else {
+            apply_kinetic_operator(
+                &selected.psi,
+                &mut self.workspace.cpu1,
+                &self.grid,
+                selected.mass_inv,
+            );
+        }
 
         Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&selected.psi)

@@ -38,6 +38,7 @@ fn component_observables(
     mass_inv: f64,
     residual: f64,
     angular_momentum_axes: (f64, f64, f64),
+    omega: Option<(f64, f64, f64)>,
 ) -> ComponentObservables3D {
     let kinetic_energy =
         0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -49,7 +50,12 @@ fn component_observables(
         chemical_potential: (kinetic_energy
             + position.trap
             + position.interaction_potential)
-            / norm_sqr,
+            / norm_sqr
+            - omega.map_or(0.0, |omega| {
+                omega.0 * angular_momentum_axes.0
+                    + omega.1 * angular_momentum_axes.1
+                    + omega.2 * angular_momentum_axes.2
+            }),
         angular_momentum_axes,
         position_axes: (
             position.x / norm_sqr,
@@ -88,8 +94,9 @@ impl Condensate<System3D2C> {
         let position = self.position_quantities_gpu(time)?;
         let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
         let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
-        let residual1 = self.residual_gpu(ComponentId::First, time)?;
-        let residual2 = self.residual_gpu(ComponentId::Second, time)?;
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual1 = self.residual_gpu(ComponentId::First, time, omega)?;
+        let residual2 = self.residual_gpu(ComponentId::Second, time, omega)?;
         let component1 = component_observables(
             position.component1,
             momentum1,
@@ -99,6 +106,7 @@ impl Condensate<System3D2C> {
                 ComponentId::First,
                 position.component1.norm_sqr,
             )?,
+            omega,
         );
         let component2 = component_observables(
             position.component2,
@@ -109,14 +117,27 @@ impl Condensate<System3D2C> {
                 ComponentId::Second,
                 position.component2.norm_sqr,
             )?,
+            omega,
         );
 
+        let total_energy = component1.kinetic_energy
+            + component2.kinetic_energy
+            + component1.trap_energy
+            + component2.trap_energy
+            + position.interaction_energy;
         Ok(Observables3D2C {
-            total_energy: component1.kinetic_energy
-                + component2.kinetic_energy
-                + component1.trap_energy
-                + component2.trap_energy
-                + position.interaction_energy,
+            total_energy,
+            total_energy_rotating: omega.map(|omega| {
+                total_energy
+                    - component1.norm_sqr
+                        * (omega.0 * component1.angular_momentum_axes.0
+                            + omega.1 * component1.angular_momentum_axes.1
+                            + omega.2 * component1.angular_momentum_axes.2)
+                    - component2.norm_sqr
+                        * (omega.0 * component2.angular_momentum_axes.0
+                            + omega.1 * component2.angular_momentum_axes.1
+                            + omega.2 * component2.angular_momentum_axes.2)
+            }),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -176,11 +197,40 @@ impl Condensate<System3D2C> {
             + position.interaction_energy)
     }
 
+    pub(crate) fn total_energy_rotating_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        let Some(frame) = &self.frame else {
+            return Ok(None);
+        };
+        let omega = (frame.omega)(time);
+        let total_energy = self.total_energy_gpu(time)?;
+        let norm1 = self.norm_sqr_gpu(ComponentId::First)?;
+        let norm2 = self.norm_sqr_gpu(ComponentId::Second)?;
+        let angular1 = self
+            .angular_momentum_axes_with_norm_gpu(ComponentId::First, norm1)?;
+        let angular2 = self
+            .angular_momentum_axes_with_norm_gpu(ComponentId::Second, norm2)?;
+        Ok(Some(
+            total_energy
+                - norm1
+                    * (omega.0 * angular1.0
+                        + omega.1 * angular1.1
+                        + omega.2 * angular1.2)
+                - norm2
+                    * (omega.0 * angular2.0
+                        + omega.1 * angular2.1
+                        + omega.2 * angular2.2),
+        ))
+    }
+
     pub(crate) fn chemical_potential_gpu(
         &mut self,
         component: ComponentId,
         time: f64,
     ) -> Result<f64> {
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let position =
             self.component_position_quantities_gpu(component, time)?;
         let mass_inv = match component {
@@ -188,12 +238,25 @@ impl Condensate<System3D2C> {
             ComponentId::Second => self.comps.c2.mass_inv,
         };
         let momentum = self.momentum_quantities_gpu(component)?;
-        Ok((0.5
+        let chemical_potential = (0.5
             * mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr)
             + position.trap
             + position.interaction_potential)
-            / position.norm_sqr)
+            / position.norm_sqr;
+        if let Some(omega) = omega {
+            let angular_momentum_axes = self
+                .angular_momentum_axes_with_norm_gpu(
+                    component,
+                    position.norm_sqr,
+                )?;
+            Ok(chemical_potential
+                - (omega.0 * angular_momentum_axes.0
+                    + omega.1 * angular_momentum_axes.1
+                    + omega.2 * angular_momentum_axes.2))
+        } else {
+            Ok(chemical_potential)
+        }
     }
 
     pub(crate) fn angular_momentum_axes_gpu(
@@ -308,6 +371,7 @@ impl Condensate<System3D2C> {
         &mut self,
         component: ComponentId,
         time: f64,
+        omega: Option<(f64, f64, f64)>,
     ) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
         let selected = match component {
@@ -315,7 +379,7 @@ impl Condensate<System3D2C> {
             ComponentId::Second => &self.comps.c2,
         };
         let target_unweighted_norm = selected.target_unweighted_norm;
-        self.apply_gp_operator_gpu(component, time)?;
+        self.apply_gp_operator_gpu(component, time, omega)?;
 
         let selected = match component {
             ComponentId::First => &self.gpu.comps.c1,
