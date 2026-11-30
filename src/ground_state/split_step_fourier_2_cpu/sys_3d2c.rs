@@ -207,37 +207,47 @@ impl Condensate<System3D2C> {
 
         self.normalize_cpu()?;
 
-        let mut kinetic_operators = if self.frame.is_none() {
-            let mut operator1_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator1_y = Array1::zeros(self.grid.y.mom.len());
-            let mut operator1_z = Array1::zeros(self.grid.z.mom.len());
-            let mut operator2_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator2_y = Array1::zeros(self.grid.y.mom.len());
-            let mut operator2_z = Array1::zeros(self.grid.z.mom.len());
-            self.build_kinetic_operator_cpu(
-                (&mut operator1_x, &mut operator1_y, &mut operator1_z),
-                (&mut operator2_x, &mut operator2_y, &mut operator2_z),
-                dt,
-            );
+        let mut kinetic_operators =
+            if self.frame.is_none() && self.ground_state_constraint.is_none() {
+                let mut operator1_x = Array1::zeros(self.grid.x.mom.len());
+                let mut operator1_y = Array1::zeros(self.grid.y.mom.len());
+                let mut operator1_z = Array1::zeros(self.grid.z.mom.len());
+                let mut operator2_x = Array1::zeros(self.grid.x.mom.len());
+                let mut operator2_y = Array1::zeros(self.grid.y.mom.len());
+                let mut operator2_z = Array1::zeros(self.grid.z.mom.len());
+                self.build_kinetic_operator_cpu(
+                    (&mut operator1_x, &mut operator1_y, &mut operator1_z),
+                    (&mut operator2_x, &mut operator2_y, &mut operator2_z),
+                    dt,
+                );
 
-            Some((
-                operator1_x,
-                operator1_y,
-                operator1_z,
-                operator2_x,
-                operator2_y,
-                operator2_z,
-            ))
-        } else {
-            None
-        };
+                Some((
+                    operator1_x,
+                    operator1_y,
+                    operator1_z,
+                    operator2_x,
+                    operator2_y,
+                    operator2_z,
+                ))
+            } else {
+                None
+            };
 
         let max_iter = max_iter.saturating_add(usize::from(
             kinetic_operators.is_none() && (max_iter & 1) != 0,
         ));
 
+        let mut omega = (0.0, 0.0, 0.0);
+        let mut angular_momentum = (0.0, 0.0, 0.0);
+        if let Some(constraint) = self.ground_state_constraint.as_mut() {
+            constraint.reset(self.imaginary_time);
+            angular_momentum = self.mean_angular_momentum_axes_cpu();
+        }
+
         let mut residual_controller = convergence.map(ResidualController::new);
-        let mut status = if convergence.is_some() {
+        let convergence_enabled = convergence.is_some()
+            || self.vector_constraint_convergence_enabled();
+        let mut status = if convergence_enabled {
             ConvergenceStatus::NotConverged
         } else {
             ConvergenceStatus::NotChecked
@@ -273,8 +283,13 @@ impl Condensate<System3D2C> {
                     operator2_y,
                     operator2_z,
                 );
-            } else if let Some(frame) = &self.frame {
-                let omega = (frame.omega)(midpoint);
+            } else {
+                if let Some(frame) = &self.frame {
+                    omega = (frame.omega)(midpoint);
+                } else if !cycle_complete {
+                    omega = self.update_vector_multiplier(angular_momentum);
+                }
+
                 self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
             }
 
@@ -288,6 +303,14 @@ impl Condensate<System3D2C> {
                 Ok(condensate.observables_cpu(condensate.imaginary_time))
             })?;
 
+            if self.ground_state_constraint.is_some() && cycle_complete {
+                angular_momentum = self.mean_angular_momentum_axes_cpu();
+            }
+
+            let angular_satisfied = self.vector_constraint_satisfied(
+                cycle_complete.then_some(angular_momentum),
+            );
+
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
                 cycle_complete: kinetic_operators.is_some() || cycle_complete,
@@ -295,7 +318,8 @@ impl Condensate<System3D2C> {
                     let omega = self
                         .frame
                         .as_ref()
-                        .map(|frame| (frame.omega)(self.imaginary_time));
+                        .map(|frame| (frame.omega)(self.imaginary_time))
+                        .or_else(|| self.ground_state_effective_omega());
                     let residual1 =
                         self.residual_cpu(ComponentId::First, self.imaginary_time, omega);
                     let residual2 =
@@ -314,7 +338,7 @@ impl Condensate<System3D2C> {
                 }
             );
 
-            if convergence.is_some() && residual_satisfied {
+            if convergence_enabled && residual_satisfied && angular_satisfied {
                 status = ConvergenceStatus::Converged;
                 break;
             }

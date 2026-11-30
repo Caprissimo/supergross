@@ -160,7 +160,7 @@ impl System for System3D2C {
 
     type Frame = RotatingFrame3D;
     type DipolarInteraction = Infallible;
-    type GroundStateConstraint = Infallible;
+    type GroundStateConstraint = ConstraintVector3;
 
     type Observables = Observables3D2C;
 

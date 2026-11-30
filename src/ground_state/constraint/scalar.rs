@@ -68,18 +68,18 @@ impl<S> Condensate<S>
 where
     S: System<GroundStateConstraint = ConstraintScalar>,
 {
-    pub(crate) fn update_ground_state_multiplier(&mut self, value: f64) -> f64 {
+    pub(crate) fn update_scalar_multiplier(&mut self, value: f64) -> f64 {
         let constraint = self.ground_state_constraint.as_mut().unwrap();
         constraint.update(value, self.imaginary_time)
     }
 
-    pub(crate) fn constraint_convergence_enabled(&self) -> bool {
+    pub(crate) fn scalar_constraint_convergence_enabled(&self) -> bool {
         self.ground_state_constraint
             .as_ref()
             .is_some_and(|constraint| constraint.config.tolerance.is_some())
     }
 
-    pub(crate) fn ground_state_constraint_satisfied(
+    pub(crate) fn scalar_constraint_satisfied(
         &self,
         value: Option<f64>,
     ) -> bool {

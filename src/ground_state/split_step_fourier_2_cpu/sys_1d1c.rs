@@ -62,15 +62,15 @@ impl Condensate<System1D1C> {
         if let Some(constraint) = self.ground_state_constraint.as_mut() {
             constraint.reset(self.imaginary_time);
             let momentum = self.momentum_cpu();
-            self.update_ground_state_multiplier(momentum);
+            self.update_scalar_multiplier(momentum);
         }
 
         let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
         let mut operator_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
-        let convergence_enabled =
-            convergence.is_some() || self.constraint_convergence_enabled();
+        let convergence_enabled = convergence.is_some()
+            || self.scalar_constraint_convergence_enabled();
         let mut status = if convergence_enabled {
             ConvergenceStatus::NotConverged
         } else {
@@ -114,7 +114,7 @@ impl Condensate<System1D1C> {
 
             let momentum = self.ground_state_constraint.is_some().then(|| {
                 let momentum = self.momentum_cpu();
-                self.update_ground_state_multiplier(momentum);
+                self.update_scalar_multiplier(momentum);
                 momentum
             });
 
@@ -139,7 +139,7 @@ impl Condensate<System1D1C> {
 
             if convergence_enabled
                 && residual_satisfied
-                && self.ground_state_constraint_satisfied(momentum)
+                && self.scalar_constraint_satisfied(momentum)
             {
                 status = ConvergenceStatus::Converged;
                 break;

@@ -140,8 +140,8 @@ impl Condensate<System2D1C> {
         }
 
         let mut residual_controller = convergence.map(ResidualController::new);
-        let convergence_enabled =
-            convergence.is_some() || self.constraint_convergence_enabled();
+        let convergence_enabled = convergence.is_some()
+            || self.scalar_constraint_convergence_enabled();
         let mut status = if convergence_enabled {
             ConvergenceStatus::NotConverged
         } else {
@@ -167,8 +167,7 @@ impl Condensate<System2D1C> {
                 if let Some(frame) = &self.frame {
                     omega = (frame.omega)(midpoint);
                 } else if !cycle_complete {
-                    omega =
-                        self.update_ground_state_multiplier(angular_momentum);
+                    omega = self.update_scalar_multiplier(angular_momentum);
                 }
 
                 self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
@@ -190,7 +189,7 @@ impl Condensate<System2D1C> {
                 );
             }
 
-            let angular_satisfied = self.ground_state_constraint_satisfied(
+            let angular_satisfied = self.scalar_constraint_satisfied(
                 cycle_complete.then_some(angular_momentum),
             );
 

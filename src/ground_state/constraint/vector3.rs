@@ -1,6 +1,6 @@
 use crate::condensate::Condensate;
 use crate::error::{Result, SupergrossError};
-use crate::system::System3D1C;
+use crate::system::System;
 use crate::validation::positive_finite;
 
 #[derive(Debug, Clone, Copy)]
@@ -104,8 +104,11 @@ impl Constraint3D {
     }
 }
 
-impl Condensate<System3D1C> {
-    pub(crate) fn update_ground_state_multiplier(
+impl<S> Condensate<S>
+where
+    S: System<GroundStateConstraint = ConstraintVector3>,
+{
+    pub(crate) fn update_vector_multiplier(
         &mut self,
         value: (f64, f64, f64),
     ) -> (f64, f64, f64) {
@@ -113,13 +116,13 @@ impl Condensate<System3D1C> {
         constraint.update(value, self.imaginary_time)
     }
 
-    pub(crate) fn constraint_convergence_enabled(&self) -> bool {
+    pub(crate) fn vector_constraint_convergence_enabled(&self) -> bool {
         self.ground_state_constraint
             .as_ref()
             .is_some_and(|constraint| constraint.config.tolerance.is_some())
     }
 
-    pub(crate) fn ground_state_constraint_satisfied(
+    pub(crate) fn vector_constraint_satisfied(
         &self,
         value: Option<(f64, f64, f64)>,
     ) -> bool {

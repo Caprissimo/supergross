@@ -12,6 +12,7 @@ pub struct ComponentObservables3D {
     pub kinetic_energy: f64,
     pub trap_energy: f64,
     pub chemical_potential: f64,
+    pub chemical_potential_constraint: Option<f64>,
     pub angular_momentum_axes: (f64, f64, f64),
     pub position_axes: (f64, f64, f64),
     pub position_sqr_axes: (f64, f64, f64),
@@ -21,16 +22,21 @@ pub struct ComponentObservables3D {
     pub momentum_sqr: f64,
     pub norm_sqr: f64,
     pub residual: f64,
+    pub residual_constraint: Option<f64>,
 }
 
 impl ComponentObservables3D {
-    fn entries(&self) -> [(&'static str, Value); 12] {
+    fn entries(&self) -> [(&'static str, Value); 14] {
         [
             ("Kinetic energy:", Value::Scalar(self.kinetic_energy)),
             ("Trap energy:", Value::Scalar(self.trap_energy)),
             (
                 "Chemical potential:",
                 Value::Scalar(self.chemical_potential),
+            ),
+            (
+                "Chemical potential constraint:",
+                Value::OptionalScalar(self.chemical_potential_constraint),
             ),
             (
                 "Angular momentum axes:",
@@ -50,6 +56,10 @@ impl ComponentObservables3D {
             ("Momentum squared:", Value::Scalar(self.momentum_sqr)),
             ("Norm squared:", Value::Scalar(self.norm_sqr)),
             ("Residual:", Value::Scalar(self.residual)),
+            (
+                "Residual constraint:",
+                Value::OptionalScalar(self.residual_constraint),
+            ),
         ]
     }
 }
@@ -173,6 +183,18 @@ impl Condensate<System3D2C> {
         Ok(self.chemical_potential_cpu(component, time))
     }
 
+    pub fn chemical_potential_constraint(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.chemical_potential_constraint_gpu(component, time);
+        }
+        Ok(self.chemical_potential_constraint_cpu(component, time))
+    }
+
     pub fn angular_momentum_axes(
         &mut self,
         component: ComponentId,
@@ -263,5 +285,17 @@ impl Condensate<System3D2C> {
             return self.residual_gpu(component, time, omega);
         }
         Ok(self.residual_cpu(component, time, omega))
+    }
+
+    pub fn residual_constraint(
+        &mut self,
+        component: ComponentId,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.residual_constraint_gpu(component, time);
+        }
+        Ok(self.residual_constraint_cpu(component, time))
     }
 }
