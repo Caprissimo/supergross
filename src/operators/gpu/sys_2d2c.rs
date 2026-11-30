@@ -86,7 +86,7 @@ impl Condensate<System2D2C> {
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut selected.psi,
-                &mut self.gpu.comps.workspace,
+                &mut self.workspace.gpu1,
                 &self.grid,
                 &self.gpu.grid,
                 &self.gpu.state,
@@ -97,7 +97,7 @@ impl Condensate<System2D2C> {
         } else {
             apply_kinetic_operator(
                 &selected.psi,
-                &mut self.gpu.comps.workspace,
+                &mut self.workspace.gpu1,
                 &self.grid,
                 &self.gpu.grid,
                 &self.gpu.state,
@@ -113,7 +113,7 @@ impl Condensate<System2D2C> {
                 .launch_builder(gp_potential)
                 .arg(&self.gpu.comps.c1.psi)
                 .arg(&self.gpu.comps.c2.psi)
-                .arg(&mut self.gpu.comps.workspace)
+                .arg(&mut self.workspace.gpu1)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&self.gpu.grid.y.pos)
                 .arg(&time)

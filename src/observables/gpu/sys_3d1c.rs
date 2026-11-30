@@ -227,7 +227,7 @@ impl Condensate<System3D1C> {
             stream
                 .launch_builder(kernel)
                 .arg(&self.gpu.comps.c1.psi)
-                .arg(&self.gpu.comps.workspace_2)
+                .arg(&self.workspace.gpu2)
                 .arg(&mut partials)
                 .arg(&grid_size)
                 .launch(config)?;
@@ -251,7 +251,7 @@ impl Condensate<System3D1C> {
     ) -> Result<(f64, f64, f64)> {
         three_dimensions::angular_momentum_axes(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,
@@ -324,7 +324,7 @@ impl Condensate<System3D1C> {
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             self.comps.c1.target_unweighted_norm,
             &mut self.gpu.state,
             &self.gpu.kernels.general,
@@ -403,7 +403,7 @@ impl Condensate<System3D1C> {
     fn momentum_quantities_gpu(&mut self) -> Result<MomentumQuantities> {
         three_dimensions::momentum_quantities(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,

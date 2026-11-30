@@ -18,6 +18,7 @@ mod operators;
 mod plot;
 mod system;
 mod validation;
+mod workspace;
 
 pub use components::ComponentId;
 pub use condensate::Condensate;

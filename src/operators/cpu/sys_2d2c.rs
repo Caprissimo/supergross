@@ -64,7 +64,7 @@ impl Condensate<System2D2C> {
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut selected.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 selected.mass_inv,
                 omega,
@@ -72,13 +72,13 @@ impl Condensate<System2D2C> {
         } else {
             apply_kinetic_operator(
                 &selected.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 selected.mass_inv,
             );
         }
 
-        Zip::indexed(self.comps.workspace.view_mut())
+        Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&selected.psi)
             .and(&other.psi)
             .par_for_each(|(i, j), h_psi_ij, &psi_ij, other_ij| {

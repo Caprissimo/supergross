@@ -143,16 +143,15 @@ impl Condensate<System3D1C> {
         time: f64,
     ) -> Result<Option<f64>> {
         self.update_dipolar_potential_cpu(time)?;
-        let Some(dipolar) = &self.dipolar_interaction else {
+        if self.dipolar_interaction.is_none() {
             return Ok(None);
-        };
+        }
+        let phi = self.workspace.cpu2.as_ref().unwrap();
         Ok(Some(
             0.5 * integrate_map(
                 &self.comps.c1.psi,
                 self.grid.dxdydz,
-                |idx, psi_ijk| {
-                    psi_ijk.norm_sqr() * dipolar.workspace_cpu[idx].re
-                },
+                |idx, psi_ijk| psi_ijk.norm_sqr() * phi[idx].re,
             ),
         ))
     }
@@ -243,7 +242,7 @@ impl Condensate<System3D1C> {
     ) -> (f64, f64, f64) {
         three_dimensions::angular_momentum_axes(
             &self.comps.c1.psi,
-            &mut self.comps.workspace,
+            &mut self.workspace.cpu1,
             &self.grid,
             norm_sqr,
         )
@@ -329,7 +328,7 @@ impl Condensate<System3D1C> {
         self.apply_gp_operator_cpu(time, omega);
         compute_residual(
             &self.comps.c1.psi,
-            &mut self.comps.workspace,
+            &mut self.workspace.cpu1,
             self.grid.dxdydz,
         )
     }
@@ -375,7 +374,7 @@ impl Condensate<System3D1C> {
     }
 
     fn momentum_quantities(&mut self) -> MomentumQuantities {
-        let psi_p = &mut self.comps.workspace;
+        let psi_p = &mut self.workspace.cpu1;
         three_dimensions::momentum_quantities(
             &self.comps.c1.psi,
             psi_p,

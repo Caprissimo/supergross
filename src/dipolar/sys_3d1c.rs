@@ -1,8 +1,5 @@
 use std::sync::Arc;
 
-use ndarray::Array3;
-use num_complex::Complex;
-
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System3D1C;
@@ -13,7 +10,6 @@ pub struct DipolarInteraction3D1C {
     pub(crate) strength: Arc<dyn Fn(f64) -> f64 + Send + Sync>,
     pub(crate) direction: Arc<dyn Fn(f64) -> (f64, f64, f64) + Send + Sync>,
     pub(crate) cutoff_radius: f64,
-    pub(crate) workspace_cpu: Array3<Complex<f64>>,
 }
 
 impl Condensate<System3D1C> {
@@ -30,17 +26,13 @@ impl Condensate<System3D1C> {
         #[cfg(feature = "cuda")]
         self.gpu.kernels.ensure_dipolar(&self.gpu.state.context)?;
 
+        self.workspace.ensure_cpu2();
         let grid = &self.grid;
         self.dipolar_interaction = Some(DipolarInteraction3D1C {
             strength: Arc::new(strength),
             direction: Arc::new(direction),
             cutoff_radius: 0.5
                 * grid.x.length.min(grid.y.length).min(grid.z.length),
-            workspace_cpu: Array3::zeros((
-                grid.x.size,
-                grid.y.size,
-                grid.z.size,
-            )),
         });
 
         #[cfg(feature = "cuda")]
@@ -51,6 +43,7 @@ impl Condensate<System3D1C> {
 
     pub fn clear_dipolar_interaction(&mut self) {
         self.dipolar_interaction = None;
+        self.workspace.clear_cpu2();
         #[cfg(feature = "cuda")]
         self.gpu.kernels.invalidate_potential_kernels();
     }

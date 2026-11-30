@@ -21,6 +21,7 @@ use crate::system::System;
 pub struct Condensate<S: System> {
     pub(crate) grid: S::Grid,
     pub(crate) comps: S::Components,
+    pub(crate) workspace: S::Workspace,
 
     pub(crate) frame: Option<S::Frame>,
     pub(crate) dipolar_interaction: Option<S::DipolarInteraction>,

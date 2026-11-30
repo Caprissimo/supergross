@@ -28,9 +28,9 @@ impl Condensate<System3D1C> {
                 .launch_builder(&kernels.build_and_apply_position_step);
             launch
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(&mut self.gpu.comps.workspace);
+                .arg(&mut self.workspace.gpu1);
             if self.dipolar_interaction.is_some() {
-                launch.arg(&self.gpu.comps.workspace_2);
+                launch.arg(&self.workspace.gpu2);
             }
             launch
                 .arg(&self.gpu.grid.x.pos)
@@ -53,7 +53,7 @@ impl Condensate<System3D1C> {
                 .stream
                 .launch_builder(&self.gpu.kernels.operators.apply_real_operator)
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(&self.gpu.comps.workspace)
+                .arg(&self.workspace.gpu1)
                 .launch(self.gpu.state.launch_config)?;
         }
 
@@ -170,7 +170,7 @@ impl Condensate<System3D1C> {
 
         fft_y_forward_into(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace_2,
+            &mut self.workspace.gpu2,
             &self.gpu.state.stream,
             &self.gpu.grid,
             &self.gpu.kernels.transpose_yz,
@@ -181,7 +181,7 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.apply_rotating_step_y)
-                .arg(&mut self.gpu.comps.workspace_2)
+                .arg(&mut self.workspace.gpu2)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&self.gpu.grid.y.mom)
                 .arg(&self.gpu.grid.z.pos)
@@ -196,7 +196,7 @@ impl Condensate<System3D1C> {
         }
 
         fft_y_inverse_transposed_into(
-            &mut self.gpu.comps.workspace_2,
+            &mut self.workspace.gpu2,
             &mut self.gpu.comps.c1.psi,
             &self.gpu.state.stream,
             &self.gpu.grid,

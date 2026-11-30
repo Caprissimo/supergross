@@ -303,7 +303,7 @@ impl Condensate<System1D2C> {
         };
         compute_residual_gpu(
             &selected.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             target_unweighted_norm,
             &mut self.gpu.state,
             &self.gpu.kernels.general,
@@ -405,7 +405,7 @@ impl Condensate<System1D2C> {
         };
         one_dimension::momentum_quantities(
             &selected.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,

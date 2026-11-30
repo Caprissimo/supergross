@@ -239,7 +239,7 @@ impl Condensate<System2D2C> {
         };
         two_dimensions::angular_momentum(
             &selected.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,
@@ -396,7 +396,7 @@ impl Condensate<System2D2C> {
         };
         compute_residual_gpu(
             &selected.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             target_unweighted_norm,
             &mut self.gpu.state,
             &self.gpu.kernels.general,
@@ -508,7 +508,7 @@ impl Condensate<System2D2C> {
         };
         two_dimensions::momentum_quantities(
             &selected.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,

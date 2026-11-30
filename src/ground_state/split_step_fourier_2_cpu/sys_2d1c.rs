@@ -13,7 +13,7 @@ use crate::system::System2D1C;
 impl Condensate<System2D1C> {
     fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi = &mut self.comps.c1.psi;
-        let operator = &mut self.comps.workspace;
+        let operator = &mut self.workspace.cpu1;
         let x = &self.grid.x.pos;
         let y = &self.grid.y.pos;
         let v_ext = &self.comps.c1.v_ext;
@@ -30,7 +30,7 @@ impl Condensate<System2D1C> {
     }
 
     fn apply_position_step_ssf2cpu(&mut self) {
-        apply_position_step_1c(&mut self.comps.c1.psi, &self.comps.workspace);
+        apply_position_step_1c(&mut self.comps.c1.psi, &self.workspace.cpu1);
     }
 
     fn apply_momentum_step_ssf2cpu(

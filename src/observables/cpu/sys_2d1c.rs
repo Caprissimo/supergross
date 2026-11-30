@@ -171,7 +171,7 @@ impl Condensate<System2D1C> {
     ) -> f64 {
         two_dimensions::angular_momentum(
             &self.comps.c1.psi,
-            &mut self.comps.workspace,
+            &mut self.workspace.cpu1,
             &self.grid,
             norm_sqr,
         )
@@ -229,7 +229,7 @@ impl Condensate<System2D1C> {
         omega: Option<f64>,
     ) -> f64 {
         self.apply_gp_operator_cpu(time, omega);
-        let h_psi = &mut self.comps.workspace;
+        let h_psi = &mut self.workspace.cpu1;
         compute_residual(&self.comps.c1.psi, h_psi, self.grid.dxdy)
     }
 
@@ -278,7 +278,7 @@ impl Condensate<System2D1C> {
     }
 
     fn momentum_quantities(&mut self) -> MomentumQuantities {
-        let psi_p = &mut self.comps.workspace;
+        let psi_p = &mut self.workspace.cpu1;
         two_dimensions::momentum_quantities(
             &self.comps.c1.psi,
             psi_p,

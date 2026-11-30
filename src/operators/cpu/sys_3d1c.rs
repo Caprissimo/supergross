@@ -48,7 +48,7 @@ impl Condensate<System3D1C> {
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut self.comps.c1.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 self.comps.c1.mass_inv,
                 omega,
@@ -56,16 +56,17 @@ impl Condensate<System3D1C> {
         } else {
             apply_kinetic_operator(
                 &self.comps.c1.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 self.comps.c1.mass_inv,
             );
         }
 
-        if let Some(dipolar) = &self.dipolar_interaction {
-            Zip::indexed(self.comps.workspace.view_mut())
+        if self.dipolar_interaction.is_some() {
+            let phi = self.workspace.cpu2.as_ref().unwrap();
+            Zip::indexed(self.workspace.cpu1.view_mut())
                 .and(&self.comps.c1.psi)
-                .and(&dipolar.workspace_cpu)
+                .and(phi)
                 .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk, phi_ijk| {
                     let density = psi_ijk.norm_sqr();
                     let potential = (self.comps.c1.v_ext)(
@@ -81,7 +82,7 @@ impl Condensate<System3D1C> {
                     *h_psi_ijk += potential * psi_ijk;
                 });
         } else {
-            Zip::indexed(self.comps.workspace.view_mut())
+            Zip::indexed(self.workspace.cpu1.view_mut())
                 .and(&self.comps.c1.psi)
                 .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk| {
                     let density = psi_ijk.norm_sqr();

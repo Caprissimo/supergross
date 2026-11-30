@@ -55,7 +55,7 @@ impl Condensate<System1D1C> {
 
         fft_z2z_into(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Forward,
@@ -68,7 +68,7 @@ impl Condensate<System1D1C> {
                 .launch_builder(
                     &self.gpu.kernels.operators.apply_kinetic_operator,
                 )
-                .arg(&mut self.gpu.comps.workspace)
+                .arg(&mut self.workspace.gpu1)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&self.comps.c1.mass_inv)
                 .arg(&velocity)
@@ -77,7 +77,7 @@ impl Condensate<System1D1C> {
         }
 
         fft_z2z_in_place(
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Inverse,
@@ -89,7 +89,7 @@ impl Condensate<System1D1C> {
                 .stream
                 .launch_builder(gp_potential)
                 .arg(&self.gpu.comps.c1.psi)
-                .arg(&mut self.gpu.comps.workspace)
+                .arg(&mut self.workspace.gpu1)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&time)
                 .launch(self.gpu.state.launch_config)?;

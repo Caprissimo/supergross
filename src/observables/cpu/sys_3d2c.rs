@@ -235,7 +235,7 @@ impl Condensate<System3D2C> {
         };
         three_dimensions::angular_momentum_axes(
             psi,
-            &mut self.comps.workspace,
+            &mut self.workspace.cpu1,
             &self.grid,
             norm_sqr,
         )
@@ -330,7 +330,7 @@ impl Condensate<System3D2C> {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let h_psi = &mut self.comps.workspace;
+        let h_psi = &mut self.workspace.cpu1;
         compute_residual(psi, h_psi, self.grid.dxdydz)
     }
 
@@ -428,7 +428,7 @@ impl Condensate<System3D2C> {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let workspace = &mut self.comps.workspace;
+        let workspace = &mut self.workspace.cpu1;
         three_dimensions::momentum_quantities(psi, workspace, &self.grid)
     }
 }

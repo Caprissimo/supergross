@@ -67,8 +67,8 @@ impl Condensate<System3D1C> {
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.workspace,
-                &mut self.gpu.comps.workspace_2,
+                &mut self.workspace.gpu1,
+                &mut self.workspace.gpu2,
                 &self.grid,
                 &self.gpu.grid,
                 &self.gpu.state,
@@ -80,7 +80,7 @@ impl Condensate<System3D1C> {
         } else {
             apply_kinetic_operator(
                 &self.gpu.comps.c1.psi,
-                &mut self.gpu.comps.workspace,
+                &mut self.workspace.gpu1,
                 &self.grid,
                 &self.gpu.grid,
                 &self.gpu.state,
@@ -97,9 +97,9 @@ impl Condensate<System3D1C> {
             let mut launch = self.gpu.state.stream.launch_builder(gp_potential);
             launch
                 .arg(&self.gpu.comps.c1.psi)
-                .arg(&mut self.gpu.comps.workspace);
+                .arg(&mut self.workspace.gpu1);
             if self.dipolar_interaction.is_some() {
-                launch.arg(&self.gpu.comps.workspace_2);
+                launch.arg(&self.workspace.gpu2);
             }
             launch
                 .arg(&self.gpu.grid.x.pos)

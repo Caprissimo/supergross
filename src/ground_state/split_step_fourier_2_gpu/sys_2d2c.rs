@@ -26,7 +26,7 @@ impl Condensate<System2D2C> {
                 .launch_builder(&kernels.build_and_apply_position_step)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.c2.psi)
-                .arg(&mut self.gpu.comps.workspace)
+                .arg(&mut self.workspace.gpu1)
                 .arg(&self.gpu.grid.x.pos)
                 .arg(&self.gpu.grid.y.pos)
                 .arg(&step)
@@ -46,7 +46,7 @@ impl Condensate<System2D2C> {
                 .launch_builder(&self.gpu.kernels.operators.apply_real_operator)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.c2.psi)
-                .arg(&self.gpu.comps.workspace)
+                .arg(&self.workspace.gpu1)
                 .launch(self.gpu.state.launch_config)?;
         }
 

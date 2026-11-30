@@ -297,7 +297,7 @@ impl Condensate<System1D2C> {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let h_psi = &mut self.comps.workspace;
+        let h_psi = &mut self.workspace.cpu1;
         compute_residual(psi, h_psi, self.grid.x.spacing)
     }
 
@@ -401,7 +401,7 @@ impl Condensate<System1D2C> {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
-        let workspace = &mut self.comps.workspace;
+        let workspace = &mut self.workspace.cpu1;
         one_dimension::momentum_quantities(psi, workspace, &self.grid)
     }
 }

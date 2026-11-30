@@ -40,7 +40,7 @@ impl Condensate<System1D1C> {
 
     pub(crate) fn apply_gp_operator_cpu(&mut self, time: f64, velocity: f64) {
         let psi = &self.comps.c1.psi;
-        let h_psi = &mut self.comps.workspace;
+        let h_psi = &mut self.workspace.cpu1;
 
         ndfft_par(psi, h_psi, &self.grid.x.fft, 0);
 

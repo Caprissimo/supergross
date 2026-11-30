@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
-use cudarc::cufft::sys::double2;
-use cudarc::driver::{CudaSlice, CudaStream};
+use cudarc::driver::CudaStream;
 use ndarray::Dimension;
 
 use crate::error::Result;
@@ -14,7 +13,6 @@ pub struct TwoComponentsGpu {
     pub(crate) c1: ComponentGpu,
     pub(crate) c2: ComponentGpu,
     pub(crate) e_int: String,
-    pub(crate) workspace: CudaSlice<double2>,
 }
 
 impl TwoComponentsGpu {
@@ -29,7 +27,6 @@ impl TwoComponentsGpu {
             c1: ComponentGpu::new(&comps.c1, v_ext1, v_int1, stream)?,
             c2: ComponentGpu::new(&comps.c2, v_ext2, v_int2, stream)?,
             e_int,
-            workspace: stream.alloc_zeros(comps.c1.psi.len())?,
         })
     }
 

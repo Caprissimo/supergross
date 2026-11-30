@@ -181,7 +181,7 @@ impl Condensate<System1D1C> {
 
         compute_residual_gpu(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             self.comps.c1.target_unweighted_norm,
             &mut self.gpu.state,
             &self.gpu.kernels.general,
@@ -248,7 +248,7 @@ impl Condensate<System1D1C> {
     fn momentum_quantities_gpu(&mut self) -> Result<MomentumQuantities> {
         one_dimension::momentum_quantities(
             &self.gpu.comps.c1.psi,
-            &mut self.gpu.comps.workspace,
+            &mut self.workspace.gpu1,
             &self.grid,
             &self.gpu.grid,
             &mut self.gpu.state,

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ndarray::{Array2, Zip};
+use ndarray::Zip;
 use num_complex::Complex;
 
 use crate::components::OneComponent;
@@ -12,6 +12,7 @@ use crate::grid::Grid2D;
 use crate::numerics::normalize_component_cpu;
 use crate::system::{Interaction1C, System2D1C, Trap2D};
 use crate::validation::{axis_point_count, positive_finite};
+use crate::workspace::Workspace2D1C;
 
 impl Condensate<System2D1C> {
     pub(crate) fn normalize_cpu(&mut self) -> Result<()> {
@@ -64,15 +65,22 @@ impl Condensate<System2D1C> {
             v_ext,
             v_int,
             e_int,
-            Array2::<Complex<f64>>::zeros((size_x, size_y)),
         );
 
         #[cfg(feature = "cuda")]
         let gpu = SystemGpu::<System2D1C>::new(&grid, &comps)?;
 
+        let workspace = Workspace2D1C::new(
+            size_x,
+            size_y,
+            #[cfg(feature = "cuda")]
+            &gpu.state.stream,
+        )?;
+
         Ok(Self {
             grid,
             comps,
+            workspace,
             frame: None,
             dipolar_interaction: None,
             ground_state_constraint: None,

@@ -25,13 +25,13 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.density_into_complex)
-                .arg(&mut self.gpu.comps.workspace_2)
+                .arg(&mut self.workspace.gpu2)
                 .arg(&self.gpu.comps.c1.psi)
                 .launch(self.gpu.state.launch_config)?;
         }
 
         fft_z2z_in_place(
-            &mut self.gpu.comps.workspace_2,
+            &mut self.workspace.gpu2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Forward,
@@ -42,7 +42,7 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.apply_dipolar_kernel)
-                .arg(&mut self.gpu.comps.workspace_2)
+                .arg(&mut self.workspace.gpu2)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&self.gpu.grid.y.mom)
                 .arg(&self.gpu.grid.z.mom)
@@ -58,7 +58,7 @@ impl Condensate<System3D1C> {
         }
 
         fft_z2z_in_place(
-            &mut self.gpu.comps.workspace_2,
+            &mut self.workspace.gpu2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Inverse,

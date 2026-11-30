@@ -21,10 +21,15 @@ use crate::observables::{
     Observables1D1C, Observables1D2C, Observables2D1C, Observables2D2C,
     Observables3D1C, Observables3D2C,
 };
+use crate::workspace::{
+    Workspace1D1C, Workspace1D2C, Workspace2D1C, Workspace2D2C, Workspace3D1C,
+    Workspace3D2C,
+};
 
 pub trait System {
     type Grid;
     type Components;
+    type Workspace;
 
     type Frame;
     type DipolarInteraction;
@@ -56,6 +61,7 @@ pub type Interaction2C = Arc<dyn Fn((f64, f64), f64) -> f64 + Send + Sync>;
 impl System for System1D1C {
     type Grid = Grid1D;
     type Components = OneComponent<Ix1, Trap1D, Interaction1C>;
+    type Workspace = Workspace1D1C;
 
     type Frame = MovingFrame1D;
     type DipolarInteraction = Infallible;
@@ -74,6 +80,7 @@ impl System for System1D1C {
 impl System for System1D2C {
     type Grid = Grid1D;
     type Components = TwoComponents<Ix1, Trap1D, Interaction2C>;
+    type Workspace = Workspace1D2C;
 
     type Frame = MovingFrame1D;
     type DipolarInteraction = Infallible;
@@ -92,6 +99,7 @@ impl System for System1D2C {
 impl System for System2D1C {
     type Grid = Grid2D;
     type Components = OneComponent<Ix2, Trap2D, Interaction1C>;
+    type Workspace = Workspace2D1C;
 
     type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
@@ -110,6 +118,7 @@ impl System for System2D1C {
 impl System for System2D2C {
     type Grid = Grid2D;
     type Components = TwoComponents<Ix2, Trap2D, Interaction2C>;
+    type Workspace = Workspace2D2C;
 
     type Frame = RotatingFrame2D;
     type DipolarInteraction = Infallible;
@@ -128,6 +137,7 @@ impl System for System2D2C {
 impl System for System3D1C {
     type Grid = Grid3D;
     type Components = OneComponent<Ix3, Trap3D, Interaction1C>;
+    type Workspace = Workspace3D1C;
 
     type Frame = RotatingFrame3D;
     type DipolarInteraction = DipolarInteraction3D1C;
@@ -146,6 +156,7 @@ impl System for System3D1C {
 impl System for System3D2C {
     type Grid = Grid3D;
     type Components = TwoComponents<Ix3, Trap3D, Interaction2C>;
+    type Workspace = Workspace3D2C;
 
     type Frame = Infallible;
     type DipolarInteraction = Infallible;

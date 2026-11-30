@@ -15,8 +15,9 @@ impl Condensate<System3D1C> {
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        if let Some(dipolar) = &self.dipolar_interaction {
-            Zip::indexed(psi).and(&dipolar.workspace_cpu).par_for_each(
+        if self.dipolar_interaction.is_some() {
+            let phi = self.workspace.cpu2.as_ref().unwrap();
+            Zip::indexed(psi).and(phi).par_for_each(
                 |(i, j, k), psi_ijk, phi_ijk| {
                     let v = v_ext((x[i], y[j], z[k]), time)
                         + v_int(psi_ijk.norm_sqr(), time)

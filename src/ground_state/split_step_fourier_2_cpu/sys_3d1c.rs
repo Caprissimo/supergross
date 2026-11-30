@@ -13,24 +13,24 @@ use crate::system::System3D1C;
 impl Condensate<System3D1C> {
     fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi = &mut self.comps.c1.psi;
-        let operator = &mut self.comps.workspace;
+        let operator = &mut self.workspace.cpu1;
         let x = &self.grid.x.pos;
         let y = &self.grid.y.pos;
         let z = &self.grid.z.pos;
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        if let Some(dipolar) = &self.dipolar_interaction {
-            Zip::indexed(operator)
-                .and(psi)
-                .and(&dipolar.workspace_cpu)
-                .par_for_each(|(i, j, k), operator_ijk, psi_ijk, phi_ijk| {
+        if self.dipolar_interaction.is_some() {
+            let phi = self.workspace.cpu2.as_ref().unwrap();
+            Zip::indexed(operator).and(psi).and(phi).par_for_each(
+                |(i, j, k), operator_ijk, psi_ijk, phi_ijk| {
                     let v = v_ext((x[i], y[j], z[k]), time)
                         + v_int(psi_ijk.norm_sqr(), time)
                         + phi_ijk.re;
                     operator_ijk.re = (-step * v).exp();
                     *psi_ijk *= operator_ijk.re;
-                });
+                },
+            );
         } else {
             Zip::indexed(operator).and(psi).par_for_each(
                 |(i, j, k), operator_ijk, psi_ijk| {
@@ -44,7 +44,7 @@ impl Condensate<System3D1C> {
     }
 
     fn apply_position_step_ssf2cpu(&mut self) {
-        apply_position_step_1c(&mut self.comps.c1.psi, &self.comps.workspace);
+        apply_position_step_1c(&mut self.comps.c1.psi, &self.workspace.cpu1);
     }
 
     fn apply_momentum_step_ssf2cpu(

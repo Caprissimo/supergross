@@ -10,7 +10,6 @@ where
     pub(crate) c1: Component<D, Ext, Int>,
     pub(crate) c2: Component<D, Ext, Int>,
     pub(crate) e_int: Int,
-    pub(crate) workspace: Array<Complex<f64>, D>,
 }
 
 impl<D, Ext, Int> TwoComponents<D, Ext, Int>
@@ -25,7 +24,6 @@ where
         (v_ext1, v_ext2): (Ext, Ext),
         (v_int1, v_int2): (Int, Int),
         e_int: Int,
-        workspace: Array<Complex<f64>, D>,
     ) -> Self {
         Self {
             c1: Component::new(
@@ -47,7 +45,6 @@ where
                 v_int2,
             ),
             e_int,
-            workspace,
         }
     }
 }

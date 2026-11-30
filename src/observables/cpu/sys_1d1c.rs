@@ -158,7 +158,7 @@ impl Condensate<System1D1C> {
 
     pub(crate) fn residual_cpu(&mut self, time: f64, velocity: f64) -> f64 {
         self.apply_gp_operator_cpu(time, velocity);
-        let h_psi = &mut self.comps.workspace;
+        let h_psi = &mut self.workspace.cpu1;
         compute_residual(&self.comps.c1.psi, h_psi, self.grid.x.spacing)
     }
 
@@ -207,7 +207,7 @@ impl Condensate<System1D1C> {
     }
 
     fn momentum_quantities(&mut self) -> MomentumQuantities {
-        let psi_p = &mut self.comps.workspace;
+        let psi_p = &mut self.workspace.cpu1;
         one_dimension::momentum_quantities(
             &self.comps.c1.psi,
             psi_p,

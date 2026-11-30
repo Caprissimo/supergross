@@ -42,7 +42,7 @@ impl Condensate<System2D1C> {
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut self.comps.c1.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 self.comps.c1.mass_inv,
                 omega,
@@ -50,13 +50,13 @@ impl Condensate<System2D1C> {
         } else {
             apply_kinetic_operator(
                 &self.comps.c1.psi,
-                &mut self.comps.workspace,
+                &mut self.workspace.cpu1,
                 &self.grid,
                 self.comps.c1.mass_inv,
             );
         }
 
-        Zip::indexed(self.comps.workspace.view_mut())
+        Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&self.comps.c1.psi)
             .par_for_each(|(i, j), h_psi_ij, &psi_ij| {
                 *h_psi_ij +=

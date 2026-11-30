@@ -15,7 +15,7 @@ impl Condensate<System2D2C> {
     fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
-        let operator = &mut self.comps.workspace;
+        let operator = &mut self.workspace.cpu1;
         let x = &self.grid.x.pos;
         let y = &self.grid.y.pos;
         let v_ext1 = &self.comps.c1.v_ext;
@@ -43,7 +43,7 @@ impl Condensate<System2D2C> {
         apply_position_step_2c(
             &mut self.comps.c1.psi,
             &mut self.comps.c2.psi,
-            &self.comps.workspace,
+            &self.workspace.cpu1,
         );
     }
 

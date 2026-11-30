@@ -41,12 +41,12 @@ impl Condensate<System3D2C> {
 
         apply_kinetic_operator(
             &selected.psi,
-            &mut self.comps.workspace,
+            &mut self.workspace.cpu1,
             &self.grid,
             selected.mass_inv,
         );
 
-        Zip::indexed(self.comps.workspace.view_mut())
+        Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&selected.psi)
             .and(&other.psi)
             .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk, other_ijk| {
