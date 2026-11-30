@@ -11,7 +11,7 @@ impl Condensate<System3D1C> {
         &mut self,
         time: f64,
     ) -> Result<()> {
-        let Some(dipolar) = &mut self.dipolar_interaction else {
+        let Some(dipolar) = &self.dipolar_interaction else {
             return Ok(());
         };
 
@@ -25,13 +25,13 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.density_into_complex)
-                .arg(&mut dipolar.workspace_gpu)
+                .arg(&mut self.gpu.comps.workspace_2)
                 .arg(&self.gpu.comps.c1.psi)
                 .launch(self.gpu.state.launch_config)?;
         }
 
         fft_z2z_in_place(
-            &mut dipolar.workspace_gpu,
+            &mut self.gpu.comps.workspace_2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Forward,
@@ -42,7 +42,7 @@ impl Condensate<System3D1C> {
                 .state
                 .stream
                 .launch_builder(&kernels.apply_dipolar_kernel)
-                .arg(&mut dipolar.workspace_gpu)
+                .arg(&mut self.gpu.comps.workspace_2)
                 .arg(&self.gpu.grid.x.mom)
                 .arg(&self.gpu.grid.y.mom)
                 .arg(&self.gpu.grid.z.mom)
@@ -58,7 +58,7 @@ impl Condensate<System3D1C> {
         }
 
         fft_z2z_in_place(
-            &mut dipolar.workspace_gpu,
+            &mut self.gpu.comps.workspace_2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
             FftDirection::Inverse,

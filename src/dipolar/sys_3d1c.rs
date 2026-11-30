@@ -1,9 +1,5 @@
 use std::sync::Arc;
 
-#[cfg(feature = "cuda")]
-use cudarc::cufft::sys::double2;
-#[cfg(feature = "cuda")]
-use cudarc::driver::CudaSlice;
 use ndarray::Array3;
 use num_complex::Complex;
 
@@ -18,9 +14,6 @@ pub struct DipolarInteraction3D1C {
     pub(crate) direction: Arc<dyn Fn(f64) -> (f64, f64, f64) + Send + Sync>,
     pub(crate) cutoff_radius: f64,
     pub(crate) workspace_cpu: Array3<Complex<f64>>,
-
-    #[cfg(feature = "cuda")]
-    pub(crate) workspace_gpu: CudaSlice<double2>,
 }
 
 impl Condensate<System3D1C> {
@@ -48,12 +41,6 @@ impl Condensate<System3D1C> {
                 grid.y.size,
                 grid.z.size,
             )),
-            #[cfg(feature = "cuda")]
-            workspace_gpu: self
-                .gpu
-                .state
-                .stream
-                .alloc_zeros(self.comps.c1.psi.len())?,
         });
 
         #[cfg(feature = "cuda")]

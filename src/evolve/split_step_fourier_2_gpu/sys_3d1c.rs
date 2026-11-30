@@ -23,8 +23,8 @@ impl Condensate<System3D1C> {
                 .stream
                 .launch_builder(&kernels.apply_position_step);
             launch.arg(&mut self.gpu.comps.c1.psi);
-            if let Some(dipolar) = &self.dipolar_interaction {
-                launch.arg(&dipolar.workspace_gpu);
+            if self.dipolar_interaction.is_some() {
+                launch.arg(&self.gpu.comps.workspace_2);
             }
             launch
                 .arg(&self.gpu.grid.x.pos)

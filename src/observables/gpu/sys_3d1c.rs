@@ -62,12 +62,10 @@ impl Condensate<System3D1C> {
         });
         let total_energy_rotating = rotation
             .map(|rotation| total_energy - rotation * position.norm_sqr);
-        let residual = self.residual_with_dipolar_potential_gpu(time, omega)?;
+        let residual = self.residual_gpu(time, omega)?;
         let residual_constraint = self
             .ground_state_effective_omega()
-            .map(|omega| {
-                self.residual_with_dipolar_potential_gpu(time, Some(omega))
-            })
+            .map(|omega| self.residual_gpu(time, Some(omega)))
             .transpose()?;
 
         Ok(Observables3D1C {
@@ -213,9 +211,9 @@ impl Condensate<System3D1C> {
         time: f64,
     ) -> Result<Option<f64>> {
         self.update_dipolar_potential_gpu(time)?;
-        let Some(dipolar) = &self.dipolar_interaction else {
+        if self.dipolar_interaction.is_none() {
             return Ok(None);
-        };
+        }
 
         let state = &mut self.gpu.state;
         let kernel = &self.gpu.kernels.dipolar.as_ref().unwrap().dipolar_energy;
@@ -229,7 +227,7 @@ impl Condensate<System3D1C> {
             stream
                 .launch_builder(kernel)
                 .arg(&self.gpu.comps.c1.psi)
-                .arg(&dipolar.workspace_gpu)
+                .arg(&self.gpu.comps.workspace_2)
                 .arg(&mut partials)
                 .arg(&grid_size)
                 .launch(config)?;
@@ -321,24 +319,6 @@ impl Condensate<System3D1C> {
         time: f64,
         omega: Option<(f64, f64, f64)>,
     ) -> Result<f64> {
-        self.update_dipolar_potential_gpu(time)?;
-        self.residual_with_dipolar_potential_gpu(time, omega)
-    }
-
-    pub(crate) fn residual_constraint_gpu(
-        &mut self,
-        time: f64,
-    ) -> Result<Option<f64>> {
-        self.ground_state_effective_omega()
-            .map(|omega| self.residual_gpu(time, Some(omega)))
-            .transpose()
-    }
-
-    fn residual_with_dipolar_potential_gpu(
-        &mut self,
-        time: f64,
-        omega: Option<(f64, f64, f64)>,
-    ) -> Result<f64> {
         self.ensure_gp_potential_kernels()?;
         self.apply_gp_operator_gpu(time, omega)?;
 
@@ -349,6 +329,15 @@ impl Condensate<System3D1C> {
             &mut self.gpu.state,
             &self.gpu.kernels.general,
         )
+    }
+
+    pub(crate) fn residual_constraint_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.ground_state_effective_omega()
+            .map(|omega| self.residual_gpu(time, Some(omega)))
+            .transpose()
     }
 
     fn position_quantities_gpu(

@@ -64,9 +64,6 @@ impl Condensate<System3D1C> {
         time: f64,
         omega: Option<(f64, f64, f64)>,
     ) -> Result<()> {
-        let gp_potential =
-            self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
-
         if let Some(omega) = omega {
             apply_rotating_operator(
                 &mut self.gpu.comps.c1.psi,
@@ -92,13 +89,17 @@ impl Condensate<System3D1C> {
             )?;
         }
 
+        self.update_dipolar_potential_gpu(time)?;
+        let gp_potential =
+            self.gpu.kernels.operators.gp_potential.as_ref().unwrap();
+
         unsafe {
             let mut launch = self.gpu.state.stream.launch_builder(gp_potential);
             launch
                 .arg(&self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.workspace);
-            if let Some(dipolar) = &self.dipolar_interaction {
-                launch.arg(&dipolar.workspace_gpu);
+            if self.dipolar_interaction.is_some() {
+                launch.arg(&self.gpu.comps.workspace_2);
             }
             launch
                 .arg(&self.gpu.grid.x.pos)
