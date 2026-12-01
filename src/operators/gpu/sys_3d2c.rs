@@ -1,8 +1,9 @@
-use super::build_kinetic_operator_3d;
 use super::three_dimensions::{
     apply_kinetic_operator, apply_rotating_operator,
 };
+use super::{build_kinetic_operator_3d, build_kinetic_operator_complex_3d};
 
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
@@ -51,6 +52,49 @@ impl Condensate<System3D2C> {
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator,
+        )
+    }
+
+    pub(crate) fn build_kinetic_operator_complex_gpu(
+        &self,
+        operator_c1: (
+            &mut CudaSlice<double2>,
+            &mut CudaSlice<double2>,
+            &mut CudaSlice<double2>,
+        ),
+        operator_c2: (
+            &mut CudaSlice<double2>,
+            &mut CudaSlice<double2>,
+            &mut CudaSlice<double2>,
+        ),
+        step: f64,
+    ) -> Result<()> {
+        build_kinetic_operator_complex_3d(
+            (
+                &self.gpu.grid.x.mom,
+                &self.gpu.grid.y.mom,
+                &self.gpu.grid.z.mom,
+            ),
+            operator_c1,
+            step,
+            self.comps.c1.mass_inv,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.kernels.general.build_kinetic_operator_complex,
+        )?;
+
+        build_kinetic_operator_complex_3d(
+            (
+                &self.gpu.grid.x.mom,
+                &self.gpu.grid.y.mom,
+                &self.gpu.grid.z.mom,
+            ),
+            operator_c2,
+            step,
+            self.comps.c2.mass_inv,
+            self.grid.grid_size_inv,
+            &self.gpu.state.stream,
+            &self.gpu.kernels.general.build_kinetic_operator_complex,
         )
     }
 
