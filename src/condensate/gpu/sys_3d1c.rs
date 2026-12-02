@@ -55,7 +55,7 @@ impl SystemGpu<System3D1C> {
         self.kernels.invalidate_kernels();
     }
 
-    pub(crate) fn set_interaction_potential<F>(
+    pub(crate) fn set_interaction_gp<F>(
         &mut self,
         interaction_potential: &Closure<F>,
     ) {

@@ -14,7 +14,7 @@ fn mf() {
     condensate
         .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
     let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
@@ -64,7 +64,7 @@ fn mf_rot() {
         0.5 * (x * x + y * y + 16.0 * z * z)
     }));
     let g = 200.0;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
@@ -118,7 +118,7 @@ fn mf_ang() {
     condensate
         .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
     let g = 200.0;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate

@@ -26,7 +26,7 @@ impl Condensate<System3D1C> {
         self.comps.c1.v_ext = Arc::new(trap);
     }
 
-    pub fn set_interaction_potential<F>(
+    pub fn set_interaction_gp<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_potential: Closure<F>,
         #[cfg(not(feature = "cuda"))] interaction_potential: F,
@@ -35,7 +35,7 @@ impl Condensate<System3D1C> {
     {
         #[cfg(feature = "cuda")]
         let interaction_potential = {
-            self.gpu.set_interaction_potential(&interaction_potential);
+            self.gpu.set_interaction_gp(&interaction_potential);
             interaction_potential.into_parts().0
         };
 

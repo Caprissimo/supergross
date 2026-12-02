@@ -11,7 +11,7 @@ fn mf() {
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
@@ -56,7 +56,7 @@ fn mf_mov() {
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate
@@ -96,7 +96,7 @@ fn mf_mom() {
         Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
     condensate

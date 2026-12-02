@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }));
 
     let g = 12.5484;
-    condensate.set_interaction_potential(closure!(move |n, _t| g * n));
+    condensate.set_interaction_gp(closure!(move |n, _t| g * n));
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
 

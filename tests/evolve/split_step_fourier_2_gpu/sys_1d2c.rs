@@ -28,11 +28,11 @@ fn check_ground_state_evolution(velocity: Option<f64>, max_iter: usize) {
     let g11 = 6.0;
     let g22 = 4.0;
     let g12 = 2.0;
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::First,
         closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
     );
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::Second,
         closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
     );

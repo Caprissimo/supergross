@@ -71,7 +71,7 @@ impl SystemGpu<System1D2C> {
         self.kernels.invalidate_kernels();
     }
 
-    pub(crate) fn set_interaction_potential<F>(
+    pub(crate) fn set_interaction_gp<F>(
         &mut self,
         component: ComponentId,
         interaction_potential: &Closure<F>,

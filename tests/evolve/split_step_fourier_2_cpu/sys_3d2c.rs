@@ -28,11 +28,11 @@ fn mf() {
     let g11 = 6.0;
     let g22 = 6.0;
     let g12 = 6.5484;
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::First,
         closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
     );
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::Second,
         closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
     );
@@ -143,11 +143,11 @@ fn mf_rot() {
             .unwrap();
     }
     let g = 200.0;
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::First,
         closure!(move |(n1, _n2), _t| g * n1),
     );
-    condensate.set_interaction_potential(
+    condensate.set_interaction_gp(
         ComponentId::Second,
         closure!(move |(_n1, n2), _t| g * n2),
     );

@@ -31,7 +31,7 @@ impl Condensate<System1D2C> {
         }
     }
 
-    pub fn set_interaction_potential<F>(
+    pub fn set_interaction_gp<F>(
         &mut self,
         component: ComponentId,
         #[cfg(feature = "cuda")] interaction_potential: Closure<F>,
@@ -42,7 +42,7 @@ impl Condensate<System1D2C> {
         #[cfg(feature = "cuda")]
         let interaction_potential = {
             self.gpu
-                .set_interaction_potential(component, &interaction_potential);
+                .set_interaction_gp(component, &interaction_potential);
             interaction_potential.into_parts().0
         };
 
