@@ -14,7 +14,6 @@ plot = ["dep:plotters"]
 
 [dependencies]
 supergross-macros = { path = "supergross-macros" }
-approx = "0.5"
 cudarc = { version = "0.19",
            features = ["cuda-version-from-build-system", "cufft"],
            optional = true }
@@ -27,6 +26,9 @@ plotters = { version = "0.3", default-features = false,
              optional = true }
 rayon = "1.12"
 thiserror = "2"
+
+[dev-dependencies]
+approx = "0.5"
 
 [[example]]
 name = "mf_1d1c_gpu"

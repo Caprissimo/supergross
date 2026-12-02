@@ -153,7 +153,7 @@ fn mf_ddi() {
         0.5 * (x * x + y * y + 0.25 * z * z)
     }));
     condensate
-        .set_dipolar_interaction(
+        .set_interaction_dipolar(
             |_t| 1.0 * 4.0 * std::f64::consts::PI / 3.0,
             |_t| (0.0, 0.0, 1.0),
         )

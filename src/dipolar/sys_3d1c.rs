@@ -14,7 +14,7 @@ pub struct DipolarInteraction3D1C {
 
 impl Condensate<System3D1C> {
     // TODO: Describe properly g_dd convention used
-    pub fn set_dipolar_interaction<F, G>(
+    pub fn set_interaction_dipolar<F, G>(
         &mut self,
         strength: F,
         direction: G,
@@ -41,7 +41,7 @@ impl Condensate<System3D1C> {
         Ok(())
     }
 
-    pub fn clear_dipolar_interaction(&mut self) {
+    pub fn clear_interaction_dipolar(&mut self) {
         self.dipolar_interaction = None;
         self.workspace.clear_cpu2();
         #[cfg(feature = "cuda")]

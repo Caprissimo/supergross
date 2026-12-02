@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate
         .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
 
-    condensate.set_dipolar_interaction(
+    condensate.set_interaction_dipolar(
         |_t| 1.0 * 4.0 * std::f64::consts::PI / 3.0,
         |_t| (0.0, 0.0, 1.0),
     )?;
