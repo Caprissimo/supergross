@@ -1,8 +1,8 @@
 use std::time::Instant;
 
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, GroundStateMethod, MonitorConfig,
-    MonitorInterval, System3D1C, closure,
+    AdaptiveResidualConvergence, Condensate, CondensateConfig3D1C,
+    GroundStateMethod, MonitorConfig, MonitorInterval, System3D1C, closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -16,12 +16,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let lz = lx;
     let normalization = 1.0;
     let mass = 1.0;
-    let mut condensate = Condensate::<System3D1C>::new(
-        (nx_pow, ny_pow, nz_pow),
-        (lx, ly, lz),
+    let mut condensate = Condensate::<System3D1C>::new(CondensateConfig3D1C {
+        grid_points_log2: (nx_pow, ny_pow, nz_pow),
+        lengths: (lx, ly, lz),
         normalization,
         mass,
-    )?;
+    })?;
 
     condensate.set_trap(closure!(|(x, y, z), _t| {
         let omega = 1.0;

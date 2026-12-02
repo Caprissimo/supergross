@@ -3,18 +3,18 @@ use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, ComponentId, Condensate, ConvergenceStatus,
-    EvolveMethod, GroundStateMethod, System2D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate, CondensateConfig2D2C,
+    ConvergenceStatus, EvolveMethod, GroundStateMethod, System2D2C, closure,
 };
 
 #[test]
 fn mf() {
-    let mut condensate = Condensate::<System2D2C>::new(
-        (6, 6),
-        (16.0, 16.0),
-        (1.0, 1.0),
-        (1.0, 1.0),
-    )
+    let mut condensate = Condensate::<System2D2C>::new(CondensateConfig2D2C {
+        grid_points_log2: (6, 6),
+        lengths: (16.0, 16.0),
+        normalization: (1.0, 1.0),
+        mass: (1.0, 1.0),
+    })
     .unwrap();
     condensate.set_trap(
         ComponentId::First,
@@ -114,12 +114,12 @@ fn mf() {
 
 #[test]
 fn mf_rot() {
-    let mut condensate = Condensate::<System2D2C>::new(
-        (7, 7),
-        (20.0, 20.0),
-        (1.0, 1.0),
-        (1.0, 1.0),
-    )
+    let mut condensate = Condensate::<System2D2C>::new(CondensateConfig2D2C {
+        grid_points_log2: (7, 7),
+        lengths: (20.0, 20.0),
+        normalization: (1.0, 1.0),
+        mass: (1.0, 1.0),
+    })
     .unwrap();
     condensate.set_trap(
         ComponentId::First,

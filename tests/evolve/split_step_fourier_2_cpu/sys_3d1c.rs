@@ -3,15 +3,19 @@ use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, ConvergenceStatus, EvolveMethod,
-    GroundStateMethod, System3D1C, closure,
+    AdaptiveResidualConvergence, Condensate, CondensateConfig3D1C,
+    ConvergenceStatus, EvolveMethod, GroundStateMethod, System3D1C, closure,
 };
 
 #[test]
 fn mf() {
-    let mut condensate =
-        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
-            .unwrap();
+    let mut condensate = Condensate::<System3D1C>::new(CondensateConfig3D1C {
+        grid_points_log2: (6, 6, 6),
+        lengths: (16.0, 16.0, 16.0),
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate
         .set_trap(closure!(|(x, y, z), _t| 0.5 * (x * x + y * y + z * z)));
     let g = 12.5484;
@@ -75,9 +79,13 @@ fn mf() {
 
 #[test]
 fn mf_rot() {
-    let mut condensate =
-        Condensate::<System3D1C>::new((6, 6, 5), (12.0, 12.0, 5.0), 1.0, 1.0)
-            .unwrap();
+    let mut condensate = Condensate::<System3D1C>::new(CondensateConfig3D1C {
+        grid_points_log2: (6, 6, 5),
+        lengths: (12.0, 12.0, 5.0),
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|(x, y, z), _t| {
         0.5 * (x * x + y * y + 16.0 * z * z)
     }));
@@ -146,9 +154,13 @@ fn mf_rot() {
 
 #[test]
 fn mf_ddi() {
-    let mut condensate =
-        Condensate::<System3D1C>::new((6, 6, 6), (16.0, 16.0, 16.0), 1.0, 1.0)
-            .unwrap();
+    let mut condensate = Condensate::<System3D1C>::new(CondensateConfig3D1C {
+        grid_points_log2: (6, 6, 6),
+        lengths: (16.0, 16.0, 16.0),
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|(x, y, z), _t| {
         0.5 * (x * x + y * y + 0.25 * z * z)
     }));

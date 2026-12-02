@@ -8,6 +8,11 @@ mod sys_2d2c;
 mod sys_3d1c;
 mod sys_3d2c;
 
+pub use cpu::{
+    CondensateConfig1D1C, CondensateConfig1D2C, CondensateConfig2D1C,
+    CondensateConfig2D2C, CondensateConfig3D1C, CondensateConfig3D2C,
+};
+
 use crate::evolve::EvolveMethod;
 use crate::ground_state::GroundStateMethod;
 #[cfg(feature = "cuda")]

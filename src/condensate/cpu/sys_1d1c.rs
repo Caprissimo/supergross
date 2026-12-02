@@ -14,6 +14,13 @@ use crate::system::{Interaction1C, System1D1C, Trap1D};
 use crate::validation::{axis_point_count, positive_finite};
 use crate::workspace::Workspace1D1C;
 
+pub struct CondensateConfig1D1C {
+    pub grid_points_log2: u32,
+    pub length: f64,
+    pub normalization: f64,
+    pub mass: f64,
+}
+
 impl Condensate<System1D1C> {
     pub(crate) fn normalize_cpu(&mut self) -> Result<()> {
         normalize_component_cpu(
@@ -25,17 +32,12 @@ impl Condensate<System1D1C> {
         Ok(())
     }
 
-    pub fn new(
-        size_x_pow: u32,
-        lx: f64,
-        normalization: f64,
-        mass: f64,
-    ) -> Result<Self> {
-        let size_x = axis_point_count("size_x_pow", size_x_pow)?;
-        positive_finite("lx", lx)?;
-        positive_finite("normalization", normalization)?;
-        positive_finite("mass", mass)?;
-        let grid = Grid1D::new(size_x, lx);
+    pub fn new(config: CondensateConfig1D1C) -> Result<Self> {
+        let size_x = axis_point_count("size_x_pow", config.grid_points_log2)?;
+        positive_finite("lx", config.length)?;
+        positive_finite("normalization", config.normalization)?;
+        positive_finite("mass", config.mass)?;
+        let grid = Grid1D::new(size_x, config.length);
 
         let v_ext: Trap1D = Arc::new(|_, _| 0.0);
         let v_int: Interaction1C = Arc::new(|_, _| 0.0);
@@ -45,14 +47,18 @@ impl Condensate<System1D1C> {
         let mut psi = Zip::from(&grid.x.pos).par_map_collect(|&x| {
             Complex::new((-0.5 * (x / x0).powi(2)).exp(), 0.0)
         });
-        normalize_component_cpu(&mut psi, grid.x.spacing, normalization)?;
+        normalize_component_cpu(
+            &mut psi,
+            grid.x.spacing,
+            config.normalization,
+        )?;
 
         let comps = OneComponent::new(
             psi,
-            normalization,
+            config.normalization,
             #[cfg(feature = "cuda")]
             grid.x.spacing,
-            mass,
+            config.mass,
             v_ext,
             v_int,
             e_int,

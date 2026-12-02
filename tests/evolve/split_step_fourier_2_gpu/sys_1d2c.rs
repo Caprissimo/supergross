@@ -3,8 +3,8 @@ use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, ComponentId, Condensate, ConvergenceStatus,
-    EvolveMethod, GroundStateMethod, System1D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate, CondensateConfig1D2C,
+    ConvergenceStatus, EvolveMethod, GroundStateMethod, System1D2C, closure,
 };
 
 #[test]
@@ -18,8 +18,13 @@ fn mf_mov() {
 }
 
 fn check_ground_state_evolution(velocity: Option<f64>, max_iter: usize) {
-    let mut condensate =
-        Condensate::<System1D2C>::new(7, 16.0, (1.0, 0.8), (1.0, 1.5)).unwrap();
+    let mut condensate = Condensate::<System1D2C>::new(CondensateConfig1D2C {
+        grid_points_log2: 7,
+        length: 16.0,
+        normalization: (1.0, 0.8),
+        mass: (1.0, 1.5),
+    })
+    .unwrap();
     let components = [ComponentId::First, ComponentId::Second];
     for component in components {
         condensate.set_trap(component, closure!(|x, _t| 0.5 * x * x));

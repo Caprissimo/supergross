@@ -1,14 +1,19 @@
 use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, Constraint, ConvergenceStatus,
-    GroundStateMethod, System1D1C, closure,
+    AdaptiveResidualConvergence, Condensate, CondensateConfig1D1C, Constraint,
+    ConvergenceStatus, GroundStateMethod, System1D1C, closure,
 };
 
 #[test]
 fn mf() {
-    let mut condensate =
-        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
+    let mut condensate = Condensate::<System1D1C>::new(CondensateConfig1D1C {
+        grid_points_log2: 7,
+        length: 16.0,
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
     condensate.set_interaction_gp(closure!(move |n, _t| g * n));
@@ -52,8 +57,13 @@ fn mf() {
 
 #[test]
 fn mf_mov() {
-    let mut condensate =
-        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
+    let mut condensate = Condensate::<System1D1C>::new(CondensateConfig1D1C {
+        grid_points_log2: 7,
+        length: 16.0,
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
     condensate.set_interaction_gp(closure!(move |n, _t| g * n));
@@ -92,8 +102,13 @@ fn mf_mov() {
 
 #[test]
 fn mf_mom() {
-    let mut condensate =
-        Condensate::<System1D1C>::new(7, 16.0, 1.0, 1.0).unwrap();
+    let mut condensate = Condensate::<System1D1C>::new(CondensateConfig1D1C {
+        grid_points_log2: 7,
+        length: 16.0,
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
     let g = 12.5484;
     condensate.set_interaction_gp(closure!(move |n, _t| g * n));

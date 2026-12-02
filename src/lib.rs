@@ -21,7 +21,11 @@ mod validation;
 mod workspace;
 
 pub use components::ComponentId;
-pub use condensate::Condensate;
+pub use condensate::{
+    Condensate, CondensateConfig1D1C, CondensateConfig1D2C,
+    CondensateConfig2D1C, CondensateConfig2D2C, CondensateConfig3D1C,
+    CondensateConfig3D2C,
+};
 pub use error::SupergrossError;
 pub use evolve::EvolveMethod;
 pub use ground_state::{

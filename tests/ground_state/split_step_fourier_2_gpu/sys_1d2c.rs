@@ -1,13 +1,18 @@
 use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    AdaptiveResidualConvergence, ComponentId, Condensate, Constraint,
-    ConvergenceStatus, GroundStateMethod, System1D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate, CondensateConfig1D2C,
+    Constraint, ConvergenceStatus, GroundStateMethod, System1D2C, closure,
 };
 
 fn mf_condensate() -> Condensate<System1D2C> {
-    let mut condensate =
-        Condensate::<System1D2C>::new(7, 16.0, (1.0, 1.0), (1.0, 1.0)).unwrap();
+    let mut condensate = Condensate::<System1D2C>::new(CondensateConfig1D2C {
+        grid_points_log2: 7,
+        length: 16.0,
+        normalization: (1.0, 1.0),
+        mass: (1.0, 1.0),
+    })
+    .unwrap();
     condensate.set_trap(ComponentId::First, closure!(|x, _t| 0.5 * x * x));
     condensate.set_trap(ComponentId::Second, closure!(|x, _t| 0.5 * x * x));
 

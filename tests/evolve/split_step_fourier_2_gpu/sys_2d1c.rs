@@ -3,14 +3,19 @@ use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, ConvergenceStatus, EvolveMethod,
-    GroundStateMethod, System2D1C, closure,
+    AdaptiveResidualConvergence, Condensate, CondensateConfig2D1C,
+    ConvergenceStatus, EvolveMethod, GroundStateMethod, System2D1C, closure,
 };
 
 #[test]
 fn mf() {
-    let mut condensate =
-        Condensate::<System2D1C>::new((6, 6), (16.0, 16.0), 1.0, 1.0).unwrap();
+    let mut condensate = Condensate::<System2D1C>::new(CondensateConfig2D1C {
+        grid_points_log2: (6, 6),
+        lengths: (16.0, 16.0),
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|(x, y), _t| 0.5 * (x * x + y * y)));
     let g = 12.5484;
     condensate.set_interaction_gp(closure!(move |n, _t| g * n));
@@ -71,8 +76,13 @@ fn mf() {
 
 #[test]
 fn mf_rot() {
-    let mut condensate =
-        Condensate::<System2D1C>::new((7, 7), (20.0, 20.0), 1.0, 1.0).unwrap();
+    let mut condensate = Condensate::<System2D1C>::new(CondensateConfig2D1C {
+        grid_points_log2: (7, 7),
+        lengths: (20.0, 20.0),
+        normalization: 1.0,
+        mass: 1.0,
+    })
+    .unwrap();
     condensate.set_trap(closure!(|(x, y), _t| 0.5 * (x * x + y * y)));
     let g = 500.0;
     condensate.set_interaction_gp(closure!(move |n, _t| g * n));

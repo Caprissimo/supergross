@@ -14,6 +14,13 @@ use crate::system::{Interaction2C, System2D2C, Trap2D};
 use crate::validation::{axis_point_count, positive_finite};
 use crate::workspace::Workspace2D2C;
 
+pub struct CondensateConfig2D2C {
+    pub grid_points_log2: (u32, u32),
+    pub lengths: (f64, f64),
+    pub normalization: (f64, f64),
+    pub mass: (f64, f64),
+}
+
 impl Condensate<System2D2C> {
     pub(crate) fn normalize_cpu(&mut self) -> Result<()> {
         normalize_component_cpu(
@@ -30,25 +37,20 @@ impl Condensate<System2D2C> {
         Ok(())
     }
 
-    pub fn new(
-        shape_pow: (u32, u32),
-        l: (f64, f64),
-        normalization: (f64, f64),
-        mass: (f64, f64),
-    ) -> Result<Self> {
-        let (size_x_pow, size_y_pow) = shape_pow;
+    pub fn new(config: CondensateConfig2D2C) -> Result<Self> {
+        let (size_x_pow, size_y_pow) = config.grid_points_log2;
         let size_x = axis_point_count("size_x_pow", size_x_pow)?;
         let size_y = axis_point_count("size_y_pow", size_y_pow)?;
-        let (lx, ly) = l;
+        let (lx, ly) = config.lengths;
         positive_finite("lx", lx)?;
         positive_finite("ly", ly)?;
-        let (normalization1, normalization2) = normalization;
+        let (normalization1, normalization2) = config.normalization;
         positive_finite("normalization1", normalization1)?;
         positive_finite("normalization2", normalization2)?;
-        let (mass1, mass2) = mass;
+        let (mass1, mass2) = config.mass;
         positive_finite("mass1", mass1)?;
         positive_finite("mass2", mass2)?;
-        let grid = Grid2D::new((size_x, size_y), l);
+        let grid = Grid2D::new((size_x, size_y), config.lengths);
 
         let v_ext1: Trap2D = Arc::new(|(_, _), _| 0.0);
         let v_ext2: Trap2D = Arc::new(|(_, _), _| 0.0);
