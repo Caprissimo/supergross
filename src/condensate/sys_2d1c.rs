@@ -28,18 +28,18 @@ impl Condensate<System2D1C> {
 
     pub fn set_interaction_gp<F>(
         &mut self,
-        #[cfg(feature = "cuda")] interaction_potential: Closure<F>,
-        #[cfg(not(feature = "cuda"))] interaction_potential: F,
+        #[cfg(feature = "cuda")] interaction_gp: Closure<F>,
+        #[cfg(not(feature = "cuda"))] interaction_gp: F,
     ) where
         F: Fn(f64, f64) -> f64 + Send + Sync + 'static,
     {
         #[cfg(feature = "cuda")]
-        let interaction_potential = {
-            self.gpu.set_interaction_gp(&interaction_potential);
-            interaction_potential.into_parts().0
+        let interaction_gp = {
+            self.gpu.set_interaction_gp(&interaction_gp);
+            interaction_gp.into_parts().0
         };
 
-        self.comps.c1.v_int = Arc::new(interaction_potential);
+        self.comps.c1.v_int = Arc::new(interaction_gp);
     }
 
     pub fn set_interaction_energy_density<F>(
