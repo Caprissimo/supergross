@@ -3,6 +3,7 @@ use thiserror::Error;
 pub type Result<T> = std::result::Result<T, SupergrossError>;
 
 #[derive(Debug, Error)]
+#[non_exhaustive]
 pub enum SupergrossError {
     #[cfg(feature = "cuda")]
     #[error("cuBLAS error: {0}")]
