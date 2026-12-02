@@ -172,7 +172,7 @@ impl Condensate<System2D2C> {
         )
     }
 
-    pub(crate) fn interaction_potential_integral_cpu(
+    pub(crate) fn interaction_gp_integral_cpu(
         &self,
         component: ComponentId,
         time: f64,

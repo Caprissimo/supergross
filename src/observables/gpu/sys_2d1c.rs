@@ -99,7 +99,7 @@ impl Condensate<System2D1C> {
         Ok(self.position_quantities_gpu(time)?.interaction_energy)
     }
 
-    pub(crate) fn interaction_potential_integral_gpu(
+    pub(crate) fn interaction_gp_integral_gpu(
         &mut self,
         time: f64,
     ) -> Result<f64> {

@@ -125,12 +125,12 @@ impl Condensate<System3D1C> {
         self.dipolar_energy_cpu(time)
     }
 
-    pub fn interaction_potential_integral(&mut self, time: f64) -> Result<f64> {
+    pub fn interaction_gp_integral(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
-            return self.interaction_potential_integral_gpu(time);
+            return self.interaction_gp_integral_gpu(time);
         }
-        Ok(self.interaction_potential_integral_cpu(time))
+        Ok(self.interaction_gp_integral_cpu(time))
     }
 
     pub fn total_energy(&mut self, time: f64) -> Result<f64> {

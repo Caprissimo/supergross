@@ -132,7 +132,7 @@ impl Condensate<System3D1C> {
         })
     }
 
-    pub(crate) fn interaction_potential_integral_cpu(&self, time: f64) -> f64 {
+    pub(crate) fn interaction_gp_integral_cpu(&self, time: f64) -> f64 {
         integrate_map(&self.comps.c1.psi, self.grid.dxdydz, |_, psi_ijk| {
             (self.comps.c1.v_int)(psi_ijk.norm_sqr(), time) * psi_ijk.norm_sqr()
         })
