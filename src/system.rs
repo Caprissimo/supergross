@@ -45,11 +45,17 @@ pub trait System {
     type Kernels;
 }
 
+/// System marker for a [one-dimensional, single-component condensate on a Cartesian grid](crate::Condensate1D1C).
 pub struct System1D1C;
+/// System marker for a [one-dimensional, two-component condensate on a Cartesian grid](crate::Condensate1D2C).
 pub struct System1D2C;
+/// System marker for a [two-dimensional, single-component condensate on a Cartesian grid](crate::Condensate2D1C).
 pub struct System2D1C;
+/// System marker for a [two-dimensional, two-component condensate on a Cartesian grid](crate::Condensate2D2C).
 pub struct System2D2C;
+/// System marker for a [three-dimensional, single-component condensate on a Cartesian grid](crate::Condensate3D1C).
 pub struct System3D1C;
+/// System marker for a [three-dimensional, two-component condensate on a Cartesian grid](crate::Condensate3D2C).
 pub struct System3D2C;
 
 pub type Trap1D = Arc<dyn Fn(f64, f64) -> f64 + Send + Sync>;

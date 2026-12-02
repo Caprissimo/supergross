@@ -51,18 +51,22 @@ pub struct Condensate<S: System> {
 }
 
 impl<S: System> Condensate<S> {
+    /// Returns the current imaginary time.
     pub fn imaginary_time(&self) -> f64 {
         self.imaginary_time
     }
 
+    /// Set the imaginary time.
     pub fn set_imaginary_time(&mut self, time: f64) {
         self.imaginary_time = time;
     }
 
+    /// Returns the current real time.
     pub fn real_time(&self) -> f64 {
         self.real_time
     }
 
+    /// Set the real time.
     pub fn set_real_time(&mut self, time: f64) {
         self.real_time = time;
     }
