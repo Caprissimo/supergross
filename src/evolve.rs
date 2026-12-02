@@ -11,6 +11,7 @@ mod sys_3d2c;
 use crate::error::Result;
 use crate::validation::{positive_finite, positive_usize};
 
+#[non_exhaustive]
 pub enum EvolveMethod {
     SplitStepFourier2Cpu {
         dt: f64,

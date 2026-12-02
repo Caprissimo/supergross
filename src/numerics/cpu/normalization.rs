@@ -17,7 +17,7 @@ where
 pub(crate) fn normalize_component_cpu<D>(
     psi: &mut Array<Complex<f64>, D>,
     measure: f64,
-    normalization: f64,
+    target_norm_sqr: f64,
 ) -> Result<()>
 where
     D: Dimension,
@@ -28,7 +28,7 @@ where
             reason: "order parameter norm squared must be finite and positive",
         });
     }
-    let factor = (normalization / current_norm_sqr).sqrt();
+    let factor = (target_norm_sqr / current_norm_sqr).sqrt();
     if !factor.is_finite() || factor <= 0.0 {
         return Err(SupergrossError::NormalizationFailed {
             reason: "normalization factor must be finite and positive",

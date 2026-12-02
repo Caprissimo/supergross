@@ -25,6 +25,7 @@ pub enum ConvergenceStatus {
     NotChecked,
 }
 
+#[non_exhaustive]
 pub enum GroundStateMethod {
     SplitStepFourier2Cpu {
         dt: f64,
