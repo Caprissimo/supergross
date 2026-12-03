@@ -4,22 +4,37 @@ use crate::system::System;
 use crate::validation::positive_finite;
 
 #[derive(Debug, Clone, Copy)]
-pub struct Constraint3D {
+/// Configures a three-component ground-state constraint.
+///
+/// A large difference between the current value and the target can produce an
+/// effective angular velocity that destabilizes the computation. Try lowering
+/// `penalty_strength` and/or `multiplier_rate` if this occurs, since smaller
+/// values generally move the system toward the target more slowly.
+pub struct ConstraintVector3Config {
+    /// Desired constraint component values. `None` leaves a component unconstrained.
+    /// At least one target component must be set, and all set targets must be finite.
     pub target: (Option<f64>, Option<f64>, Option<f64>),
+    /// Optional threshold for the magnitude of the error across constrained
+    /// axes. Must be finite and positive when set. `None` disables this
+    /// convergence check.
     pub tolerance: Option<f64>,
+    /// Strength of the correction proportional to each constrained axis's
+    /// current error. Must be finite and positive.
     pub penalty_strength: f64,
+    /// Rate at which each constrained axis's accumulated multiplier responds
+    /// to its error. Must be finite and positive.
     pub multiplier_rate: f64,
 }
 
 pub struct ConstraintVector3 {
-    config: Constraint3D,
+    config: ConstraintVector3Config,
     pub(super) effective_multiplier: (f64, f64, f64),
     lagrange_multiplier: (f64, f64, f64),
     last_update: f64,
 }
 
 impl ConstraintVector3 {
-    pub(super) fn new(config: Constraint3D, time: f64) -> Self {
+    pub(super) fn new(config: ConstraintVector3Config, time: f64) -> Self {
         Self {
             config,
             effective_multiplier: (0.0, 0.0, 0.0),
@@ -73,7 +88,7 @@ impl ConstraintVector3 {
     }
 }
 
-impl Constraint3D {
+impl ConstraintVector3Config {
     pub(super) fn validate(&self) -> Result<()> {
         if self.target == (None, None, None) {
             return Err(SupergrossError::InvalidArgument {

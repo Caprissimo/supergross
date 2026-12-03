@@ -4,22 +4,35 @@ use crate::system::System;
 use crate::validation::positive_finite;
 
 #[derive(Debug, Clone, Copy)]
-pub struct Constraint {
+/// Configures a scalar ground-state constraint.
+///
+/// A large difference between the current value and the target can produce an
+/// effective velocity or angular velocity that destabilizes the computation.
+/// Try lowering `penalty_strength` and/or `multiplier_rate` if this occurs,
+/// since smaller values generally move the system toward the target more slowly.
+pub struct ConstraintScalarConfig {
+    /// Desired constraint value. Must be finite.
     pub target: f64,
+    /// Optional absolute error threshold for convergence. Must be finite and
+    /// positive when set. `None` disables this convergence check.
     pub tolerance: Option<f64>,
+    /// Strength of the correction proportional to the current error. Must be
+    /// finite and positive.
     pub penalty_strength: f64,
+    /// Rate at which the accumulated multiplier responds to the error. Must be
+    /// finite and positive.
     pub multiplier_rate: f64,
 }
 
 pub struct ConstraintScalar {
-    config: Constraint,
+    config: ConstraintScalarConfig,
     pub(super) effective_multiplier: f64,
     lagrange_multiplier: f64,
     last_update: f64,
 }
 
 impl ConstraintScalar {
-    pub(super) fn new(config: Constraint, time: f64) -> Self {
+    pub(super) fn new(config: ConstraintScalarConfig, time: f64) -> Self {
         Self {
             config,
             effective_multiplier: 0.0,
@@ -44,7 +57,7 @@ impl ConstraintScalar {
     }
 }
 
-impl Constraint {
+impl ConstraintScalarConfig {
     pub(super) fn validate(&self) -> Result<()> {
         if !self.target.is_finite() {
             return Err(SupergrossError::InvalidArgument {

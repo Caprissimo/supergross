@@ -1,10 +1,39 @@
 #[derive(Debug, Clone, Copy)]
+/// Settings for residual convergence checks and adaptive imaginary-time steps.
+///
+/// Each check applies the Gross–Pitaevskii operator and computes a residual,
+/// adding work to the ground-state iteration. Less frequent checks reduce this
+/// cost, but may delay convergence detection and step-size reductions.
 pub struct AdaptiveResidualConvergence {
+    /// Threshold for the relative Gross–Pitaevskii residual:
+    ///
+    /// $$
+    /// r = \frac{\lVert H\psi - \mu\psi\rVert}{\lVert H\psi\rVert},
+    /// \qquad
+    /// \mu = \frac{\operatorname{Re}\langle\psi|H|\psi\rangle}
+    /// {\langle\psi|\psi\rangle}.
+    /// $$
+    ///
+    /// Here $H$ is the active Gross–Pitaevskii operator, including any
+    /// frame or ground-state constraint. For two-component systems, the larger
+    /// component residual is compared with this threshold. A zero denominator
+    /// gives a residual of zero. The threshold must be finite and positive.
     pub tolerance: f64,
+    /// Imaginary-time interval between checks. Must be finite and nonnegative.
+    /// When `check_interval` is zero, the residual is checked after every
+    /// complete iteration cycle. The final complete cycle is checked even if
+    /// the interval has not elapsed.
     pub check_interval: f64,
+    /// Number of recent residuals used to detect a plateau. Must be at least two.
     pub history_size: usize,
+    /// Factor applied to the step size when reduction is needed. Must be between zero
+    /// and one.
     pub step_reduction_factor: f64,
+    /// Maximum relative spread of residuals to be beconsidered a plateau. Must be
+    /// finite and positive.
     pub max_relative_variation: f64,
+    /// Margin above the estimated residual floor that triggers step reduction.
+    /// Must be finite and at least one.
     pub floor_margin: f64,
 }
 

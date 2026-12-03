@@ -1,8 +1,9 @@
 use approx::{assert_abs_diff_eq, assert_relative_eq};
 
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, CondensateConfig1D1C, Constraint,
-    ConvergenceStatus, GroundStateMethod, System1D1C, closure,
+    AdaptiveResidualConvergence, Condensate, CondensateConfig1D1C,
+    ConstraintScalarConfig, ConvergenceStatus, GroundStateMethod, System1D1C,
+    closure,
 };
 
 #[test]
@@ -121,7 +122,7 @@ fn mf_mom() {
     let target = 1.0;
     let tolerance = 1.0e-5;
     condensate
-        .set_ground_state_momentum(Constraint {
+        .set_ground_state_momentum(ConstraintScalarConfig {
             target,
             tolerance: Some(tolerance),
             penalty_strength: 1.0,

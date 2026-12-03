@@ -5,13 +5,15 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 
 [package.metadata.docs.rs]
+all-features = true
+features = ["cudarc/fallback-latest"]
 rustdoc-args = ["--html-in-header", "docs/mathjax.html"]
 
 [workspace]
 members = ["supergross-macros"]
 
 [features]
-default = ["cuda", "plot"]
+default = []
 cuda = ["dep:cudarc"]
 plot = ["dep:plotters"]
 

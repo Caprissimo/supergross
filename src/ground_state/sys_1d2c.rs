@@ -4,6 +4,15 @@ use crate::ground_state::{ConvergenceStatus, GroundStateMethod};
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
+    /// Selects the method for subsequent [`ground_state()`](#method.ground_state)
+    /// calls.
+    ///
+    /// No method is selected by default. Calling this again replaces the
+    /// previous method. See [`GroundStateMethod`] for the available algorithms
+    /// and their parameters.
+    ///
+    /// Returns an error if the method is unsupported for this system or its
+    /// parameters are invalid.
     pub fn set_ground_state_method(
         &mut self,
         method: GroundStateMethod,
@@ -22,6 +31,15 @@ impl Condensate<System1D2C> {
         Ok(())
     }
 
+    /// Attempts to find the ground state of the Gross–Pitaevskii equations from
+    /// the current order parameters using the [`GroundStateMethod`] selected with
+    /// [`set_ground_state_method()`](#method.set_ground_state_method).
+    ///
+    /// Updates the order parameters in place and returns a [`ConvergenceStatus`]
+    /// indicating whether the enabled convergence criteria were satisfied.
+    ///
+    /// Returns an error if no method is set, a ground-state momentum constraint
+    /// is combined with a moving frame, or computation fails.
     pub fn ground_state(&mut self) -> Result<ConvergenceStatus> {
         if self.ground_state_constraint.is_some() && self.frame.is_some() {
             return Err(SupergrossError::GroundStateConstraintWithFrame);

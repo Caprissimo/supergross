@@ -141,16 +141,6 @@ impl Condensate<System1D2C> {
         Ok(self.position_quantities_gpu(time)?.interaction_energy)
     }
 
-    pub(crate) fn interaction_gp_integral_gpu(
-        &mut self,
-        component: ComponentId,
-        time: f64,
-    ) -> Result<f64> {
-        Ok(self
-            .component_position_quantities_gpu(component, time)?
-            .interaction_potential)
-    }
-
     pub(crate) fn total_energy_gpu(&mut self, time: f64) -> Result<f64> {
         self.compute_total_energy_gpu(time, None)
     }

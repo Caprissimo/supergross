@@ -10,6 +10,12 @@ use crate::error::Result;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    /// Sets the external trap potential $V_{\mathrm{trap}}(\mathbf{r},t)$.
+    ///
+    /// The closure takes position $\mathbf{r}=(x,y,z)$ as a tuple and time $t$.
+    /// The potential defaults to zero. Calling this again replaces the previous
+    /// trap. When the `cuda` feature is enabled, wrap the Rust closure with
+    /// [`closure!`](crate::closure!).
     pub fn set_trap<F>(
         &mut self,
         #[cfg(feature = "cuda")] trap: Closure<F>,
@@ -26,6 +32,13 @@ impl Condensate<System3D1C> {
         self.comps.c1.v_ext = Arc::new(trap);
     }
 
+    /// Sets the local interaction potential $V_{\mathrm{int}}(n,t)$ in the
+    /// Gross–Pitaevskii equation.
+    ///
+    /// The closure takes density $n = |\psi(\mathbf{r},t)|^2$ and time $t$. The
+    /// potential defaults to zero. Calling this again replaces the previous
+    /// potential. When the `cuda` feature is enabled, wrap the Rust closure with
+    /// [`closure!`](crate::closure!).
     pub fn set_interaction_gp<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_gp: Closure<F>,
@@ -42,6 +55,19 @@ impl Condensate<System3D1C> {
         self.comps.c1.v_int = Arc::new(interaction_gp);
     }
 
+    /// Sets the local interaction energy density $\mathcal{E}_{\mathrm{int}}(n,t)$
+    /// used to calculate the interaction energy:
+    ///
+    /// $$
+    /// E_{\mathrm{int}}(t) = \int d\mathbf{r}\\,\mathcal{E}_{\mathrm{int}}(n,t).
+    /// $$
+    ///
+    /// The closure takes density $n = |\psi(\mathbf{r},t)|^2$ and time $t$. This
+    /// is configured independently of the Gross–Pitaevskii interaction
+    /// potential set by [`set_interaction_gp()`](#method.set_interaction_gp).
+    /// The energy density defaults to zero. Calling this again replaces the
+    /// previous energy density. When the `cuda` feature is enabled, wrap the
+    /// Rust closure with [`closure!`](crate::closure!).
     pub fn set_interaction_energy_density<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_energy_density: Closure<F>,
@@ -59,6 +85,13 @@ impl Condensate<System3D1C> {
         self.comps.e_int = Arc::new(interaction_energy_density);
     }
 
+    /// Returns a read-only view of the current order parameter $\psi(\mathbf{r})$.
+    ///
+    /// The view borrows the condensate; use
+    /// [`order_parameter_owned()`](#method.order_parameter_owned) for a copy.
+    ///
+    /// With the `cuda` feature, returns an error if GPU synchronization is
+    /// needed and fails.
     pub fn order_parameter(&mut self) -> Result<ArrayView3<'_, Complex<f64>>> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
@@ -66,6 +99,10 @@ impl Condensate<System3D1C> {
         Ok(self.comps.c1.psi.view())
     }
 
+    /// Returns an owned copy of the current order parameter $\psi(\mathbf{r})$.
+    ///
+    /// With the `cuda` feature, returns an error if GPU synchronization is
+    /// needed and fails.
     pub fn order_parameter_owned(&mut self) -> Result<Array3<Complex<f64>>> {
         Ok(self.order_parameter()?.to_owned())
     }

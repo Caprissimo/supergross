@@ -12,13 +12,49 @@ use crate::observables::Observables;
 use crate::system::System;
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+/// Scale for an axis in a monitor-record plot.
 pub enum AxisScale {
     #[default]
+    /// Use a linear axis.
     Linear,
+    /// Use a logarithmic axis. Selected values must be positive.
     Log,
 }
 
 impl<S: System> Condensate<S> {
+    /// Plots the current ground-state monitor records to a PNG file.
+    ///
+    /// Each axis specifies a label, a function selecting a value from a record,
+    /// and a scale. This uses records stored through
+    /// [`MonitorConfig::record_observables`](crate::MonitorConfig::record_observables)
+    /// and does not compute the observables.
+    ///
+    /// Returns an error if there are no records, the path does not end in
+    /// `.png`, selected values are non-finite or invalid for a logarithmic
+    /// axis, or the plot cannot be rendered.
+    ///
+    /// # Example
+    ///
+    /// Plot total energy against imaginary time after recording ground-state samples:
+    ///
+    /// ```no_run
+    /// use supergross::AxisScale;
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # let condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.plot_ground_state_records(
+    ///     "energy.png",
+    ///     ("Imaginary time", |info, _| info.time, AxisScale::Linear),
+    ///     ("Total energy", |_, observables| observables.total_energy, AxisScale::Linear),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn plot_ground_state_records(
         &self,
         path: impl AsRef<Path>,
@@ -36,6 +72,39 @@ impl<S: System> Condensate<S> {
         plot_records(path.as_ref(), self.ground_state_records(), x, y)
     }
 
+    /// Plots the current evolve monitor records to a PNG file.
+    ///
+    /// Each axis specifies a label, a function selecting a value from a record,
+    /// and a scale. This uses records stored through
+    /// [`MonitorConfig::record_observables`](crate::MonitorConfig::record_observables)
+    /// and does not compute the observables.
+    ///
+    /// Returns an error if there are no records, the path does not end in
+    /// `.png`, selected values are non-finite or invalid for a logarithmic
+    /// axis, or the plot cannot be rendered.
+    ///
+    /// # Example
+    ///
+    /// Plot total energy against real time after recording evolve samples:
+    ///
+    /// ```no_run
+    /// use supergross::AxisScale;
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # let condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.plot_evolve_records(
+    ///     "energy.png",
+    ///     ("Real time", |info, _| info.time, AxisScale::Linear),
+    ///     ("Total energy", |_, observables| observables.total_energy, AxisScale::Linear),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn plot_evolve_records(
         &self,
         path: impl AsRef<Path>,

@@ -150,31 +150,6 @@ impl Condensate<System1D2C> {
         )
     }
 
-    pub(crate) fn interaction_gp_integral_cpu(
-        &self,
-        component: ComponentId,
-        time: f64,
-    ) -> f64 {
-        let (selected, other) = match component {
-            ComponentId::First => (&self.comps.c1, &self.comps.c2),
-            ComponentId::Second => (&self.comps.c2, &self.comps.c1),
-        };
-        integrate_map2(
-            &selected.psi,
-            &other.psi,
-            self.grid.x.spacing,
-            |_, selected_i, other_i| {
-                let selected_density = selected_i.norm_sqr();
-                let other_density = other_i.norm_sqr();
-                let densities = match component {
-                    ComponentId::First => (selected_density, other_density),
-                    ComponentId::Second => (other_density, selected_density),
-                };
-                (selected.v_int)(densities, time) * selected_density
-            },
-        )
-    }
-
     pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
         self.compute_total_energy_cpu(time, None)
     }

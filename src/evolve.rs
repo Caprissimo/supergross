@@ -12,14 +12,24 @@ use crate::error::Result;
 use crate::validation::{positive_finite, positive_usize};
 
 #[non_exhaustive]
+/// Algorithm and parameters for real-time evolution using the Gross-Pitaevskii equation.
+///
+/// Pass a method to `set_evolve_method()` before calling `evolve()` on a
+/// condensate.
 pub enum EvolveMethod {
+    /// Second-order split-step Fourier real-time propagation on the CPU.
     SplitStepFourier2Cpu {
+        /// Real-time step size. Must be finite and positive.
         dt: f64,
+        /// Number of steps per `evolve()` call. Must be positive.
         num_iter: usize,
     },
     #[cfg(feature = "cuda")]
+    /// Second-order split-step Fourier real-time propagation on the GPU.
     SplitStepFourier2Gpu {
+        /// Real-time step size. Must be finite and positive.
         dt: f64,
+        /// Number of steps per `evolve()` call. Must be positive.
         num_iter: usize,
     },
 }

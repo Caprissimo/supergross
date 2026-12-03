@@ -13,7 +13,34 @@ pub struct DipolarInteraction3D1C {
 }
 
 impl Condensate<System3D1C> {
-    // TODO: Describe properly g_dd convention used
+    /// Sets the dipolar interaction $V_{\mathrm{dd}}$ for
+    /// [`Condensate3D1C`](crate::Condensate3D1C), given by
+    ///
+    /// $$
+    /// V\_{\mathrm{dd}}(\mathbf{r},t) = \int d\mathbf{r}^{\prime}\\,U\_{\mathrm{dd}}(\mathbf{r}-\mathbf{r}^{\prime},t)n(\mathbf{r}^{\prime},t),
+    /// $$
+    ///
+    /// $$
+    /// U\_{\mathrm{dd}}(\mathbf{r},t) = \frac{3g\_{\mathrm{dd}}(t)}{4\pi|\mathbf{r}|^3}\left[1-3\frac{(\mathbf{e}(t)\cdot\mathbf{r})^2}{|\mathbf{r}|^2}\right],
+    /// $$
+    ///
+    /// where $n(\mathbf{r},t)=|\psi(\mathbf{r},t)|^2$.
+    ///
+    /// The `strength` and `direction` closures take time $t$ and specify the
+    /// coupling $g_{\mathrm{dd}}(t)$ and dipole direction $\mathbf{e}(t)$,
+    /// respectively. The direction is normalized when evaluated.
+    ///
+    /// The dipolar interaction is cut off outside a sphere whose radius is half
+    /// the shortest box length. Calling this again replaces the previous
+    /// interaction. Use [`clear_interaction_dipolar()`](#method.clear_interaction_dipolar)
+    /// to remove it.
+    ///
+    /// The dipolar interaction is disabled by default. Enabling it increases
+    /// runtime for ground-state computation, real-time evolution, and observable
+    /// calculations.
+    ///
+    /// Returns an error if GPU setup fails. Later calculations using the
+    /// interaction return an error if the direction is non-finite or zero.
     pub fn set_interaction_dipolar<F, G>(
         &mut self,
         strength: F,
@@ -41,6 +68,8 @@ impl Condensate<System3D1C> {
         Ok(())
     }
 
+    /// Removes the dipolar interaction set with
+    /// [`set_interaction_dipolar()`](#method.set_interaction_dipolar).
     pub fn clear_interaction_dipolar(&mut self) {
         self.dipolar_interaction = None;
         self.workspace.clear_cpu2();

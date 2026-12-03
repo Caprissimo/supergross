@@ -13,29 +13,49 @@ mod sys_3d2c;
 use crate::error::{Result, SupergrossError};
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
-pub use constraint::{Constraint, Constraint3D};
 pub(crate) use constraint::{ConstraintScalar, ConstraintVector3};
+pub use constraint::{ConstraintScalarConfig, ConstraintVector3Config};
 pub use convergence::AdaptiveResidualConvergence;
 pub(crate) use convergence::{ResidualController, residual_satisfied};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Outcome of a `ground_state()` call.
 pub enum ConvergenceStatus {
+    /// The enabled convergence criteria were satisfied.
     Converged,
+    /// The iteration limit was reached before the enabled convergence criteria were
+    /// satisfied.
     NotConverged,
+    /// No convergence criteria were enabled.
     NotChecked,
 }
 
 #[non_exhaustive]
+/// Algorithm and parameters for ground-state computation using the Gross-Pitaevskii
+/// equation.
+///
+/// Pass a method to `set_ground_state_method()` before calling
+/// `ground_state()` on a condensate.
 pub enum GroundStateMethod {
+    /// Second-order split-step Fourier imaginary-time propagation on the CPU.
     SplitStepFourier2Cpu {
+        /// Initial imaginary-time step size. Must be finite and positive.
         dt: f64,
+        /// Requested iteration limit. Must be positive.
         max_iter: usize,
+        /// Optional residual convergence checks and adaptive step reduction.
+        /// See [`AdaptiveResidualConvergence`] for the computational cost.
         convergence: Option<AdaptiveResidualConvergence>,
     },
     #[cfg(feature = "cuda")]
+    /// Second-order split-step Fourier imaginary-time propagation on the GPU.
     SplitStepFourier2Gpu {
+        /// Initial imaginary-time step size. Must be finite and positive.
         dt: f64,
+        /// Requested iteration limit. Must be positive.
         max_iter: usize,
+        /// Optional residual convergence checks and adaptive step reduction.
+        /// See [`AdaptiveResidualConvergence`] for the computational cost.
         convergence: Option<AdaptiveResidualConvergence>,
     },
 }

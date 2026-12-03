@@ -8,20 +8,133 @@ use crate::error::Result;
 use crate::system::System2D2C;
 
 #[derive(Debug, Default, Clone, Copy)]
+/// Observables for one component of a two-dimensional, two-component condensate.
+///
+/// Here $j$ denotes the selected component. Time-dependent quantities are
+/// evaluated at the time passed to
+/// [`Condensate2D2C::observables()`](crate::Condensate2D2C::observables).
 pub struct ComponentObservables2D {
+    /// Kinetic energy:
+    ///
+    /// $$
+    /// E_{\mathrm{kin},j} = \int d\mathbf{r}\\,\psi_j^*(\mathbf{r})\left(-\frac{\nabla^2}{2m_j}\right)\psi_j(\mathbf{r}).
+    /// $$
     pub kinetic_energy: f64,
+    /// Trap energy:
+    ///
+    /// $$
+    /// E_{\mathrm{trap},j}(t) = \int d\mathbf{r}\\,V_{\mathrm{trap},j}(\mathbf{r},t)|\psi_j(\mathbf{r})|^2,
+    /// $$
+    ///
+    /// where the trap potential $V_{\mathrm{trap},j}$ is set by
+    /// [`set_trap()`](crate::Condensate2D2C::set_trap).
     pub trap_energy: f64,
+    /// Chemical potential $\mu_j$:
+    ///
+    /// $$
+    /// N_j\mu_j(t) = E_{\mathrm{kin},j} + E_{\mathrm{trap},j}(t) + \int d\mathbf{r}\\,V_{\mathrm{int},j}(n_1,n_2,t)n_j - \Omega(t)N_j\langle L_z\rangle_j,
+    /// $$
+    ///
+    /// where $n_j = |\psi_j(\mathbf{r})|^2$, $N_j$ is defined by
+    /// [`norm_sqr`](Self::norm_sqr), and the energies and mean angular momentum
+    /// by [`kinetic_energy`](Self::kinetic_energy),
+    /// [`trap_energy`](Self::trap_energy), and
+    /// [`angular_momentum`](Self::angular_momentum).
+    /// The interaction potential $V_{\mathrm{int},j}$ is set by
+    /// [`set_interaction_gp()`](crate::Condensate2D2C::set_interaction_gp).
+    /// The angular velocity $\Omega(t)$ is set by
+    /// [`set_rotating_frame()`](crate::Condensate2D2C::set_rotating_frame), and
+    /// is zero if no rotating frame is set.
     pub chemical_potential: f64,
+    /// Chemical potential with $\Omega(t) = \Omega_{\mathrm{eff}}$ in
+    /// [`chemical_potential`](Self::chemical_potential), where
+    /// $\Omega_{\mathrm{eff}}$ is the current effective angular velocity used by
+    /// the ground-state angular momentum constraint, which is returned by
+    /// [`ground_state_effective_omega()`](crate::Condensate2D2C::ground_state_effective_omega).
+    /// Returns `None` if no ground-state angular momentum constraint is set.
     pub chemical_potential_constraint: Option<f64>,
+    /// Mean angular momentum:
+    ///
+    /// $$
+    /// \langle L_z\rangle_j = \frac{1}{N_j}\int d\mathbf{r}\\,\psi_j^*(\mathbf{r})L_z\psi_j(\mathbf{r}),
+    /// $$
+    ///
+    /// where $L_z = -i(x\partial_y-y\partial_x)$ and $N_j$ is defined by
+    /// [`norm_sqr`](Self::norm_sqr).
     pub angular_momentum: f64,
+    /// Mean position along each axis, $(\langle x\rangle_j,\langle y\rangle_j)$:
+    ///
+    /// $$
+    /// \langle q\rangle_j = \frac{1}{N_j}\int d\mathbf{r}\\,q|\psi_j(\mathbf{r})|^2, \qquad q \in \\{x,y\\},
+    /// $$
+    ///
+    /// where $N_j$ is defined by [`norm_sqr`](Self::norm_sqr).
     pub position_axes: (f64, f64),
+    /// Mean squared position along each axis, $(\langle x^2\rangle_j,\langle y^2\rangle_j)$:
+    ///
+    /// $$
+    /// \langle q^2\rangle_j = \frac{1}{N_j}\int d\mathbf{r}\\,q^2|\psi_j(\mathbf{r})|^2, \qquad q \in \\{x,y\\},
+    /// $$
+    ///
+    /// where $N_j$ is defined by [`norm_sqr`](Self::norm_sqr).
     pub position_sqr_axes: (f64, f64),
+    /// Mean squared distance from the origin:
+    ///
+    /// $$
+    /// \langle r^2\rangle_j = \langle x^2\rangle_j + \langle y^2\rangle_j,
+    /// $$
+    ///
+    /// where the terms are defined by
+    /// [`position_sqr_axes`](Self::position_sqr_axes).
     pub position_sqr: f64,
+    /// Mean momentum along each axis, $(\langle p_x\rangle_j,\langle p_y\rangle_j)$:
+    ///
+    /// $$
+    /// \langle p_q\rangle_j = \frac{1}{N_j}\int d\mathbf{r}\\,\psi_j^*(\mathbf{r})(-i\partial_q)\psi_j(\mathbf{r}), \qquad q \in \\{x,y\\},
+    /// $$
+    ///
+    /// where $N_j$ is defined by [`norm_sqr`](Self::norm_sqr).
     pub momentum_axes: (f64, f64),
+    /// Mean squared momentum along each axis, $(\langle p_x^2\rangle_j,\langle p_y^2\rangle_j)$:
+    ///
+    /// $$
+    /// \langle p_q^2\rangle_j = \frac{1}{N_j}\int d\mathbf{r}\\,\psi_j^*(\mathbf{r})(-\partial_q^2)\psi_j(\mathbf{r}), \qquad q \in \\{x,y\\},
+    /// $$
+    ///
+    /// where $N_j$ is defined by [`norm_sqr`](Self::norm_sqr).
     pub momentum_sqr_axes: (f64, f64),
+    /// Mean squared momentum:
+    ///
+    /// $$
+    /// \langle p^2\rangle_j = \langle p_x^2\rangle_j + \langle p_y^2\rangle_j,
+    /// $$
+    ///
+    /// where the terms are defined by
+    /// [`momentum_sqr_axes`](Self::momentum_sqr_axes).
     pub momentum_sqr: f64,
+    /// Squared norm:
+    ///
+    /// $$
+    /// N_j = \int d\mathbf{r}\\,|\psi_j(\mathbf{r})|^2.
+    /// $$
     pub norm_sqr: f64,
+    /// Relative Gross–Pitaevskii residual:
+    ///
+    /// $$
+    /// r_j(t) = \frac{\lVert H_j(t)\psi_j - \mu_j(t)\psi_j\rVert}{\lVert H_j(t)\psi_j\rVert},
+    /// $$
+    ///
+    /// where $H_j(t)$ is the Gross–Pitaevskii operator for this component,
+    /// including the rotating-frame term if set, and $\mu_j(t)$ is defined by
+    /// [`chemical_potential`](Self::chemical_potential).
+    /// Returns zero if $\lVert H_j(t)\psi_j\rVert$ is zero.
     pub residual: f64,
+    /// Relative residual with $\Omega(t) = \Omega_{\mathrm{eff}}$ in
+    /// [`residual`](Self::residual), where $\Omega_{\mathrm{eff}}$ is the current
+    /// effective angular velocity used by the ground-state angular momentum
+    /// constraint, which is returned by
+    /// [`ground_state_effective_omega()`](crate::Condensate2D2C::ground_state_effective_omega).
+    /// Returns `None` if no ground-state angular momentum constraint is set.
     pub residual_constraint: Option<f64>,
 }
 
@@ -69,11 +182,49 @@ impl fmt::Display for ComponentObservables2D {
 }
 
 #[derive(Debug, Default, Clone, Copy)]
+/// Observables for a two-dimensional, two-component condensate.
+///
+/// Time-dependent quantities are evaluated at the time passed to
+/// [`Condensate2D2C::observables()`](crate::Condensate2D2C::observables).
 pub struct Observables2D2C {
+    /// Observables for the first component.
     pub component1: ComponentObservables2D,
+    /// Observables for the second component.
     pub component2: ComponentObservables2D,
+    /// Interaction energy:
+    ///
+    /// $$
+    /// E_{\mathrm{int}}(t) = \int d\mathbf{r}\\,\mathcal{E}_{\mathrm{int}}(n_1,n_2,t),
+    /// $$
+    ///
+    /// where $n_j = |\psi_j(\mathbf{r})|^2$ and the energy density
+    /// $\mathcal{E}_{\mathrm{int}}$ is set by
+    /// [`set_interaction_energy_density()`](crate::Condensate2D2C::set_interaction_energy_density).
     pub interaction_energy: f64,
+    /// Total energy:
+    ///
+    /// $$
+    /// E_{\mathrm{tot}}(t) = E_{\mathrm{kin},1} + E_{\mathrm{kin},2} + E_{\mathrm{trap},1}(t) + E_{\mathrm{trap},2}(t) + E_{\mathrm{int}}(t),
+    /// $$
+    ///
+    /// where the component energies are defined by
+    /// [`kinetic_energy`](ComponentObservables2D::kinetic_energy) and
+    /// [`trap_energy`](ComponentObservables2D::trap_energy), and the shared
+    /// interaction energy by [`interaction_energy`](Self::interaction_energy).
     pub total_energy: f64,
+    /// Total energy in the rotating frame:
+    ///
+    /// $$
+    /// E_{\mathrm{tot}}^{\mathrm{rot}}(t) = E_{\mathrm{tot}}(t) - \Omega(t)\left(N_1\langle L_z\rangle_1 + N_2\langle L_z\rangle_2\right),
+    /// $$
+    ///
+    /// where $E_{\mathrm{tot}}(t)$ is defined by
+    /// [`total_energy`](Self::total_energy), $N_j$ by
+    /// [`norm_sqr`](ComponentObservables2D::norm_sqr), and $\langle L_z\rangle_j$
+    /// by [`angular_momentum`](ComponentObservables2D::angular_momentum).
+    /// The angular velocity $\Omega(t)$ is set by
+    /// [`set_rotating_frame()`](crate::Condensate2D2C::set_rotating_frame).
+    /// Returns `None` if no rotating frame is set.
     pub total_energy_rotating: Option<f64>,
 }
 
@@ -104,6 +255,10 @@ impl fmt::Display for Observables2D2C {
 }
 
 impl Condensate<System2D2C> {
+    /// Computes all [`Observables2D2C`] for the current order parameters at
+    /// `time`.
+    ///
+    /// The specified time is used to evaluate time-dependent quantities.
     pub fn observables(&mut self, time: f64) -> Result<Observables2D2C> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -112,6 +267,8 @@ impl Condensate<System2D2C> {
         Ok(self.observables_cpu(time))
     }
 
+    /// Returns the selected component's kinetic energy defined by
+    /// [`ComponentObservables2D::kinetic_energy`].
     pub fn kinetic_energy(&mut self, component: ComponentId) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -120,6 +277,8 @@ impl Condensate<System2D2C> {
         Ok(self.kinetic_energy_cpu(component))
     }
 
+    /// Returns the selected component's trap energy defined by
+    /// [`ComponentObservables2D::trap_energy`] at `time`.
     pub fn trap_energy(
         &mut self,
         component: ComponentId,
@@ -132,6 +291,8 @@ impl Condensate<System2D2C> {
         Ok(self.trap_energy_cpu(component, time))
     }
 
+    /// Returns the interaction energy defined by
+    /// [`Observables2D2C::interaction_energy`] at `time`.
     pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -140,18 +301,8 @@ impl Condensate<System2D2C> {
         Ok(self.interaction_energy_cpu(time))
     }
 
-    pub fn interaction_gp_integral(
-        &mut self,
-        component: ComponentId,
-        time: f64,
-    ) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.interaction_gp_integral_gpu(component, time);
-        }
-        Ok(self.interaction_gp_integral_cpu(component, time))
-    }
-
+    /// Returns the total energy defined by [`Observables2D2C::total_energy`]
+    /// at `time`.
     pub fn total_energy(&mut self, time: f64) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -160,6 +311,8 @@ impl Condensate<System2D2C> {
         Ok(self.total_energy_cpu(time))
     }
 
+    /// Returns the selected component's chemical potential defined by
+    /// [`ComponentObservables2D::chemical_potential`] at `time`.
     pub fn chemical_potential(
         &mut self,
         component: ComponentId,
@@ -172,6 +325,8 @@ impl Condensate<System2D2C> {
         Ok(self.chemical_potential_cpu(component, time))
     }
 
+    /// Returns the selected component's constrained chemical potential defined
+    /// by [`ComponentObservables2D::chemical_potential_constraint`] at `time`.
     pub fn chemical_potential_constraint(
         &mut self,
         component: ComponentId,
@@ -184,6 +339,8 @@ impl Condensate<System2D2C> {
         Ok(self.chemical_potential_constraint_cpu(component, time))
     }
 
+    /// Returns the total energy in the rotating frame defined by
+    /// [`Observables2D2C::total_energy_rotating`] at `time`.
     pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -192,6 +349,8 @@ impl Condensate<System2D2C> {
         Ok(self.total_energy_rotating_cpu(time))
     }
 
+    /// Returns the selected component's mean angular momentum defined by
+    /// [`ComponentObservables2D::angular_momentum`].
     pub fn angular_momentum(&mut self, component: ComponentId) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -200,6 +359,8 @@ impl Condensate<System2D2C> {
         Ok(self.angular_momentum_cpu(component))
     }
 
+    /// Returns the selected component's mean position along each axis as
+    /// defined by [`ComponentObservables2D::position_axes`].
     pub fn position_axes(
         &mut self,
         component: ComponentId,
@@ -211,6 +372,8 @@ impl Condensate<System2D2C> {
         Ok(self.position_axes_cpu(component))
     }
 
+    /// Returns the selected component's mean squared position along each axis
+    /// as defined by [`ComponentObservables2D::position_sqr_axes`].
     pub fn position_sqr_axes(
         &mut self,
         component: ComponentId,
@@ -222,6 +385,8 @@ impl Condensate<System2D2C> {
         Ok(self.position_sqr_axes_cpu(component))
     }
 
+    /// Returns the selected component's mean squared distance from the origin
+    /// defined by [`ComponentObservables2D::position_sqr`].
     pub fn position_sqr(&mut self, component: ComponentId) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -230,6 +395,8 @@ impl Condensate<System2D2C> {
         Ok(self.position_sqr_cpu(component))
     }
 
+    /// Returns the selected component's mean momentum along each axis as
+    /// defined by [`ComponentObservables2D::momentum_axes`].
     pub fn momentum_axes(
         &mut self,
         component: ComponentId,
@@ -241,6 +408,8 @@ impl Condensate<System2D2C> {
         Ok(self.momentum_axes_cpu(component))
     }
 
+    /// Returns the selected component's mean squared momentum along each axis
+    /// as defined by [`ComponentObservables2D::momentum_sqr_axes`].
     pub fn momentum_sqr_axes(
         &mut self,
         component: ComponentId,
@@ -252,6 +421,8 @@ impl Condensate<System2D2C> {
         Ok(self.momentum_sqr_axes_cpu(component))
     }
 
+    /// Returns the selected component's mean squared momentum defined by
+    /// [`ComponentObservables2D::momentum_sqr`].
     pub fn momentum_sqr(&mut self, component: ComponentId) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -260,6 +431,8 @@ impl Condensate<System2D2C> {
         Ok(self.momentum_sqr_cpu(component))
     }
 
+    /// Returns the selected component's squared norm defined by
+    /// [`ComponentObservables2D::norm_sqr`].
     pub fn norm_sqr(&mut self, component: ComponentId) -> Result<f64> {
         #[cfg(feature = "cuda")]
         if self.use_gpu_for_observables()? {
@@ -268,6 +441,8 @@ impl Condensate<System2D2C> {
         Ok(self.norm_sqr_cpu(component))
     }
 
+    /// Returns the selected component's relative residual defined by
+    /// [`ComponentObservables2D::residual`] at `time`.
     pub fn residual(
         &mut self,
         component: ComponentId,
@@ -281,6 +456,8 @@ impl Condensate<System2D2C> {
         Ok(self.residual_cpu(component, time, omega))
     }
 
+    /// Returns the selected component's constrained relative residual defined
+    /// by [`ComponentObservables2D::residual_constraint`] at `time`.
     pub fn residual_constraint(
         &mut self,
         component: ComponentId,

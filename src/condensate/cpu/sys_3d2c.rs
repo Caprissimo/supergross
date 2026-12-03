@@ -14,10 +14,18 @@ use crate::system::{Interaction2C, System3D2C, Trap3D};
 use crate::validation::{axis_point_count, positive_finite};
 use crate::workspace::Workspace3D2C;
 
+/// Parameters used to construct a [`Condensate3D2C`](crate::Condensate3D2C).
 pub struct CondensateConfig3D2C {
+    /// Base-2 logarithms of the grid point counts in the $x$, $y$, and $z$ directions.
+    /// All must be positive and small enough that the grid sizes fit on this platform.
     pub grid_points_log2: (u32, u32, u32),
+    /// Lengths $(L_x,L_y,L_z)$ of the periodic domains in $x$, $y$, and $z$,
+    /// each spanning $[-L_i/2,L_i/2)$ along its axis. All must be finite and positive.
     pub lengths: (f64, f64, f64),
+    /// Target values of $\int d\mathbf{r}\\,|\psi_j(\mathbf{r})|^2$ for the first
+    /// and second components, respectively. Both must be finite and positive.
     pub normalization: (f64, f64),
+    /// Masses $(m_1,m_2)$ in units where $\hbar = 1$. Both must be finite and positive.
     pub mass: (f64, f64),
 }
 
@@ -37,6 +45,15 @@ impl Condensate<System3D2C> {
         Ok(())
     }
 
+    /// Constructs a three-dimensional, two-component condensate on a Cartesian grid.
+    ///
+    /// Each initial order parameter is a normalized Gaussian with oscillator lengths
+    /// one-tenth of the respective domain lengths. Real and imaginary time start at
+    /// zero. Use [`initialize_psi()`](#method.initialize_psi) to set different
+    /// initial order parameters.
+    ///
+    /// Returns an error if a configuration value is invalid or initialization
+    /// fails.
     pub fn new(config: CondensateConfig3D2C) -> Result<Self> {
         let (size_x_pow, size_y_pow, size_z_pow) = config.grid_points_log2;
         let size_x = axis_point_count("size_x_pow", size_x_pow)?;

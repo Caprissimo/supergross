@@ -7,7 +7,7 @@ mod sys_3d1c;
 mod sys_3d2c;
 mod vector3;
 
-pub use scalar::Constraint;
 pub(crate) use scalar::ConstraintScalar;
-pub use vector3::Constraint3D;
+pub use scalar::ConstraintScalarConfig;
 pub(crate) use vector3::ConstraintVector3;
+pub use vector3::ConstraintVector3Config;

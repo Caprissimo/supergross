@@ -8,6 +8,18 @@ use crate::error::Result;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
+    /// Replaces the selected component's order parameter $\psi_j(x)$ with values
+    /// from `init` and normalizes it to that component's target in
+    /// `normalization` set at construction. The other component is unchanged.
+    ///
+    /// The closure takes position $x$ and returns a value convertible to
+    /// `num_complex::Complex<f64>`. When the `cuda` feature is enabled, wrap the
+    /// Rust closure with [`closure!`](crate::closure!). The initialization backend
+    /// can be selected with
+    /// [`set_initialization_backend()`](#method.set_initialization_backend).
+    ///
+    /// Returns an error if the sampled order parameter cannot be normalized or
+    /// initialization fails.
     pub fn initialize_psi<F, R>(
         &mut self,
         component: ComponentId,

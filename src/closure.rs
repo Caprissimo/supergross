@@ -1,8 +1,13 @@
+//! With the `cuda` feature, use [`closure!`](crate::closure!) for `set_trap`,
+//! `set_interaction_gp`, `set_interaction_energy_density`, and `initialize_psi`.
+//! Without the `cuda` feature, these methods accept ordinary Rust closures.
+
 #[doc(hidden)]
 pub use supergross_macros::closure as __closure;
 
 #[cfg(not(feature = "cuda"))]
 #[macro_export]
+#[doc = include_str!("closure.md")]
 macro_rules! closure {
     ($($input:tt)*) => {{
         let (cpu, _, _, _) = $crate::closure::__closure!($($input)*);
@@ -12,6 +17,7 @@ macro_rules! closure {
 
 #[cfg(feature = "cuda")]
 #[macro_export]
+#[doc = include_str!("closure.md")]
 macro_rules! closure {
     ($($input:tt)*) => {{
         let (cpu, arguments, body, captures) = $crate::closure::__closure!($($input)*);
@@ -22,6 +28,7 @@ macro_rules! closure {
 pub use crate::closure;
 
 #[cfg(feature = "cuda")]
+/// A Rust closure and its CUDA expression, produced by [`closure!`](crate::closure!).
 pub struct Closure<F> {
     cpu: F,
     arguments: &'static [&'static str],
@@ -53,14 +60,17 @@ impl<F> Closure<F> {
         }
     }
 
+    /// Returns the Rust closure.
     pub fn cpu(&self) -> &F {
         &self.cpu
     }
 
+    /// Returns the closure argument names for the CUDA expression.
     pub fn arguments(&self) -> &'static [&'static str] {
         self.arguments
     }
 
+    /// Returns the generated CUDA function body.
     pub fn cuda_body(&self) -> &str {
         &self.cuda_body
     }

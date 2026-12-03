@@ -3,7 +3,8 @@ use num_complex::Complex;
 
 use supergross::{
     AdaptiveResidualConvergence, Condensate, CondensateConfig3D1C,
-    Constraint3D, ConvergenceStatus, GroundStateMethod, System3D1C, closure,
+    ConstraintVector3Config, ConvergenceStatus, GroundStateMethod, System3D1C,
+    closure,
 };
 
 #[test]
@@ -145,7 +146,7 @@ fn mf_ang() {
     let angular_momentum_target = (0.1, 0.2, 0.3);
     let angular_momentum_tolerance = 1.0e-5;
     condensate
-        .set_ground_state_angular_momentum(Constraint3D {
+        .set_ground_state_angular_momentum(ConstraintVector3Config {
             target: (
                 Some(angular_momentum_target.0),
                 Some(angular_momentum_target.1),

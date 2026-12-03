@@ -14,10 +14,16 @@ use crate::system::{Interaction1C, System1D1C, Trap1D};
 use crate::validation::{axis_point_count, positive_finite};
 use crate::workspace::Workspace1D1C;
 
+/// Parameters used to construct a [`Condensate1D1C`](crate::Condensate1D1C).
 pub struct CondensateConfig1D1C {
+    /// Base-2 logarithm of the number of grid points. Must be positive and
+    /// small enough that the grid size fits on this platform.
     pub grid_points_log2: u32,
+    /// Length of the periodic domain $[-L/2, L/2)$. Must be finite and positive.
     pub length: f64,
+    /// Target value of $\int dx\\,|\psi(x)|^2$. Must be finite and positive.
     pub normalization: f64,
+    /// Mass $m$ in units where $\hbar = 1$. Must be finite and positive.
     pub mass: f64,
 }
 
@@ -32,6 +38,15 @@ impl Condensate<System1D1C> {
         Ok(())
     }
 
+    /// Constructs a one-dimensional, single-component condensate on a Cartesian grid.
+    ///
+    /// The initial order parameter is a normalized Gaussian with oscillator length
+    /// one-tenth of the domain length. Real and imaginary time start at zero.
+    /// Use [`initialize_psi()`](#method.initialize_psi) to set a different initial
+    /// order parameter.
+    ///
+    /// Returns an error if a configuration value is invalid or initialization
+    /// fails.
     pub fn new(config: CondensateConfig1D1C) -> Result<Self> {
         let size_x = axis_point_count("size_x_pow", config.grid_points_log2)?;
         positive_finite("lx", config.length)?;

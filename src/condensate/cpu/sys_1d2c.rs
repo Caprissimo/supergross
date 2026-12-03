@@ -14,10 +14,17 @@ use crate::system::{Interaction2C, System1D2C, Trap1D};
 use crate::validation::{axis_point_count, positive_finite};
 use crate::workspace::Workspace1D2C;
 
+/// Parameters used to construct a [`Condensate1D2C`](crate::Condensate1D2C).
 pub struct CondensateConfig1D2C {
+    /// Base-2 logarithm of the number of grid points. Must be positive and
+    /// small enough that the grid size fits on this platform.
     pub grid_points_log2: u32,
+    /// Length of the periodic domain $[-L/2, L/2)$. Must be finite and positive.
     pub length: f64,
+    /// Target values of $\int dx\\,|\psi_j(x)|^2$ for the first and second
+    /// components, respectively. Both must be finite and positive.
     pub normalization: (f64, f64),
+    /// Masses $(m_1,m_2)$ in units where $\hbar = 1$. Both must be finite and positive.
     pub mass: (f64, f64),
 }
 
@@ -37,6 +44,15 @@ impl Condensate<System1D2C> {
         Ok(())
     }
 
+    /// Constructs a one-dimensional, two-component condensate on a Cartesian grid.
+    ///
+    /// Each initial order parameter is a normalized Gaussian with oscillator length
+    /// one-tenth of the domain length. Real and imaginary time start at zero.
+    /// Use [`initialize_psi()`](#method.initialize_psi) to set different initial
+    /// order parameters.
+    ///
+    /// Returns an error if a configuration value is invalid or initialization
+    /// fails.
     pub fn new(config: CondensateConfig1D2C) -> Result<Self> {
         let size_x = axis_point_count("size_x_pow", config.grid_points_log2)?;
         positive_finite("lx", config.length)?;

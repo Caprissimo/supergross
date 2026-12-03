@@ -6,6 +6,17 @@ use crate::frame::RotatingFrame2D;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
+    /// Sets the rotating-frame angular velocity $\Omega(t)$ about the $z$ axis
+    /// for both components.
+    ///
+    /// `omega` takes time $t$ and returns $\Omega(t)$. The frame adds the term
+    /// $-\Omega(t)L_z$ to each Gross–Pitaevskii operator. Calling this again
+    /// replaces the previous rotating frame.
+    ///
+    /// [`ground_state()`](#method.ground_state) returns an error if a
+    /// ground-state angular-momentum constraint is also set.
+    ///
+    /// With the `cuda` feature, returns an error if rotation kernel setup fails.
     pub fn set_rotating_frame<F>(&mut self, omega: F) -> Result<()>
     where
         F: Fn(f64) -> f64 + Send + Sync + 'static,
@@ -23,6 +34,7 @@ impl Condensate<System2D2C> {
         Ok(())
     }
 
+    /// Removes the rotating frame.
     pub fn clear_rotating_frame(&mut self) {
         self.frame = None;
     }

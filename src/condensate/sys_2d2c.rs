@@ -11,6 +11,14 @@ use crate::error::Result;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
+    /// Sets the external trap potential $V_{\mathrm{trap},j}(\mathbf{r},t)$ for
+    /// the selected component.
+    ///
+    /// The closure takes position $\mathbf{r}=(x,y)$ as a tuple and time $t$.
+    /// The potential defaults to zero for each component. Calling this again
+    /// replaces the previous trap for the selected component. When the `cuda`
+    /// feature is enabled, wrap the Rust closure with
+    /// [`closure!`](crate::closure!).
     pub fn set_trap<F>(
         &mut self,
         component: ComponentId,
@@ -31,6 +39,14 @@ impl Condensate<System2D2C> {
         }
     }
 
+    /// Sets the local interaction potential $V_{\mathrm{int},j}(n_1,n_2,t)$ for
+    /// the selected component in the Gross–Pitaevskii equations.
+    ///
+    /// The closure takes densities $(n_1,n_2)$ as a tuple and time $t$, where
+    /// $n_j = |\psi_j(\mathbf{r},t)|^2$. The potential defaults to zero for each
+    /// component. Calling this again replaces the previous potential for the
+    /// selected component. When the `cuda` feature is enabled, wrap the Rust
+    /// closure with [`closure!`](crate::closure!).
     pub fn set_interaction_gp<F>(
         &mut self,
         component: ComponentId,
@@ -55,6 +71,21 @@ impl Condensate<System2D2C> {
         }
     }
 
+    /// Sets the local interaction energy density
+    /// $\mathcal{E}_{\mathrm{int}}(n_1,n_2,t)$ used to calculate the interaction
+    /// energy:
+    ///
+    /// $$
+    /// E_{\mathrm{int}}(t) = \int d\mathbf{r}\\,\mathcal{E}_{\mathrm{int}}(n_1,n_2,t).
+    /// $$
+    ///
+    /// The closure takes densities $(n_1,n_2)$ as a tuple and time $t$, where
+    /// $n_j = |\psi_j(\mathbf{r},t)|^2$. This is configured independently of the
+    /// Gross–Pitaevskii interaction potentials set by
+    /// [`set_interaction_gp()`](#method.set_interaction_gp).
+    /// The energy density defaults to zero. Calling this again replaces the
+    /// previous energy density. When the `cuda` feature is enabled, wrap the
+    /// Rust closure with [`closure!`](crate::closure!).
     pub fn set_interaction_energy_density<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_energy_density: Closure<F>,
@@ -72,6 +103,14 @@ impl Condensate<System2D2C> {
         self.comps.e_int = Arc::new(interaction_energy_density);
     }
 
+    /// Returns a read-only view of the selected component's current order
+    /// parameter $\psi_j(\mathbf{r})$.
+    ///
+    /// The view borrows the condensate; use
+    /// [`order_parameter_owned()`](#method.order_parameter_owned) for a copy.
+    ///
+    /// With the `cuda` feature, returns an error if GPU synchronization is
+    /// needed and fails.
     pub fn order_parameter(
         &mut self,
         component: ComponentId,
@@ -85,6 +124,11 @@ impl Condensate<System2D2C> {
         })
     }
 
+    /// Returns an owned copy of the selected component's current order
+    /// parameter $\psi_j(\mathbf{r})$.
+    ///
+    /// With the `cuda` feature, returns an error if GPU synchronization is
+    /// needed and fails.
     pub fn order_parameter_owned(
         &mut self,
         component: ComponentId,

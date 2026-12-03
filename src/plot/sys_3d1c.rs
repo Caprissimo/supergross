@@ -8,6 +8,12 @@ use crate::error::Result;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap in
+    /// the $xy$ plane at the sampled $z$ nearest to the requested value, and
+    /// saves it as a PNG file at `path`.
+    ///
+    /// Returns an error if $z$ is not finite or lies outside the sampled grid,
+    /// if `path` does not have a `.png` extension, or if plotting fails.
     pub fn plot_density_slice_xy(
         &mut self,
         path: impl AsRef<Path>,
@@ -25,6 +31,12 @@ impl Condensate<System3D1C> {
         )
     }
 
+    /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap in
+    /// the $xz$ plane at the sampled $y$ nearest to the requested value, and
+    /// saves it as a PNG file at `path`.
+    ///
+    /// Returns an error if $y$ is not finite or lies outside the sampled grid,
+    /// if `path` does not have a `.png` extension, or if plotting fails.
     pub fn plot_density_slice_xz(
         &mut self,
         path: impl AsRef<Path>,
@@ -42,6 +54,12 @@ impl Condensate<System3D1C> {
         )
     }
 
+    /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap in
+    /// the $yz$ plane at the sampled $x$ nearest to the requested value, and
+    /// saves it as a PNG file at `path`.
+    ///
+    /// Returns an error if $x$ is not finite or lies outside the sampled grid,
+    /// if `path` does not have a `.png` extension, or if plotting fails.
     pub fn plot_density_slice_yz(
         &mut self,
         path: impl AsRef<Path>,

@@ -5,6 +5,11 @@ use crate::error::Result;
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
+    /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap in
+    /// the $xy$ plane and saves it as a PNG file at `path`.
+    ///
+    /// Returns an error if `path` does not have a `.png` extension or plotting
+    /// fails.
     pub fn plot_density(&mut self, path: impl AsRef<Path>) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;

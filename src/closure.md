@@ -1,0 +1,35 @@
+Creates a closure that can be used by both CPU and CUDA implementations.
+
+When the `cuda` feature is enabled, setters for traps, local interactions, and
+order parameter initialization need a CUDA expression as well as a Rust closure,
+and the `closure!` macro produces both. Without the `cuda` feature, it returns
+an ordinary Rust closure, and using `closure!` thus lets the same source compile
+with either feature configuration.
+
+The macro accepts a restricted closure expression. Arguments are `f64` values
+or tuples of `f64` values. The body can use floating-point literals, `f64`
+captures, `+`, `-`, `*`, `/`, `sin`, `cos`, `exp`, `ln`, `sqrt`, `abs`, `powf`,
+immutable `let` bindings, and `Complex::new` for complex results. Captured
+values used by the expression must be `f64`. These syntax restrictions also
+apply without `cuda`.
+
+# Example
+
+Set the local interaction term in the Gross-Pitaevskii equation for a
+one-component system.
+
+```no_run
+use supergross::closure;
+# use supergross::{Condensate1D1C, CondensateConfig1D1C};
+# fn main() -> Result<(), supergross::SupergrossError> {
+# let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+#     grid_points_log2: 6,
+#     length: 10.0,
+#     normalization: 1.0,
+#     mass: 1.0,
+# })?;
+let g = 1.0;
+condensate.set_interaction_gp(closure!(move |n, _t| g * n));
+# Ok(())
+# }
+```

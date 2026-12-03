@@ -7,9 +7,12 @@ use crate::system::System;
 use crate::validation::positive_usize;
 
 #[derive(Debug, Default, Clone, Copy)]
+/// How often a monitor action runs.
 pub enum MonitorInterval {
     #[default]
+    /// Do not run the action.
     Never,
+    /// Run at iteration zero and every `n` iterations thereafter. `n` must be positive.
     EveryNIterations(usize),
 }
 
@@ -30,10 +33,28 @@ impl MonitorInterval {
 }
 
 #[derive(Debug, Default, Clone, Copy)]
+/// Controls printing and recording during iteration-based ground-state computation or
+/// evolve propagation.
+///
+/// Every field defaults to [`MonitorInterval::Never`].
+///
+/// `print_custom`, `print_observables`, and `record_observables` compute the
+/// full set of observables whenever due, including residuals. If several are
+/// due on the same iteration, they share one calculation. `print_progress`
+/// does not compute observables. Frequent observable calculations can
+/// noticeably increase runtime.
 pub struct MonitorConfig {
+    /// Print the iteration information.
     pub print_progress: MonitorInterval,
+    /// Print the output of the formatter set with
+    /// [`Condensate::set_ground_state_formatter`] or
+    /// [`Condensate::set_evolve_formatter`].
+    /// The full set of observables is computed even if the formatter uses only
+    /// one value.
     pub print_custom: MonitorInterval,
+    /// Print the observables associated with the system.
     pub print_observables: MonitorInterval,
+    /// Store the iteration information and observables as a [`Record`].
     pub record_observables: MonitorInterval,
 }
 
@@ -49,10 +70,15 @@ impl MonitorConfig {
 }
 
 #[derive(Debug, Clone, Copy)]
+/// Iteration information for a ground-state monitor.
 pub struct GroundStateInfo {
+    /// Current iteration, starting at zero.
     pub iter: usize,
+    /// Iteration limit for this run.
     pub max_iter: usize,
+    /// Current imaginary time.
     pub time: f64,
+    /// Current imaginary-time step size.
     pub dt: f64,
 }
 
@@ -75,9 +101,13 @@ impl fmt::Display for GroundStateInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
+/// Iteration information for an evolve monitor.
 pub struct EvolveInfo {
+    /// Current iteration, starting at zero.
     pub iter: usize,
+    /// Number of iterations in this run.
     pub num_iter: usize,
+    /// Current real time.
     pub time: f64,
 }
 
@@ -96,8 +126,12 @@ impl fmt::Display for EvolveInfo {
 }
 
 #[derive(Debug, Clone, Copy)]
+/// A monitor sample containing iteration information and observables.
 pub struct Record<I, O> {
+    /// Iteration information: [`GroundStateInfo`] or [`EvolveInfo`],
+    /// depending on the monitor.
     pub info: I,
+    /// The system's [`Observables`] at this iteration.
     pub observables: O,
 }
 
@@ -108,6 +142,10 @@ pub(crate) struct Monitor<I, O> {
 }
 
 impl<S: System> Condensate<S> {
+    /// Configures monitoring for subsequent ground-state runs.
+    ///
+    /// Replaces any existing ground-state monitor and its records. Returns an
+    /// error if an `EveryNIterations` interval is zero.
     pub fn set_ground_state_monitor(
         &mut self,
         config: MonitorConfig,
@@ -121,10 +159,40 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Removes the ground-state monitor and its records.
     pub fn clear_ground_state_monitor(&mut self) {
         self.ground_state_monitor = None;
     }
 
+    /// Sets the formatter used by `MonitorConfig::print_custom` during
+    /// ground-state runs.
+    ///
+    /// Returns an error if no ground-state monitor is configured.
+    ///
+    /// # Example
+    ///
+    /// Print the iteration and total energy every ten iterations:
+    ///
+    /// ```no_run
+    /// use supergross::{MonitorConfig, MonitorInterval};
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_ground_state_monitor(MonitorConfig {
+    ///     print_custom: MonitorInterval::EveryNIterations(10),
+    ///     ..Default::default()
+    /// })?;
+    /// condensate.set_ground_state_formatter(|info, observables| {
+    ///     format!("iteration {}: total energy = {}", info.iter, observables.total_energy)
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_formatter(
         &mut self,
         formatter: impl Fn(&GroundStateInfo, &Observables<S>) -> String
@@ -141,6 +209,9 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Restores the default ground-state formatter, which prints the observables.
+    ///
+    /// Returns an error if no ground-state monitor is configured.
     pub fn clear_ground_state_formatter(&mut self) -> Result<()>
     where
         Observables<S>: fmt::Display + 'static,
@@ -155,6 +226,9 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Borrows the records from the current ground-state run.
+    ///
+    /// Returns an empty slice if no ground-state monitor is configured.
     pub fn ground_state_records(
         &self,
     ) -> &[Record<GroundStateInfo, Observables<S>>] {
@@ -164,6 +238,9 @@ impl<S: System> Condensate<S> {
             .unwrap_or_default()
     }
 
+    /// Removes and returns the records from the current ground-state run.
+    ///
+    /// Returns an empty vector if no ground-state monitor is configured.
     pub fn take_ground_state_records(
         &mut self,
     ) -> Vec<Record<GroundStateInfo, Observables<S>>> {
@@ -173,6 +250,10 @@ impl<S: System> Condensate<S> {
             .unwrap_or_default()
     }
 
+    /// Configures monitoring for subsequent evolve runs.
+    ///
+    /// Replaces any existing evolve monitor and its records. Returns an
+    /// error if an `EveryNIterations` interval is zero.
     pub fn set_evolve_monitor(&mut self, config: MonitorConfig) -> Result<()>
     where
         Observables<S>: fmt::Display + 'static,
@@ -183,10 +264,40 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Removes the evolve monitor and its records.
     pub fn clear_evolve_monitor(&mut self) {
         self.evolve_monitor = None;
     }
 
+    /// Sets the formatter used by `MonitorConfig::print_custom` during
+    /// evolve runs.
+    ///
+    /// Returns an error if no evolve monitor is configured.
+    ///
+    /// # Example
+    ///
+    /// Print the iteration and total energy every ten iterations:
+    ///
+    /// ```no_run
+    /// use supergross::{MonitorConfig, MonitorInterval};
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_evolve_monitor(MonitorConfig {
+    ///     print_custom: MonitorInterval::EveryNIterations(10),
+    ///     ..Default::default()
+    /// })?;
+    /// condensate.set_evolve_formatter(|info, observables| {
+    ///     format!("iteration {}: total energy = {}", info.iter, observables.total_energy)
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_evolve_formatter(
         &mut self,
         formatter: impl Fn(&EvolveInfo, &Observables<S>) -> String
@@ -203,6 +314,9 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Restores the default evolve formatter, which prints the observables.
+    ///
+    /// Returns an error if no evolve monitor is configured.
     pub fn clear_evolve_formatter(&mut self) -> Result<()>
     where
         Observables<S>: fmt::Display + 'static,
@@ -217,6 +331,9 @@ impl<S: System> Condensate<S> {
         Ok(())
     }
 
+    /// Borrows the records from the current evolve run.
+    ///
+    /// Returns an empty slice if no evolve monitor is configured.
     pub fn evolve_records(&self) -> &[Record<EvolveInfo, Observables<S>>] {
         self.evolve_monitor
             .as_ref()
@@ -224,6 +341,9 @@ impl<S: System> Condensate<S> {
             .unwrap_or_default()
     }
 
+    /// Removes and returns the records from the current evolve run.
+    ///
+    /// Returns an empty vector if no evolve monitor is configured.
     pub fn take_evolve_records(
         &mut self,
     ) -> Vec<Record<EvolveInfo, Observables<S>>> {

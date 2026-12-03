@@ -6,6 +6,17 @@ use crate::frame::RotatingFrame3D;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    /// Sets the rotating-frame angular velocity $\boldsymbol{\Omega}(t)$.
+    ///
+    /// `omega` takes time $t$ and returns the angular-velocity components
+    /// $(\Omega_x, \Omega_y, \Omega_z)$. The frame adds the term
+    /// $-\boldsymbol{\Omega}(t)\cdot\mathbf{L}$ to the Gross–Pitaevskii operator.
+    /// Calling this again replaces the previous rotating frame.
+    ///
+    /// [`ground_state()`](#method.ground_state) returns an error if a
+    /// ground-state angular-momentum constraint is also set.
+    ///
+    /// With the `cuda` feature, returns an error if rotation kernel setup fails.
     pub fn set_rotating_frame<F>(&mut self, omega: F) -> Result<()>
     where
         F: Fn(f64) -> (f64, f64, f64) + Send + Sync + 'static,
@@ -23,6 +34,7 @@ impl Condensate<System3D1C> {
         Ok(())
     }
 
+    /// Removes the rotating frame.
     pub fn clear_rotating_frame(&mut self) {
         self.frame = None;
     }

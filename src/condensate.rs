@@ -23,6 +23,11 @@ use crate::observables::Observables;
 use crate::observables::ObservablesBackend;
 use crate::system::System;
 
+/// A condensate for a system specified by the system type `S`.
+///
+/// The system type determines properties such as the dimension and number of
+/// components. See [Choose your system](crate#choose-your-system) for the
+/// currently available systems.
 pub struct Condensate<S: System> {
     pub(crate) grid: S::Grid,
     pub(crate) comps: S::Components,
@@ -56,7 +61,7 @@ impl<S: System> Condensate<S> {
         self.imaginary_time
     }
 
-    /// Set the imaginary time.
+    /// Sets the imaginary time.
     pub fn set_imaginary_time(&mut self, time: f64) {
         self.imaginary_time = time;
     }
@@ -66,7 +71,7 @@ impl<S: System> Condensate<S> {
         self.real_time
     }
 
-    /// Set the real time.
+    /// Sets the real time.
     pub fn set_real_time(&mut self, time: f64) {
         self.real_time = time;
     }

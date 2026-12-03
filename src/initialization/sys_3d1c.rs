@@ -7,6 +7,17 @@ use crate::error::Result;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    /// Replaces the order parameter $\psi(\mathbf{r})$ with values from `init` and
+    /// normalizes it to the target `normalization` set at construction.
+    ///
+    /// The closure takes position $\mathbf{r}=(x,y,z)$ as a tuple and returns a
+    /// value convertible to `num_complex::Complex<f64>`. When the `cuda` feature
+    /// is enabled, wrap the Rust closure with [`closure!`](crate::closure!). The
+    /// initialization backend can be selected with
+    /// [`set_initialization_backend()`](#method.set_initialization_backend).
+    ///
+    /// Returns an error if the sampled order parameter cannot be normalized or
+    /// initialization fails.
     pub fn initialize_psi<F, R>(
         &mut self,
         #[cfg(feature = "cuda")] init: Closure<F>,
