@@ -18,7 +18,7 @@ cuda = ["dep:cudarc"]
 plot = ["dep:plotters"]
 
 [dependencies]
-supergross-macros = { path = "supergross-macros" }
+supergross-macros = { path = "supergross-macros", version = "=0.1.0" }
 cudarc = { version = "0.19",
            features = ["cuda-version-from-build-system", "cufft"],
            optional = true }
