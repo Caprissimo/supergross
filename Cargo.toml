@@ -1,5 +1,6 @@
 [package]
 name = "supergross"
+description = "Fast numerical solvers for studying cold-atom systems"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
@@ -33,7 +34,7 @@ rayon = "1.12"
 thiserror = "2"
 
 [dev-dependencies]
-approx = "0.5"
+approx = "0.7"
 
 [[example]]
 name = "mf_1d1c_gpu"
