@@ -6,7 +6,7 @@ use super::curve::{CurveAxis, CurvePanel, plot_curve};
 use super::helpers::{FixedAxis, plot_error};
 use super::style;
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::monitor::{EvolveInfo, GroundStateInfo, Record};
 use crate::observables::Observables;
 use crate::system::System;
@@ -40,7 +40,7 @@ impl<S: System> Condensate<S> {
     /// ```no_run
     /// use supergross::AxisScale;
     /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
-    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
     /// # let condensate = Condensate1D1C::new(CondensateConfig1D1C {
     /// #     grid_points_log2: 6,
     /// #     length: 10.0,
@@ -90,7 +90,7 @@ impl<S: System> Condensate<S> {
     /// ```no_run
     /// use supergross::AxisScale;
     /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
-    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
     /// # let condensate = Condensate1D1C::new(CondensateConfig1D1C {
     /// #     grid_points_log2: 6,
     /// #     length: 10.0,
@@ -130,7 +130,7 @@ fn plot_records<I, O>(
     y: (&str, impl Fn(&I, &O) -> f64, AxisScale),
 ) -> Result<()> {
     if records.is_empty() {
-        return Err(SupergrossError::NoMonitorRecords);
+        return Err(SuperGrossError::NoMonitorRecords);
     }
     let points: Vec<_> = records
         .iter()

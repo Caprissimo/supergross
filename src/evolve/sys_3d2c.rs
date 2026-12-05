@@ -1,5 +1,5 @@
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::evolve::EvolveMethod;
 use crate::system::System3D2C;
 
@@ -18,7 +18,7 @@ impl Condensate<System3D2C> {
             EvolveMethod::SplitStepFourier2Cpu { .. } => {}
             #[cfg(feature = "cuda")]
             EvolveMethod::SplitStepFourier2Gpu { .. } => {}
-            _ => return Err(SupergrossError::UnsupportedEvolveMethod),
+            _ => return Err(SuperGrossError::UnsupportedEvolveMethod),
         }
 
         method.validate()?;
@@ -40,7 +40,7 @@ impl Condensate<System3D2C> {
         let method = self
             .evolve_method
             .as_ref()
-            .ok_or(SupergrossError::EvolveMethodNotSet)?;
+            .ok_or(SuperGrossError::EvolveMethodNotSet)?;
 
         #[allow(unreachable_patterns)]
         match method {

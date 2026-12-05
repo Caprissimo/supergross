@@ -12,7 +12,7 @@ use cudarc::driver::{CudaContext, CudaSlice, CudaStream, LaunchConfig};
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::observables::{ReductionWorkspace, ResidualQuantities};
 use crate::system::System;
 
@@ -84,7 +84,7 @@ impl StateGpu {
             _ => "unknown GPU normalization error",
         };
 
-        Err(SupergrossError::NormalizationFailed { reason })
+        Err(SuperGrossError::NormalizationFailed { reason })
     }
 
     pub(crate) fn launch_config(grid_size: u32) -> LaunchConfig {

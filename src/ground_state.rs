@@ -10,7 +10,7 @@ mod sys_2d2c;
 mod sys_3d1c;
 mod sys_3d2c;
 
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::validation::{nonnegative_finite, positive_finite, positive_usize};
 
 pub(crate) use constraint::{ConstraintScalar, ConstraintVector3};
@@ -84,7 +84,7 @@ impl GroundStateMethod {
                 convergence.check_interval,
             )?;
             if convergence.history_size < 2 {
-                return Err(SupergrossError::InvalidArgument {
+                return Err(SuperGrossError::InvalidArgument {
                     name: "convergence.history_size",
                     reason: "must be at least two",
                 });
@@ -94,7 +94,7 @@ impl GroundStateMethod {
                 convergence.step_reduction_factor,
             )?;
             if convergence.step_reduction_factor >= 1.0 {
-                return Err(SupergrossError::InvalidArgument {
+                return Err(SuperGrossError::InvalidArgument {
                     name: "convergence.step_reduction_factor",
                     reason: "must be less than one",
                 });
@@ -108,7 +108,7 @@ impl GroundStateMethod {
                 convergence.floor_margin,
             )?;
             if convergence.floor_margin < 1.0 {
-                return Err(SupergrossError::InvalidArgument {
+                return Err(SuperGrossError::InvalidArgument {
                     name: "convergence.floor_margin",
                     reason: "must be at least one",
                 });

@@ -7,15 +7,15 @@ use plotters::coord::types::RangedCoordf64;
 use plotters::prelude::*;
 
 use super::style;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 
-pub(super) fn plot_error(error: impl std::fmt::Display) -> SupergrossError {
-    SupergrossError::Plot(error.to_string())
+pub(super) fn plot_error(error: impl std::fmt::Display) -> SuperGrossError {
+    SuperGrossError::Plot(error.to_string())
 }
 
 pub(super) fn validate_png_path(path: &Path) -> Result<()> {
     if path.extension().and_then(|ext| ext.to_str()) != Some("png") {
-        return Err(SupergrossError::InvalidArgument {
+        return Err(SuperGrossError::InvalidArgument {
             name: "path",
             reason: "must have a .png extension",
         });
@@ -30,14 +30,14 @@ pub(super) fn nearest_grid_index(
     coordinates: ArrayView1<'_, f64>,
 ) -> Result<usize> {
     if !position.is_finite() {
-        return Err(SupergrossError::InvalidArgument {
+        return Err(SuperGrossError::InvalidArgument {
             name,
             reason: "must be finite",
         });
     }
     let last = coordinates.len() - 1;
     if !(coordinates[0]..=coordinates[last]).contains(&position) {
-        return Err(SupergrossError::InvalidArgument {
+        return Err(SuperGrossError::InvalidArgument {
             name,
             reason: "must be within the sampled grid coordinates",
         });

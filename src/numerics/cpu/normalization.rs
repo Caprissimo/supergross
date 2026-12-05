@@ -2,7 +2,7 @@ use ndarray::parallel::prelude::*;
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 
 pub(crate) fn component_norm_sqr_cpu<D>(
     psi: &Array<Complex<f64>, D>,
@@ -24,13 +24,13 @@ where
 {
     let current_norm_sqr = component_norm_sqr_cpu(psi, measure);
     if !current_norm_sqr.is_finite() || current_norm_sqr <= 0.0 {
-        return Err(SupergrossError::NormalizationFailed {
+        return Err(SuperGrossError::NormalizationFailed {
             reason: "order parameter norm squared must be finite and positive",
         });
     }
     let factor = (target_norm_sqr / current_norm_sqr).sqrt();
     if !factor.is_finite() || factor <= 0.0 {
-        return Err(SupergrossError::NormalizationFailed {
+        return Err(SuperGrossError::NormalizationFailed {
             reason: "normalization factor must be finite and positive",
         });
     }

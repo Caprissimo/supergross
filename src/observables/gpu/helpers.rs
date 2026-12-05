@@ -8,7 +8,7 @@ use cudarc::driver::{
 };
 
 use crate::condensate::gpu::StateGpu;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::kernels::GeneralKernels;
 use crate::numerics::component_norm_unweighted_gpu;
 
@@ -187,7 +187,7 @@ pub(super) fn compute_residual_gpu(
     )?;
 
     if !residual[0].is_finite() {
-        return Err(SupergrossError::ResidualComputationFailed {
+        return Err(SuperGrossError::ResidualComputationFailed {
             reason: "computed residual is not finite",
         });
     }

@@ -21,7 +21,7 @@ one-component system.
 ```no_run
 use supergross::closure;
 # use supergross::{Condensate1D1C, CondensateConfig1D1C};
-# fn main() -> Result<(), supergross::SupergrossError> {
+# fn main() -> Result<(), supergross::SuperGrossError> {
 # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
 #     grid_points_log2: 6,
 #     length: 10.0,

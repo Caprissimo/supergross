@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 use plotters::style::{FontStyle, register_font};
 
 use super::style;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 
 pub(super) fn register() -> Result<()> {
     static REGISTERED: OnceLock<std::result::Result<(), &'static str>> =
@@ -24,5 +24,5 @@ pub(super) fn register() -> Result<()> {
             )
             .map_err(|_| "invalid embedded Computer Modern italic font")
         })
-        .map_err(|reason| SupergrossError::Plot(reason.into()))
+        .map_err(|reason| SuperGrossError::Plot(reason.into()))
 }

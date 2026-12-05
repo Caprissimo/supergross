@@ -1,11 +1,11 @@
 use thiserror::Error;
 
-pub type Result<T> = std::result::Result<T, SupergrossError>;
+pub type Result<T> = std::result::Result<T, SuperGrossError>;
 
 #[derive(Debug, Error)]
 #[non_exhaustive]
-/// Errors returned by supergross operations.
-pub enum SupergrossError {
+/// Errors returned by SuperGross operations.
+pub enum SuperGrossError {
     #[cfg(feature = "cuda")]
     #[error("cuBLAS error: {0}")]
     /// A cuBLAS operation failed.

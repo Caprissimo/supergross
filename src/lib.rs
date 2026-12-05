@@ -81,7 +81,7 @@ pub use condensate::{
     CondensateConfig2D1C, CondensateConfig2D2C, CondensateConfig3D1C,
     CondensateConfig3D2C,
 };
-pub use error::SupergrossError;
+pub use error::SuperGrossError;
 pub use evolve::EvolveMethod;
 pub use ground_state::{
     AdaptiveResidualConvergence, ConstraintScalarConfig,

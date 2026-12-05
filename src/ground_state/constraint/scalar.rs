@@ -1,5 +1,5 @@
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::system::System;
 use crate::validation::positive_finite;
 
@@ -60,7 +60,7 @@ impl ConstraintScalar {
 impl ConstraintScalarConfig {
     pub(super) fn validate(&self) -> Result<()> {
         if !self.target.is_finite() {
-            return Err(SupergrossError::InvalidArgument {
+            return Err(SuperGrossError::InvalidArgument {
                 name: "target",
                 reason: "must be finite",
             });

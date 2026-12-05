@@ -1,5 +1,5 @@
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::system::System;
 use crate::validation::positive_finite;
 
@@ -91,7 +91,7 @@ impl ConstraintVector3 {
 impl ConstraintVector3Config {
     pub(super) fn validate(&self) -> Result<()> {
         if self.target == (None, None, None) {
-            return Err(SupergrossError::InvalidArgument {
+            return Err(SuperGrossError::InvalidArgument {
                 name: "target",
                 reason: "must constrain at least one component",
             });
@@ -102,7 +102,7 @@ impl ConstraintVector3Config {
             .flatten()
             .all(f64::is_finite)
         {
-            return Err(SupergrossError::InvalidArgument {
+            return Err(SuperGrossError::InvalidArgument {
                 name: "target",
                 reason: "must be finite",
             });

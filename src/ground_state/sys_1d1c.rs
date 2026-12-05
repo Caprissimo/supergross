@@ -1,5 +1,5 @@
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::ground_state::{ConvergenceStatus, GroundStateMethod};
 use crate::system::System1D1C;
 
@@ -22,7 +22,7 @@ impl Condensate<System1D1C> {
             GroundStateMethod::SplitStepFourier2Cpu { .. } => {}
             #[cfg(feature = "cuda")]
             GroundStateMethod::SplitStepFourier2Gpu { .. } => {}
-            _ => return Err(SupergrossError::UnsupportedGroundStateMethod),
+            _ => return Err(SuperGrossError::UnsupportedGroundStateMethod),
         }
 
         method.validate()?;
@@ -42,13 +42,13 @@ impl Condensate<System1D1C> {
     /// is combined with a moving frame, or computation fails.
     pub fn ground_state(&mut self) -> Result<ConvergenceStatus> {
         if self.ground_state_constraint.is_some() && self.frame.is_some() {
-            return Err(SupergrossError::GroundStateConstraintWithFrame);
+            return Err(SuperGrossError::GroundStateConstraintWithFrame);
         }
 
         let method = self
             .ground_state_method
             .as_ref()
-            .ok_or(SupergrossError::GroundStateMethodNotSet)?;
+            .ok_or(SuperGrossError::GroundStateMethodNotSet)?;
 
         #[allow(unreachable_patterns)]
         match method {

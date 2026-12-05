@@ -1,7 +1,7 @@
 use std::fmt;
 
 use crate::condensate::Condensate;
-use crate::error::{Result, SupergrossError};
+use crate::error::{Result, SuperGrossError};
 use crate::observables::Observables;
 use crate::system::System;
 use crate::validation::positive_usize;
@@ -176,7 +176,7 @@ impl<S: System> Condensate<S> {
     /// ```no_run
     /// use supergross::{MonitorConfig, MonitorInterval};
     /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
-    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
     /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
     /// #     grid_points_log2: 6,
     /// #     length: 10.0,
@@ -203,7 +203,7 @@ impl<S: System> Condensate<S> {
         let monitor = self
             .ground_state_monitor
             .as_mut()
-            .ok_or(SupergrossError::GroundStateMonitorNotSet)?;
+            .ok_or(SuperGrossError::GroundStateMonitorNotSet)?;
         monitor.formatter = Box::new(formatter);
 
         Ok(())
@@ -219,7 +219,7 @@ impl<S: System> Condensate<S> {
         let monitor = self
             .ground_state_monitor
             .as_mut()
-            .ok_or(SupergrossError::GroundStateMonitorNotSet)?;
+            .ok_or(SuperGrossError::GroundStateMonitorNotSet)?;
         monitor.formatter =
             Box::new(default_formatter::<GroundStateInfo, Observables<S>>);
 
@@ -281,7 +281,7 @@ impl<S: System> Condensate<S> {
     /// ```no_run
     /// use supergross::{MonitorConfig, MonitorInterval};
     /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
-    /// # fn main() -> Result<(), supergross::SupergrossError> {
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
     /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
     /// #     grid_points_log2: 6,
     /// #     length: 10.0,
@@ -308,7 +308,7 @@ impl<S: System> Condensate<S> {
         let monitor = self
             .evolve_monitor
             .as_mut()
-            .ok_or(SupergrossError::EvolveMonitorNotSet)?;
+            .ok_or(SuperGrossError::EvolveMonitorNotSet)?;
         monitor.formatter = Box::new(formatter);
 
         Ok(())
@@ -324,7 +324,7 @@ impl<S: System> Condensate<S> {
         let monitor = self
             .evolve_monitor
             .as_mut()
-            .ok_or(SupergrossError::EvolveMonitorNotSet)?;
+            .ok_or(SuperGrossError::EvolveMonitorNotSet)?;
         monitor.formatter =
             Box::new(default_formatter::<EvolveInfo, Observables<S>>);
 
