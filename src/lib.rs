@@ -1,4 +1,4 @@
-//! Gross–Pitaevskii solvers for cold-atom systems.
+//! Fast numerical solvers for studying cold-atom systems.
 //!
 //! ## Choose your system
 //!
@@ -8,6 +8,43 @@
 //! - [2D2C --- Two-dimensional, two-component system on a Cartesian grid](Condensate2D2C)
 //! - [3D1C --- Three-dimensional, single-component system on a Cartesian grid](Condensate3D1C)
 //! - [3D2C --- Three-dimensional, two-component system on a Cartesian grid](Condensate3D2C)
+//!
+//! ## Quick start
+//!
+//! Find the ground state of an interacting one-dimensional condensate in a harmonic
+//! trap, governed by the Gross-Pitaevskii equation:
+//!
+//! $$
+//! \mu\psi(x) = \left[-\frac{1}{2}\partial_x^2 + \frac{x^2}{2} + 100|\psi(x)|^2\right]\psi(x),
+//! \qquad \text{subject to} \qquad \int dx \\, |\psi(x)|^2= 1.
+//! $$
+//!
+//! ```
+//! use supergross::{
+//!     Condensate1D1C, CondensateConfig1D1C, GroundStateMethod, closure,
+//! };
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+//!     grid_points_log2: 7, // 2^7 = 128 grid points
+//!     length: 16.0,
+//!     normalization: 1.0,
+//!     mass: 1.0,
+//! })?;
+//! condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
+//! let g = 100.0;
+//! condensate.set_interaction_gp(closure!(move |n, _t| g * n)); // Mean-field interaction term
+//! condensate.set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+//! condensate.set_ground_state_method(GroundStateMethod::SplitStepFourier2Cpu {
+//!     dt: 1.0e-2,
+//!     max_iter: 1000,
+//!     convergence: None,
+//! })?;
+//! condensate.ground_state()?;
+//! println!("{}", condensate.observables(0.0)?); // Print physical observables such as the energy
+//! # Ok(())
+//! # }
+//! ```
 //!
 //! ## Features
 //!
