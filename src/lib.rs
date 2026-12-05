@@ -116,7 +116,7 @@ pub use system::{
 /// The potentials default to zero. The optional velocity $v(t)$ is set by
 /// [`set_moving_frame()`](#method.set_moving_frame), defaulting to zero.
 ///
-/// Configure the condensate with [`CondensateConfig1D1C`].
+/// Initialize the condensate with [`CondensateConfig1D1C`].
 /// See [`Observables1D1C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate1D1C = Condensate<System1D1C>;
 
@@ -136,7 +136,7 @@ pub type Condensate1D1C = Condensate<System1D1C>;
 /// to zero. The optional velocity $v(t)$ is set by
 /// [`set_moving_frame()`](#method.set_moving_frame), defaulting to zero.
 ///
-/// Configure the condensate with [`CondensateConfig1D2C`].
+/// Initialize the condensate with [`CondensateConfig1D2C`].
 /// See [`Observables1D2C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate1D2C = Condensate<System1D2C>;
 
@@ -157,7 +157,7 @@ pub type Condensate1D2C = Condensate<System1D2C>;
 /// and the optional angular velocity $\Omega(t)$ is set by
 /// [`set_rotating_frame()`](#method.set_rotating_frame), defaulting to zero.
 ///
-/// Configure the condensate with [`CondensateConfig2D1C`].
+/// Initialize the condensate with [`CondensateConfig2D1C`].
 /// See [`Observables2D1C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate2D1C = Condensate<System2D1C>;
 
@@ -179,7 +179,7 @@ pub type Condensate2D1C = Condensate<System2D1C>;
 /// and the optional angular velocity $\Omega(t)$ is set by
 /// [`set_rotating_frame()`](#method.set_rotating_frame), defaulting to zero.
 ///
-/// Configure the condensate with [`CondensateConfig2D2C`].
+/// Initialize the condensate with [`CondensateConfig2D2C`].
 /// See [`Observables2D2C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate2D2C = Condensate<System2D2C>;
 
@@ -213,7 +213,7 @@ pub type Condensate2D2C = Condensate<System2D2C>;
 /// Here $g_{\mathrm{dd}}(t)$ is the dipolar coupling strength and $\mathbf{e}(t)$
 /// is the unit dipole direction.
 ///
-/// Configure the condensate with [`CondensateConfig3D1C`].
+/// Initialize the condensate with [`CondensateConfig3D1C`].
 /// See [`Observables3D1C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate3D1C = Condensate<System3D1C>;
 
@@ -235,6 +235,6 @@ pub type Condensate3D1C = Condensate<System3D1C>;
 /// and the optional angular velocity $\boldsymbol{\Omega}(t)$ is set by
 /// [`set_rotating_frame()`](#method.set_rotating_frame), defaulting to zero.
 ///
-/// Configure the condensate with [`CondensateConfig3D2C`].
+/// Initialize the condensate with [`CondensateConfig3D2C`].
 /// See [`Observables3D2C`] for the quantities returned by [`observables()`](#method.observables).
 pub type Condensate3D2C = Condensate<System3D2C>;
