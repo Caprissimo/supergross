@@ -29,8 +29,8 @@ impl Condensate<System1D2C> {
 
     fn apply_momentum_step_complex_ssf2cpu(
         &mut self,
-        operator1: &Array1<Complex<f64>>,
-        operator2: &Array1<Complex<f64>>,
+        op1: &Array1<Complex<f64>>,
+        op2: &Array1<Complex<f64>>,
     ) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
@@ -41,11 +41,11 @@ impl Condensate<System1D2C> {
 
         Zip::from(psi1.view_mut())
             .and(psi2.view_mut())
-            .and(operator1)
-            .and(operator2)
-            .par_for_each(|psi1_i, psi2_i, &operator1, &operator2| {
-                *psi1_i *= operator1;
-                *psi2_i *= operator2;
+            .and(op1)
+            .and(op2)
+            .par_for_each(|psi1_i, psi2_i, &op1, &op2| {
+                *psi1_i *= op1;
+                *psi2_i *= op2;
             });
 
         ndifft_inplace_par(psi2, fft, 0);
@@ -62,9 +62,9 @@ impl Condensate<System1D2C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        let mut operator1 = Array1::zeros(self.grid.x.mom.len());
-        let mut operator2 = Array1::zeros(self.grid.x.mom.len());
-        let mut operator_velocity = None;
+        let mut op1 = Array1::zeros(self.grid.x.mom.len());
+        let mut op2 = Array1::zeros(self.grid.x.mom.len());
+        let mut op_velocity = None;
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -79,19 +79,16 @@ impl Condensate<System1D2C> {
                 .frame
                 .as_ref()
                 .map_or(0.0, |frame| (frame.velocity)(midpoint));
-            if operator_velocity != Some(velocity) {
+            if op_velocity != Some(velocity) {
                 self.build_kinetic_operator_complex_cpu(
-                    &mut operator1,
-                    &mut operator2,
-                    dt,
-                    velocity,
+                    &mut op1, &mut op2, dt, velocity,
                 );
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_complex_ssf2cpu(&operator1, &operator2);
+            self.apply_momentum_step_complex_ssf2cpu(&op1, &op2);
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 

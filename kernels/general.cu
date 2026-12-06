@@ -58,7 +58,7 @@ extern "C" __global__ void normalize_component(
 
 extern "C" __global__ void build_kinetic_operator(
     const double* p,
-    double* kinetic_operator,
+    double* op,
     double step,
     double mass_inv,
     double velocity,
@@ -66,14 +66,14 @@ extern "C" __global__ void build_kinetic_operator(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    kinetic_operator[idx] = exp(
+    op[idx] = exp(
         -0.5 * step * mass_inv * p[idx] * p[idx] + velocity * step * p[idx]
     ) * grid_size_inv;
 }
 
 extern "C" __global__ void build_kinetic_operator_complex(
     const double* p,
-    double2* kinetic_operator,
+    double2* op,
     double step,
     double mass_inv,
     double velocity,
@@ -81,14 +81,14 @@ extern "C" __global__ void build_kinetic_operator_complex(
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
-    double2 op;
+    double2 op_i;
     sincos(
         -0.5 * step * mass_inv * p[idx] * p[idx] + velocity * step * p[idx],
-        &op.y,
-        &op.x
+        &op_i.y,
+        &op_i.x
     );
-    kinetic_operator[idx].x = op.x * grid_size_inv;
-    kinetic_operator[idx].y = op.y * grid_size_inv;
+    op[idx].x = op_i.x * grid_size_inv;
+    op[idx].y = op_i.y * grid_size_inv;
 }
 
 // residual_quantities[1] = <psi|Hpsi>

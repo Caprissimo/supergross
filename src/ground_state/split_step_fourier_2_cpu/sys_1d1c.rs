@@ -13,35 +13,36 @@ use crate::system::System1D1C;
 impl Condensate<System1D1C> {
     fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi = &mut self.comps.c1.psi;
-        let operator = &mut self.workspace.cpu1;
+        let op = &mut self.workspace.cpu1;
         let x = &self.grid.x.pos;
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        Zip::from(psi).and(operator).and(x).par_for_each(
-            |psi_i, operator_i, &x_i| {
+        Zip::from(psi)
+            .and(op)
+            .and(x)
+            .par_for_each(|psi_i, op_i, &x_i| {
                 let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
-                operator_i.re = (-step * v).exp();
-                *psi_i *= operator_i.re;
-            },
-        );
+                op_i.re = (-step * v).exp();
+                *psi_i *= op_i.re;
+            });
     }
 
     fn apply_position_step_ssf2cpu(&mut self) {
         apply_position_step_1c(&mut self.comps.c1.psi, &self.workspace.cpu1);
     }
 
-    fn apply_momentum_step_ssf2cpu(&mut self, operator: &Array1<f64>) {
+    fn apply_momentum_step_ssf2cpu(&mut self, op: &Array1<f64>) {
         let psi = &mut self.comps.c1.psi;
         let fft = &self.grid.x.fft;
 
         ndfft_inplace_par(psi, fft, 0);
 
-        Zip::from(psi.view_mut()).and(operator).par_for_each(
-            |psi_i, &operator| {
-                *psi_i *= operator;
-            },
-        );
+        Zip::from(psi.view_mut())
+            .and(op)
+            .par_for_each(|psi_i, &op| {
+                *psi_i *= op;
+            });
 
         ndifft_inplace_par(psi, fft, 0);
     }
@@ -65,8 +66,8 @@ impl Condensate<System1D1C> {
             self.update_scalar_multiplier(momentum);
         }
 
-        let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
-        let mut operator_velocity = None;
+        let mut op = Array1::zeros(self.grid.x.mom.len());
+        let mut op_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let convergence_enabled = convergence.is_some()
@@ -92,19 +93,15 @@ impl Condensate<System1D1C> {
                 .map(|frame| (frame.velocity)(midpoint))
                 .or_else(|| self.ground_state_effective_velocity())
                 .unwrap_or(0.0);
-            if operator_velocity != Some(velocity) {
-                self.build_kinetic_operator_cpu(
-                    &mut kinetic_operator,
-                    dt,
-                    velocity,
-                );
+            if op_velocity != Some(velocity) {
+                self.build_kinetic_operator_cpu(&mut op, dt, velocity);
 
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_ssf2cpu(&kinetic_operator);
+            self.apply_momentum_step_ssf2cpu(&op);
 
             self.apply_position_step_ssf2cpu();
 
@@ -134,7 +131,7 @@ impl Condensate<System1D1C> {
                         .unwrap_or(0.0);
                     self.residual_cpu(self.imaginary_time, velocity)
                 },
-                rebuild: operator_velocity = None
+                rebuild: op_velocity = None
             );
 
             if convergence_enabled

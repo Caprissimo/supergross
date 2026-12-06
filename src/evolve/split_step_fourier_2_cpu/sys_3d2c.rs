@@ -32,12 +32,12 @@ impl Condensate<System3D2C> {
 
     fn apply_momentum_step_complex_ssf2cpu(
         &mut self,
-        operator1_x: &Array1<Complex<f64>>,
-        operator1_y: &Array1<Complex<f64>>,
-        operator1_z: &Array1<Complex<f64>>,
-        operator2_x: &Array1<Complex<f64>>,
-        operator2_y: &Array1<Complex<f64>>,
-        operator2_z: &Array1<Complex<f64>>,
+        op1_x: &Array1<Complex<f64>>,
+        op1_y: &Array1<Complex<f64>>,
+        op1_z: &Array1<Complex<f64>>,
+        op2_x: &Array1<Complex<f64>>,
+        op2_y: &Array1<Complex<f64>>,
+        op2_z: &Array1<Complex<f64>>,
     ) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
@@ -55,8 +55,8 @@ impl Condensate<System3D2C> {
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
             .par_for_each(|(i, j, k), psi1_ijk, psi2_ijk| {
-                *psi1_ijk *= operator1_x[i] * operator1_y[j] * operator1_z[k];
-                *psi2_ijk *= operator2_x[i] * operator2_y[j] * operator2_z[k];
+                *psi1_ijk *= op1_x[i] * op1_y[j] * op1_z[k];
+                *psi2_ijk *= op2_x[i] * op2_y[j] * op2_z[k];
             });
 
         ndifft_inplace_par(psi2, fft_x, 0);
@@ -184,34 +184,25 @@ impl Condensate<System3D2C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        let kinetic_operators = if self.frame.is_none() {
-            let mut operator1_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator1_y = Array1::zeros(self.grid.y.mom.len());
-            let mut operator1_z = Array1::zeros(self.grid.z.mom.len());
-            let mut operator2_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator2_y = Array1::zeros(self.grid.y.mom.len());
-            let mut operator2_z = Array1::zeros(self.grid.z.mom.len());
+        let op = if self.frame.is_none() {
+            let mut op1_x = Array1::zeros(self.grid.x.mom.len());
+            let mut op1_y = Array1::zeros(self.grid.y.mom.len());
+            let mut op1_z = Array1::zeros(self.grid.z.mom.len());
+            let mut op2_x = Array1::zeros(self.grid.x.mom.len());
+            let mut op2_y = Array1::zeros(self.grid.y.mom.len());
+            let mut op2_z = Array1::zeros(self.grid.z.mom.len());
             self.build_kinetic_operator_complex_cpu(
-                (&mut operator1_x, &mut operator1_y, &mut operator1_z),
-                (&mut operator2_x, &mut operator2_y, &mut operator2_z),
+                (&mut op1_x, &mut op1_y, &mut op1_z),
+                (&mut op2_x, &mut op2_y, &mut op2_z),
                 dt,
             );
-
-            Some((
-                operator1_x,
-                operator1_y,
-                operator1_z,
-                operator2_x,
-                operator2_y,
-                operator2_z,
-            ))
+            Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z))
         } else {
             None
         };
 
-        let num_iter = num_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (num_iter & 1) != 0,
-        ));
+        let num_iter = num_iter
+            .saturating_add(usize::from(op.is_none() && (num_iter & 1) != 0));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -226,22 +217,9 @@ impl Condensate<System3D2C> {
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((
-                operator1_x,
-                operator1_y,
-                operator1_z,
-                operator2_x,
-                operator2_y,
-                operator2_z,
-            )) = &kinetic_operators
-            {
+            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) = &op {
                 self.apply_momentum_step_complex_ssf2cpu(
-                    operator1_x,
-                    operator1_y,
-                    operator1_z,
-                    operator2_x,
-                    operator2_y,
-                    operator2_z,
+                    op1_x, op1_y, op1_z, op2_x, op2_y, op2_z,
                 );
             } else if let Some(frame) = &self.frame {
                 let omega = (frame.omega)(midpoint);

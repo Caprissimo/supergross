@@ -59,12 +59,12 @@ impl Condensate<System3D2C> {
 
     fn apply_momentum_step_ssf2gpu(
         &mut self,
-        operator1_x: &CudaSlice<f64>,
-        operator1_y: &CudaSlice<f64>,
-        operator1_z: &CudaSlice<f64>,
-        operator2_x: &CudaSlice<f64>,
-        operator2_y: &CudaSlice<f64>,
-        operator2_z: &CudaSlice<f64>,
+        op1_x: &CudaSlice<f64>,
+        op1_y: &CudaSlice<f64>,
+        op1_z: &CudaSlice<f64>,
+        op2_x: &CudaSlice<f64>,
+        op2_y: &CudaSlice<f64>,
+        op2_z: &CudaSlice<f64>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
@@ -88,12 +88,12 @@ impl Condensate<System3D2C> {
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.c2.psi)
-                .arg(operator1_x)
-                .arg(operator1_y)
-                .arg(operator1_z)
-                .arg(operator2_x)
-                .arg(operator2_y)
-                .arg(operator2_z)
+                .arg(op1_x)
+                .arg(op1_y)
+                .arg(op1_z)
+                .arg(op2_x)
+                .arg(op2_y)
+                .arg(op2_z)
                 .arg(&self.grid.y.size_pow)
                 .arg(&self.grid.z.size_pow)
                 .launch(self.gpu.state.launch_config)?;
@@ -326,59 +326,50 @@ impl Condensate<System3D2C> {
 
         self.normalize_gpu()?;
 
-        let mut kinetic_operators =
+        let mut op =
             if self.frame.is_none() && self.ground_state_constraint.is_none() {
-                let mut operator1_x = self
+                let mut op1_x = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-                let mut operator1_y = self
+                let mut op1_y = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-                let mut operator1_z = self
+                let mut op1_z = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.z.mom.len())?;
-                let mut operator2_x = self
+                let mut op2_x = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-                let mut operator2_y = self
+                let mut op2_y = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-                let mut operator2_z = self
+                let mut op2_z = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.z.mom.len())?;
                 self.build_kinetic_operator_gpu(
-                    (&mut operator1_x, &mut operator1_y, &mut operator1_z),
-                    (&mut operator2_x, &mut operator2_y, &mut operator2_z),
+                    (&mut op1_x, &mut op1_y, &mut op1_z),
+                    (&mut op2_x, &mut op2_y, &mut op2_z),
                     dt,
                 )?;
-
-                Some((
-                    operator1_x,
-                    operator1_y,
-                    operator1_z,
-                    operator2_x,
-                    operator2_y,
-                    operator2_z,
-                ))
+                Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z))
             } else {
                 None
             };
 
-        let max_iter = max_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (max_iter & 1) != 0,
-        ));
+        let max_iter = max_iter
+            .saturating_add(usize::from(op.is_none() && (max_iter & 1) != 0));
 
         let mut omega = (0.0, 0.0, 0.0);
         let mut angular_momentum = (0.0, 0.0, 0.0);
@@ -409,22 +400,9 @@ impl Condensate<System3D2C> {
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            if let Some((
-                operator1_x,
-                operator1_y,
-                operator1_z,
-                operator2_x,
-                operator2_y,
-                operator2_z,
-            )) = &kinetic_operators
-            {
+            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) = &op {
                 self.apply_momentum_step_ssf2gpu(
-                    operator1_x,
-                    operator1_y,
-                    operator1_z,
-                    operator2_x,
-                    operator2_y,
-                    operator2_z,
+                    op1_x, op1_y, op1_z, op2_x, op2_y, op2_z,
                 )?;
             } else {
                 if let Some(frame) = &self.frame {
@@ -456,7 +434,7 @@ impl Condensate<System3D2C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: kinetic_operators.is_some() || cycle_complete,
+                cycle_complete: op.is_some() || cycle_complete,
                 residual: {
                     let omega = self
                         .frame
@@ -470,12 +448,12 @@ impl Condensate<System3D2C> {
                     residual1.max(residual2)
                 },
                 rebuild: if let Some((
-                    operator1_x, operator1_y, operator1_z,
-                    operator2_x, operator2_y, operator2_z,
-                )) = &mut kinetic_operators {
+                    op1_x, op1_y, op1_z,
+                    op2_x, op2_y, op2_z,
+                )) = &mut op {
                     self.build_kinetic_operator_gpu(
-                        (operator1_x, operator1_y, operator1_z),
-                        (operator2_x, operator2_y, operator2_z),
+                        (op1_x, op1_y, op1_z),
+                        (op2_x, op2_y, op2_z),
                         dt,
                     )?;
                 }

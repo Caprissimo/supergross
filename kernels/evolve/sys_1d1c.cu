@@ -22,12 +22,12 @@ extern "C" __global__ void apply_position_step(
 
 extern "C" __global__ void apply_momentum_step(
     double2* psi,
-    const double2* kinetic_operator
+    const double2* op
 ) {
     unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
     double2 value = psi[idx];
-    double2 op = kinetic_operator[idx];
-    psi[idx].x = value.x * op.x - value.y * op.y;
-    psi[idx].y = value.x * op.y + value.y * op.x;
+    double2 op_i = op[idx];
+    psi[idx].x = value.x * op_i.x - value.y * op_i.y;
+    psi[idx].y = value.x * op_i.y + value.y * op_i.x;
 }

@@ -31,7 +31,7 @@ impl Condensate<System1D1C> {
 
     fn apply_momentum_step_complex_ssf2gpu(
         &mut self,
-        operator: &CudaSlice<double2>,
+        op: &CudaSlice<double2>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.evolve_ssf2.as_ref().unwrap();
 
@@ -48,7 +48,7 @@ impl Condensate<System1D1C> {
                 .stream
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(operator)
+                .arg(op)
                 .launch(self.gpu.state.launch_config)?;
         }
 
@@ -72,12 +72,12 @@ impl Condensate<System1D1C> {
 
         self.ensure_evolve_ssf2_kernels()?;
 
-        let mut kinetic_operator = self
+        let mut op = self
             .gpu
             .state
             .stream
             .alloc_zeros::<double2>(self.gpu.grid.x.mom.len())?;
-        let mut operator_velocity = None;
+        let mut op_velocity = None;
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -92,18 +92,14 @@ impl Condensate<System1D1C> {
                 .frame
                 .as_ref()
                 .map_or(0.0, |frame| (frame.velocity)(midpoint));
-            if operator_velocity != Some(velocity) {
-                self.build_kinetic_operator_complex_gpu(
-                    &mut kinetic_operator,
-                    dt,
-                    velocity,
-                )?;
-                operator_velocity = Some(velocity);
+            if op_velocity != Some(velocity) {
+                self.build_kinetic_operator_complex_gpu(&mut op, dt, velocity)?;
+                op_velocity = Some(velocity);
             }
 
             self.apply_position_step_complex_ssf2gpu(0.5 * dt, midpoint)?;
 
-            self.apply_momentum_step_complex_ssf2gpu(&kinetic_operator)?;
+            self.apply_momentum_step_complex_ssf2gpu(&op)?;
 
             self.apply_position_step_complex_ssf2gpu(0.5 * dt, midpoint)?;
 

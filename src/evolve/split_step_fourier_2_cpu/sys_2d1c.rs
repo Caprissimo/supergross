@@ -22,8 +22,8 @@ impl Condensate<System2D1C> {
 
     fn apply_momentum_step_complex_ssf2cpu(
         &mut self,
-        operator_x: &Array1<Complex<f64>>,
-        operator_y: &Array1<Complex<f64>>,
+        op_x: &Array1<Complex<f64>>,
+        op_y: &Array1<Complex<f64>>,
     ) {
         let psi = &mut self.comps.c1.psi;
         let fft_x = &self.grid.x.fft;
@@ -33,7 +33,7 @@ impl Condensate<System2D1C> {
         ndfft_inplace_par(psi, fft_x, 0);
 
         Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
-            *psi_ij *= operator_x[i] * operator_y[j];
+            *psi_ij *= op_x[i] * op_y[j];
         });
 
         ndifft_inplace_par(psi, fft_x, 0);
@@ -97,22 +97,17 @@ impl Condensate<System2D1C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        let kinetic_operators = if self.frame.is_none() {
-            let mut operator_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator_y = Array1::zeros(self.grid.y.mom.len());
-            self.build_kinetic_operator_complex_cpu(
-                (&mut operator_x, &mut operator_y),
-                dt,
-            );
-
-            Some((operator_x, operator_y))
+        let op = if self.frame.is_none() {
+            let mut op_x = Array1::zeros(self.grid.x.mom.len());
+            let mut op_y = Array1::zeros(self.grid.y.mom.len());
+            self.build_kinetic_operator_complex_cpu((&mut op_x, &mut op_y), dt);
+            Some((op_x, op_y))
         } else {
             None
         };
 
-        let num_iter = num_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (num_iter & 1) != 0,
-        ));
+        let num_iter = num_iter
+            .saturating_add(usize::from(op.is_none() && (num_iter & 1) != 0));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -127,10 +122,8 @@ impl Condensate<System2D1C> {
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((operator_x, operator_y)) = &kinetic_operators {
-                self.apply_momentum_step_complex_ssf2cpu(
-                    operator_x, operator_y,
-                );
+            if let Some((op_x, op_y)) = &op {
+                self.apply_momentum_step_complex_ssf2cpu(op_x, op_y);
             } else if let Some(frame) = &self.frame {
                 let omega = (frame.omega)(midpoint);
                 self.apply_rotating_step_complex_ssf2cpu(

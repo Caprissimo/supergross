@@ -13,7 +13,7 @@ use crate::system::System3D1C;
 impl Condensate<System3D1C> {
     pub(crate) fn build_kinetic_operator_gpu(
         &self,
-        operator: (
+        op: (
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
@@ -26,7 +26,7 @@ impl Condensate<System3D1C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
@@ -37,7 +37,7 @@ impl Condensate<System3D1C> {
 
     pub(crate) fn build_kinetic_operator_complex_gpu(
         &self,
-        operator: (
+        op: (
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
@@ -50,7 +50,7 @@ impl Condensate<System3D1C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,

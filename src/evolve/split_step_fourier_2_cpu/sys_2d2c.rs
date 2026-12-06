@@ -31,10 +31,10 @@ impl Condensate<System2D2C> {
 
     fn apply_momentum_step_complex_ssf2cpu(
         &mut self,
-        operator1_x: &Array1<Complex<f64>>,
-        operator1_y: &Array1<Complex<f64>>,
-        operator2_x: &Array1<Complex<f64>>,
-        operator2_y: &Array1<Complex<f64>>,
+        op1_x: &Array1<Complex<f64>>,
+        op1_y: &Array1<Complex<f64>>,
+        op2_x: &Array1<Complex<f64>>,
+        op2_y: &Array1<Complex<f64>>,
     ) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
@@ -49,8 +49,8 @@ impl Condensate<System2D2C> {
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
             .par_for_each(|(i, j), psi1_ij, psi2_ij| {
-                *psi1_ij *= operator1_x[i] * operator1_y[j];
-                *psi2_ij *= operator2_x[i] * operator2_y[j];
+                *psi1_ij *= op1_x[i] * op1_y[j];
+                *psi2_ij *= op2_x[i] * op2_y[j];
             });
 
         ndifft_inplace_par(psi2, fft_x, 0);
@@ -134,25 +134,23 @@ impl Condensate<System2D2C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        let kinetic_operators = if self.frame.is_none() {
-            let mut operator1_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator1_y = Array1::zeros(self.grid.y.mom.len());
-            let mut operator2_x = Array1::zeros(self.grid.x.mom.len());
-            let mut operator2_y = Array1::zeros(self.grid.y.mom.len());
+        let op = if self.frame.is_none() {
+            let mut op1_x = Array1::zeros(self.grid.x.mom.len());
+            let mut op1_y = Array1::zeros(self.grid.y.mom.len());
+            let mut op2_x = Array1::zeros(self.grid.x.mom.len());
+            let mut op2_y = Array1::zeros(self.grid.y.mom.len());
             self.build_kinetic_operator_complex_cpu(
-                (&mut operator1_x, &mut operator1_y),
-                (&mut operator2_x, &mut operator2_y),
+                (&mut op1_x, &mut op1_y),
+                (&mut op2_x, &mut op2_y),
                 dt,
             );
-
-            Some((operator1_x, operator1_y, operator2_x, operator2_y))
+            Some((op1_x, op1_y, op2_x, op2_y))
         } else {
             None
         };
 
-        let num_iter = num_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (num_iter & 1) != 0,
-        ));
+        let num_iter = num_iter
+            .saturating_add(usize::from(op.is_none() && (num_iter & 1) != 0));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -167,14 +165,9 @@ impl Condensate<System2D2C> {
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((operator1_x, operator1_y, operator2_x, operator2_y)) =
-                &kinetic_operators
-            {
+            if let Some((op1_x, op1_y, op2_x, op2_y)) = &op {
                 self.apply_momentum_step_complex_ssf2cpu(
-                    operator1_x,
-                    operator1_y,
-                    operator2_x,
-                    operator2_y,
+                    op1_x, op1_y, op2_x, op2_y,
                 );
             } else if let Some(frame) = &self.frame {
                 let omega = (frame.omega)(midpoint);

@@ -53,8 +53,8 @@ impl Condensate<System1D2C> {
 
     fn apply_momentum_step_ssf2gpu(
         &mut self,
-        operator1: &CudaSlice<f64>,
-        operator2: &CudaSlice<f64>,
+        op1: &CudaSlice<f64>,
+        op2: &CudaSlice<f64>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
@@ -78,8 +78,8 @@ impl Condensate<System1D2C> {
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.c2.psi)
-                .arg(operator1)
-                .arg(operator2)
+                .arg(op1)
+                .arg(op2)
                 .launch(self.gpu.state.launch_config)?;
         }
 
@@ -118,17 +118,17 @@ impl Condensate<System1D2C> {
             self.update_scalar_multiplier(momentum);
         }
 
-        let mut kinetic_operator_c1 = self
+        let mut op1 = self
             .gpu
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        let mut kinetic_operator_c2 = self
+        let mut op2 = self
             .gpu
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        let mut operator_velocity = None;
+        let mut op_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let convergence_enabled = convergence.is_some()
@@ -154,22 +154,16 @@ impl Condensate<System1D2C> {
                 .map(|frame| (frame.velocity)(midpoint))
                 .or_else(|| self.ground_state_effective_velocity())
                 .unwrap_or(0.0);
-            if operator_velocity != Some(velocity) {
+            if op_velocity != Some(velocity) {
                 self.build_kinetic_operator_gpu(
-                    &mut kinetic_operator_c1,
-                    &mut kinetic_operator_c2,
-                    dt,
-                    velocity,
+                    &mut op1, &mut op2, dt, velocity,
                 )?;
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            self.apply_momentum_step_ssf2gpu(
-                &kinetic_operator_c1,
-                &kinetic_operator_c2,
-            )?;
+            self.apply_momentum_step_ssf2gpu(&op1, &op2)?;
 
             self.apply_position_step_ssf2gpu()?;
 
@@ -205,7 +199,7 @@ impl Condensate<System1D2C> {
                         self.residual_gpu(ComponentId::Second, self.imaginary_time, velocity)?;
                     residual1.max(residual2)
                 },
-                rebuild: operator_velocity = None
+                rebuild: op_velocity = None
             );
 
             if convergence_enabled

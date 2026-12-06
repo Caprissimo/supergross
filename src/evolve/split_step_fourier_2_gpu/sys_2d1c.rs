@@ -33,8 +33,8 @@ impl Condensate<System2D1C> {
 
     fn apply_momentum_step_complex_ssf2gpu(
         &mut self,
-        operator_x: &CudaSlice<double2>,
-        operator_y: &CudaSlice<double2>,
+        op_x: &CudaSlice<double2>,
+        op_y: &CudaSlice<double2>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.evolve_ssf2.as_ref().unwrap();
 
@@ -51,8 +51,8 @@ impl Condensate<System2D1C> {
                 .stream
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(operator_x)
-                .arg(operator_y)
+                .arg(op_x)
+                .arg(op_y)
                 .arg(&self.grid.y.size_pow)
                 .launch(self.gpu.state.launch_config)?;
         }
@@ -174,30 +174,28 @@ impl Condensate<System2D1C> {
 
         self.ensure_evolve_ssf2_kernels()?;
 
-        let kinetic_operators = if self.frame.is_none() {
-            let mut operator_x = self
+        let op = if self.frame.is_none() {
+            let mut op_x = self
                 .gpu
                 .state
                 .stream
                 .alloc_zeros::<double2>(self.gpu.grid.x.mom.len())?;
-            let mut operator_y = self
+            let mut op_y = self
                 .gpu
                 .state
                 .stream
                 .alloc_zeros::<double2>(self.gpu.grid.y.mom.len())?;
             self.build_kinetic_operator_complex_gpu(
-                (&mut operator_x, &mut operator_y),
+                (&mut op_x, &mut op_y),
                 dt,
             )?;
-
-            Some((operator_x, operator_y))
+            Some((op_x, op_y))
         } else {
             None
         };
 
-        let num_iter = num_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (num_iter & 1) != 0,
-        ));
+        let num_iter = num_iter
+            .saturating_add(usize::from(op.is_none() && (num_iter & 1) != 0));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -212,10 +210,8 @@ impl Condensate<System2D1C> {
 
             self.apply_position_step_complex_ssf2gpu(0.5 * dt, midpoint)?;
 
-            if let Some((operator_x, operator_y)) = &kinetic_operators {
-                self.apply_momentum_step_complex_ssf2gpu(
-                    operator_x, operator_y,
-                )?;
+            if let Some((op_x, op_y)) = &op {
+                self.apply_momentum_step_complex_ssf2gpu(op_x, op_y)?;
             } else if let Some(frame) = &self.frame {
                 let omega = (frame.omega)(midpoint);
                 self.apply_rotating_step_complex_ssf2gpu(

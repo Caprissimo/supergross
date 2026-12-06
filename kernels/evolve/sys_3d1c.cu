@@ -67,15 +67,15 @@ extern "C" __global__ void apply_momentum_step(
     unsigned int idx_y = (idx >> size_z_pow) & ((1u << size_y_pow) - 1u);
     unsigned int idx_z = idx & ((1u << size_z_pow) - 1u);
 
-    double2 Tx = op_x[idx_x];
-    double2 Ty = op_y[idx_y];
-    double2 Tz = op_z[idx_z];
-    double2 Txy;
-    Txy.x = Tx.x * Ty.x - Tx.y * Ty.y;
-    Txy.y = Tx.x * Ty.y + Tx.y * Ty.x;
+    double2 op_x_i = op_x[idx_x];
+    double2 op_y_i = op_y[idx_y];
+    double2 op_z_i = op_z[idx_z];
+    double2 op_xy;
+    op_xy.x = op_x_i.x * op_y_i.x - op_x_i.y * op_y_i.y;
+    op_xy.y = op_x_i.x * op_y_i.y + op_x_i.y * op_y_i.x;
     double2 op;
-    op.x = Txy.x * Tz.x - Txy.y * Tz.y;
-    op.y = Txy.x * Tz.y + Txy.y * Tz.x;
+    op.x = op_xy.x * op_z_i.x - op_xy.y * op_z_i.y;
+    op.y = op_xy.x * op_z_i.y + op_xy.y * op_z_i.x;
     double2 value = psi[idx];
 
     psi[idx].x = value.x * op.x - value.y * op.y;

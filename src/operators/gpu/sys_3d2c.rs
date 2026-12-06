@@ -14,12 +14,12 @@ use crate::system::System3D2C;
 impl Condensate<System3D2C> {
     pub(crate) fn build_kinetic_operator_gpu(
         &self,
-        operator_c1: (
+        op1: (
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
         ),
-        operator_c2: (
+        op2: (
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
             &mut CudaSlice<f64>,
@@ -32,7 +32,7 @@ impl Condensate<System3D2C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator_c1,
+            op1,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
@@ -46,7 +46,7 @@ impl Condensate<System3D2C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator_c2,
+            op2,
             step,
             self.comps.c2.mass_inv,
             self.grid.grid_size_inv,
@@ -57,12 +57,12 @@ impl Condensate<System3D2C> {
 
     pub(crate) fn build_kinetic_operator_complex_gpu(
         &self,
-        operator_c1: (
+        op1: (
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
         ),
-        operator_c2: (
+        op2: (
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
             &mut CudaSlice<double2>,
@@ -75,7 +75,7 @@ impl Condensate<System3D2C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator_c1,
+            op1,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
@@ -89,7 +89,7 @@ impl Condensate<System3D2C> {
                 &self.gpu.grid.y.mom,
                 &self.gpu.grid.z.mom,
             ),
-            operator_c2,
+            op2,
             step,
             self.comps.c2.mass_inv,
             self.grid.grid_size_inv,

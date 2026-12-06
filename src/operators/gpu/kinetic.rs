@@ -8,7 +8,7 @@ use crate::error::Result;
 
 pub(crate) fn build_kinetic_operator_1d(
     p: &CudaSlice<f64>,
-    operator: &mut CudaSlice<f64>,
+    op: &mut CudaSlice<f64>,
     step: f64,
     mass_inv: f64,
     velocity: f64,
@@ -21,7 +21,7 @@ pub(crate) fn build_kinetic_operator_1d(
         stream
             .launch_builder(kernel)
             .arg(p)
-            .arg(operator)
+            .arg(op)
             .arg(&step)
             .arg(&mass_inv)
             .arg(&velocity)
@@ -34,7 +34,7 @@ pub(crate) fn build_kinetic_operator_1d(
 
 pub(crate) fn build_kinetic_operator_2d(
     p: (&CudaSlice<f64>, &CudaSlice<f64>),
-    operator: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+    op: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
     step: f64,
     mass_inv: f64,
     grid_size_inv: f64,
@@ -43,7 +43,7 @@ pub(crate) fn build_kinetic_operator_2d(
 ) -> Result<()> {
     build_kinetic_operator_1d(
         p.0,
-        operator.0,
+        op.0,
         step,
         mass_inv,
         0.0,
@@ -52,13 +52,13 @@ pub(crate) fn build_kinetic_operator_2d(
         kernel,
     )?;
     build_kinetic_operator_1d(
-        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.1, op.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
 
 pub(crate) fn build_kinetic_operator_3d(
     p: (&CudaSlice<f64>, &CudaSlice<f64>, &CudaSlice<f64>),
-    operator: (
+    op: (
         &mut CudaSlice<f64>,
         &mut CudaSlice<f64>,
         &mut CudaSlice<f64>,
@@ -71,7 +71,7 @@ pub(crate) fn build_kinetic_operator_3d(
 ) -> Result<()> {
     build_kinetic_operator_1d(
         p.0,
-        operator.0,
+        op.0,
         step,
         mass_inv,
         0.0,
@@ -80,16 +80,16 @@ pub(crate) fn build_kinetic_operator_3d(
         kernel,
     )?;
     build_kinetic_operator_1d(
-        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.1, op.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )?;
     build_kinetic_operator_1d(
-        p.2, operator.2, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.2, op.2, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
 
 pub(crate) fn build_kinetic_operator_complex_1d(
     p: &CudaSlice<f64>,
-    operator: &mut CudaSlice<double2>,
+    op: &mut CudaSlice<double2>,
     step: f64,
     mass_inv: f64,
     velocity: f64,
@@ -102,7 +102,7 @@ pub(crate) fn build_kinetic_operator_complex_1d(
         stream
             .launch_builder(kernel)
             .arg(p)
-            .arg(operator)
+            .arg(op)
             .arg(&step)
             .arg(&mass_inv)
             .arg(&velocity)
@@ -115,7 +115,7 @@ pub(crate) fn build_kinetic_operator_complex_1d(
 
 pub(crate) fn build_kinetic_operator_complex_2d(
     p: (&CudaSlice<f64>, &CudaSlice<f64>),
-    operator: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
+    op: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
     step: f64,
     mass_inv: f64,
     grid_size_inv: f64,
@@ -124,7 +124,7 @@ pub(crate) fn build_kinetic_operator_complex_2d(
 ) -> Result<()> {
     build_kinetic_operator_complex_1d(
         p.0,
-        operator.0,
+        op.0,
         step,
         mass_inv,
         0.0,
@@ -133,13 +133,13 @@ pub(crate) fn build_kinetic_operator_complex_2d(
         kernel,
     )?;
     build_kinetic_operator_complex_1d(
-        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.1, op.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }
 
 pub(crate) fn build_kinetic_operator_complex_3d(
     p: (&CudaSlice<f64>, &CudaSlice<f64>, &CudaSlice<f64>),
-    operator: (
+    op: (
         &mut CudaSlice<double2>,
         &mut CudaSlice<double2>,
         &mut CudaSlice<double2>,
@@ -152,7 +152,7 @@ pub(crate) fn build_kinetic_operator_complex_3d(
 ) -> Result<()> {
     build_kinetic_operator_complex_1d(
         p.0,
-        operator.0,
+        op.0,
         step,
         mass_inv,
         0.0,
@@ -161,9 +161,9 @@ pub(crate) fn build_kinetic_operator_complex_3d(
         kernel,
     )?;
     build_kinetic_operator_complex_1d(
-        p.1, operator.1, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.1, op.1, step, mass_inv, 0.0, 1.0, stream, kernel,
     )?;
     build_kinetic_operator_complex_1d(
-        p.2, operator.2, step, mass_inv, 0.0, 1.0, stream, kernel,
+        p.2, op.2, step, mass_inv, 0.0, 1.0, stream, kernel,
     )
 }

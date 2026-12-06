@@ -21,18 +21,18 @@ impl Condensate<System1D1C> {
 
     fn apply_momentum_step_complex_ssf2cpu(
         &mut self,
-        operator: &Array1<Complex<f64>>,
+        op: &Array1<Complex<f64>>,
     ) {
         let psi = &mut self.comps.c1.psi;
         let fft = &self.grid.x.fft;
 
         ndfft_inplace_par(psi, fft, 0);
 
-        Zip::from(psi.view_mut()).and(operator).par_for_each(
-            |psi_i, &operator| {
-                *psi_i *= operator;
-            },
-        );
+        Zip::from(psi.view_mut())
+            .and(op)
+            .par_for_each(|psi_i, &op| {
+                *psi_i *= op;
+            });
 
         ndifft_inplace_par(psi, fft, 0);
     }
@@ -47,8 +47,8 @@ impl Condensate<System1D1C> {
         #[cfg(feature = "cuda")]
         self.gpu.state.dirty_cpu();
 
-        let mut kinetic_operator = Array1::zeros(self.grid.x.mom.len());
-        let mut operator_velocity = None;
+        let mut op = Array1::zeros(self.grid.x.mom.len());
+        let mut op_velocity = None;
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -63,18 +63,14 @@ impl Condensate<System1D1C> {
                 .frame
                 .as_ref()
                 .map_or(0.0, |frame| (frame.velocity)(midpoint));
-            if operator_velocity != Some(velocity) {
-                self.build_kinetic_operator_complex_cpu(
-                    &mut kinetic_operator,
-                    dt,
-                    velocity,
-                );
-                operator_velocity = Some(velocity);
+            if op_velocity != Some(velocity) {
+                self.build_kinetic_operator_complex_cpu(&mut op, dt, velocity);
+                op_velocity = Some(velocity);
             }
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_complex_ssf2cpu(&kinetic_operator);
+            self.apply_momentum_step_complex_ssf2cpu(&op);
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 

@@ -52,8 +52,8 @@ impl Condensate<System2D1C> {
 
     fn apply_momentum_step_ssf2gpu(
         &mut self,
-        operator_x: &CudaSlice<f64>,
-        operator_y: &CudaSlice<f64>,
+        op_x: &CudaSlice<f64>,
+        op_y: &CudaSlice<f64>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
@@ -70,8 +70,8 @@ impl Condensate<System2D1C> {
                 .stream
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(operator_x)
-                .arg(operator_y)
+                .arg(op_x)
+                .arg(op_y)
                 .arg(&self.grid.y.size_pow)
                 .launch(self.gpu.state.launch_config)?;
         }
@@ -196,31 +196,26 @@ impl Condensate<System2D1C> {
 
         self.normalize_gpu()?;
 
-        let mut kinetic_operators =
+        let mut op =
             if self.frame.is_none() && self.ground_state_constraint.is_none() {
-                let mut operator_x = self
+                let mut op_x = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-                let mut operator_y = self
+                let mut op_y = self
                     .gpu
                     .state
                     .stream
                     .alloc_zeros::<f64>(self.gpu.grid.y.mom.len())?;
-                self.build_kinetic_operator_gpu(
-                    (&mut operator_x, &mut operator_y),
-                    dt,
-                )?;
-
-                Some((operator_x, operator_y))
+                self.build_kinetic_operator_gpu((&mut op_x, &mut op_y), dt)?;
+                Some((op_x, op_y))
             } else {
                 None
             };
 
-        let max_iter = max_iter.saturating_add(usize::from(
-            kinetic_operators.is_none() && (max_iter & 1) != 0,
-        ));
+        let max_iter = max_iter
+            .saturating_add(usize::from(op.is_none() && (max_iter & 1) != 0));
 
         let mut omega = 0.0;
         let mut angular_momentum = 0.0;
@@ -252,8 +247,8 @@ impl Condensate<System2D1C> {
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            if let Some((operator_x, operator_y)) = &kinetic_operators {
-                self.apply_momentum_step_ssf2gpu(operator_x, operator_y)?;
+            if let Some((op_x, op_y)) = &op {
+                self.apply_momentum_step_ssf2gpu(op_x, op_y)?;
             } else {
                 if let Some(frame) = &self.frame {
                     omega = (frame.omega)(midpoint);
@@ -286,7 +281,7 @@ impl Condensate<System2D1C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: kinetic_operators.is_some() || cycle_complete,
+                cycle_complete: op.is_some() || cycle_complete,
                 residual: {
                     let omega = self
                         .frame
@@ -295,11 +290,11 @@ impl Condensate<System2D1C> {
                         .or_else(|| self.ground_state_effective_omega());
                     self.residual_gpu(self.imaginary_time, omega)?
                 },
-                rebuild: if let Some((operator_x, operator_y)) =
-                    &mut kinetic_operators
+                rebuild: if let Some((op_x, op_y)) =
+                    &mut op
                 {
                     self.build_kinetic_operator_gpu(
-                        (operator_x, operator_y),
+                        (op_x, op_y),
                         dt,
                     )?;
                 }

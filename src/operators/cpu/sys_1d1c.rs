@@ -10,13 +10,13 @@ use crate::system::System1D1C;
 impl Condensate<System1D1C> {
     pub(crate) fn build_kinetic_operator_cpu(
         &self,
-        operator: &mut Array1<f64>,
+        op: &mut Array1<f64>,
         step: f64,
         velocity: f64,
     ) {
         build_kinetic_operator_1d(
             &self.grid.x.mom,
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             velocity,
@@ -25,13 +25,13 @@ impl Condensate<System1D1C> {
 
     pub(crate) fn build_kinetic_operator_complex_cpu(
         &self,
-        operator: &mut Array1<Complex<f64>>,
+        op: &mut Array1<Complex<f64>>,
         step: f64,
         velocity: f64,
     ) {
         build_kinetic_operator_complex_1d(
             &self.grid.x.mom,
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             velocity,

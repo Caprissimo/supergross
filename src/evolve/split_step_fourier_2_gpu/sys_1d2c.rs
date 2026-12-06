@@ -32,8 +32,8 @@ impl Condensate<System1D2C> {
 
     fn apply_momentum_step_complex_ssf2gpu(
         &mut self,
-        operator1: &CudaSlice<double2>,
-        operator2: &CudaSlice<double2>,
+        op1: &CudaSlice<double2>,
+        op2: &CudaSlice<double2>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.evolve_ssf2.as_ref().unwrap();
 
@@ -57,8 +57,8 @@ impl Condensate<System1D2C> {
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
                 .arg(&mut self.gpu.comps.c2.psi)
-                .arg(operator1)
-                .arg(operator2)
+                .arg(op1)
+                .arg(op2)
                 .launch(self.gpu.state.launch_config)?;
         }
 
@@ -88,17 +88,17 @@ impl Condensate<System1D2C> {
 
         self.ensure_evolve_ssf2_kernels()?;
 
-        let mut operator1 = self
+        let mut op1 = self
             .gpu
             .state
             .stream
             .alloc_zeros::<double2>(self.gpu.grid.x.mom.len())?;
-        let mut operator2 = self
+        let mut op2 = self
             .gpu
             .state
             .stream
             .alloc_zeros::<double2>(self.gpu.grid.x.mom.len())?;
-        let mut operator_velocity = None;
+        let mut op_velocity = None;
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
@@ -113,19 +113,16 @@ impl Condensate<System1D2C> {
                 .frame
                 .as_ref()
                 .map_or(0.0, |frame| (frame.velocity)(midpoint));
-            if operator_velocity != Some(velocity) {
+            if op_velocity != Some(velocity) {
                 self.build_kinetic_operator_complex_gpu(
-                    &mut operator1,
-                    &mut operator2,
-                    dt,
-                    velocity,
+                    &mut op1, &mut op2, dt, velocity,
                 )?;
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.apply_position_step_complex_ssf2gpu(0.5 * dt, midpoint)?;
 
-            self.apply_momentum_step_complex_ssf2gpu(&operator1, &operator2)?;
+            self.apply_momentum_step_complex_ssf2gpu(&op1, &op2)?;
 
             self.apply_position_step_complex_ssf2gpu(0.5 * dt, midpoint)?;
 

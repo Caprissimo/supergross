@@ -15,25 +15,25 @@ impl Condensate<System1D2C> {
     fn build_and_apply_position_step_ssf2cpu(&mut self, step: f64, time: f64) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
-        let operator = &mut self.workspace.cpu1;
+        let op = &mut self.workspace.cpu1;
         let x = &self.grid.x.pos;
         let v_ext1 = &self.comps.c1.v_ext;
         let v_ext2 = &self.comps.c2.v_ext;
         let v_int1 = &self.comps.c1.v_int;
         let v_int2 = &self.comps.c2.v_int;
 
-        Zip::from(psi1).and(psi2).and(operator).and(x).par_for_each(
-            |psi1_i, psi2_i, operator_i, &x_i| {
+        Zip::from(psi1).and(psi2).and(op).and(x).par_for_each(
+            |psi1_i, psi2_i, op_i, &x_i| {
                 let n1 = psi1_i.norm_sqr();
                 let n2 = psi2_i.norm_sqr();
 
                 let v1 = v_ext1(x_i, time) + v_int1((n1, n2), time);
                 let v2 = v_ext2(x_i, time) + v_int2((n1, n2), time);
 
-                operator_i.re = (-step * v1).exp();
-                operator_i.im = (-step * v2).exp();
-                *psi1_i *= operator_i.re;
-                *psi2_i *= operator_i.im;
+                op_i.re = (-step * v1).exp();
+                op_i.im = (-step * v2).exp();
+                *psi1_i *= op_i.re;
+                *psi2_i *= op_i.im;
             },
         );
     }
@@ -48,8 +48,8 @@ impl Condensate<System1D2C> {
 
     fn apply_momentum_step_ssf2cpu(
         &mut self,
-        operator1: &Array1<f64>,
-        operator2: &Array1<f64>,
+        op1: &Array1<f64>,
+        op2: &Array1<f64>,
     ) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
@@ -60,11 +60,11 @@ impl Condensate<System1D2C> {
 
         Zip::from(psi1.view_mut())
             .and(psi2.view_mut())
-            .and(operator1)
-            .and(operator2)
-            .par_for_each(|psi1_i, psi2_i, &operator1, &operator2| {
-                *psi1_i *= operator1;
-                *psi2_i *= operator2;
+            .and(op1)
+            .and(op2)
+            .par_for_each(|psi1_i, psi2_i, &op1, &op2| {
+                *psi1_i *= op1;
+                *psi2_i *= op2;
             });
 
         ndifft_inplace_par(psi2, fft, 0);
@@ -90,9 +90,9 @@ impl Condensate<System1D2C> {
             self.update_scalar_multiplier(momentum);
         }
 
-        let mut kinetic_operator_c1 = Array1::zeros(self.grid.x.mom.len());
-        let mut kinetic_operator_c2 = Array1::zeros(self.grid.x.mom.len());
-        let mut operator_velocity = None;
+        let mut op1 = Array1::zeros(self.grid.x.mom.len());
+        let mut op2 = Array1::zeros(self.grid.x.mom.len());
+        let mut op_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let convergence_enabled = convergence.is_some()
@@ -118,22 +118,16 @@ impl Condensate<System1D2C> {
                 .map(|frame| (frame.velocity)(midpoint))
                 .or_else(|| self.ground_state_effective_velocity())
                 .unwrap_or(0.0);
-            if operator_velocity != Some(velocity) {
+            if op_velocity != Some(velocity) {
                 self.build_kinetic_operator_cpu(
-                    &mut kinetic_operator_c1,
-                    &mut kinetic_operator_c2,
-                    dt,
-                    velocity,
+                    &mut op1, &mut op2, dt, velocity,
                 );
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            self.apply_momentum_step_ssf2cpu(
-                &kinetic_operator_c1,
-                &kinetic_operator_c2,
-            );
+            self.apply_momentum_step_ssf2cpu(&op1, &op2);
 
             self.apply_position_step_ssf2cpu();
 
@@ -167,7 +161,7 @@ impl Condensate<System1D2C> {
                         self.residual_cpu(ComponentId::Second, self.imaginary_time, velocity);
                     residual1.max(residual2)
                 },
-                rebuild: operator_velocity = None
+                rebuild: op_velocity = None
             );
 
             if convergence_enabled

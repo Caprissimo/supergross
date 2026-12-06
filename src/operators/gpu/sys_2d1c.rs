@@ -11,12 +11,12 @@ use crate::system::System2D1C;
 impl Condensate<System2D1C> {
     pub(crate) fn build_kinetic_operator_gpu(
         &self,
-        operator: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+        op: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
         step: f64,
     ) -> Result<()> {
         build_kinetic_operator_2d(
             (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,
@@ -27,12 +27,12 @@ impl Condensate<System2D1C> {
 
     pub(crate) fn build_kinetic_operator_complex_gpu(
         &self,
-        operator: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
+        op: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
         step: f64,
     ) -> Result<()> {
         build_kinetic_operator_complex_2d(
             (&self.gpu.grid.x.mom, &self.gpu.grid.y.mom),
-            operator,
+            op,
             step,
             self.comps.c1.mass_inv,
             self.grid.grid_size_inv,

@@ -50,7 +50,7 @@ impl Condensate<System1D1C> {
 
     fn apply_momentum_step_ssf2gpu(
         &mut self,
-        operator: &CudaSlice<f64>,
+        op: &CudaSlice<f64>,
     ) -> Result<()> {
         let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
@@ -67,7 +67,7 @@ impl Condensate<System1D1C> {
                 .stream
                 .launch_builder(&kernels.apply_momentum_step)
                 .arg(&mut self.gpu.comps.c1.psi)
-                .arg(operator)
+                .arg(op)
                 .launch(self.gpu.state.launch_config)?;
         }
 
@@ -100,12 +100,12 @@ impl Condensate<System1D1C> {
             self.update_scalar_multiplier(momentum);
         }
 
-        let mut kinetic_operator = self
+        let mut op = self
             .gpu
             .state
             .stream
             .alloc_zeros::<f64>(self.gpu.grid.x.mom.len())?;
-        let mut operator_velocity = None;
+        let mut op_velocity = None;
 
         let mut residual_controller = convergence.map(ResidualController::new);
         let convergence_enabled = convergence.is_some()
@@ -131,19 +131,15 @@ impl Condensate<System1D1C> {
                 .map(|frame| (frame.velocity)(midpoint))
                 .or_else(|| self.ground_state_effective_velocity())
                 .unwrap_or(0.0);
-            if operator_velocity != Some(velocity) {
-                self.build_kinetic_operator_gpu(
-                    &mut kinetic_operator,
-                    dt,
-                    velocity,
-                )?;
+            if op_velocity != Some(velocity) {
+                self.build_kinetic_operator_gpu(&mut op, dt, velocity)?;
 
-                operator_velocity = Some(velocity);
+                op_velocity = Some(velocity);
             }
 
             self.build_and_apply_position_step_ssf2gpu(0.5 * dt, midpoint)?;
 
-            self.apply_momentum_step_ssf2gpu(&kinetic_operator)?;
+            self.apply_momentum_step_ssf2gpu(&op)?;
 
             self.apply_position_step_ssf2gpu()?;
 
@@ -175,7 +171,7 @@ impl Condensate<System1D1C> {
                         .unwrap_or(0.0);
                     self.residual_gpu(self.imaginary_time, velocity)?
                 },
-                rebuild: operator_velocity = None
+                rebuild: op_velocity = None
             );
 
             if convergence_enabled
