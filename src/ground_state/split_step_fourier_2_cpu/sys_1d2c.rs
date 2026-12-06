@@ -106,7 +106,7 @@ impl Condensate<System1D2C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
         }
 
@@ -142,7 +142,7 @@ impl Condensate<System1D2C> {
             });
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
 
             let residual_satisfied = residual_satisfied!(
@@ -156,9 +156,9 @@ impl Condensate<System1D2C> {
                         .or_else(|| self.ground_state_effective_velocity())
                         .unwrap_or(0.0);
                     let residual1 =
-                        self.residual_cpu(ComponentId::First, self.imaginary_time, velocity);
+                        self.residual_cpu(ComponentId::First, self.imaginary_time, velocity)?;
                     let residual2 =
-                        self.residual_cpu(ComponentId::Second, self.imaginary_time, velocity);
+                        self.residual_cpu(ComponentId::Second, self.imaginary_time, velocity)?;
                     residual1.max(residual2)
                 },
                 rebuild: op_velocity = None

@@ -1,10 +1,11 @@
 use ndarray::Zip;
 
 use super::super::{ComponentObservables1D, Observables1D2C};
-use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::one_dimension::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::numerics::{component_norm_sqr_cpu, integrate_map, integrate_map2};
 use crate::system::System1D2C;
 
@@ -69,7 +70,10 @@ fn component_observables(
 }
 
 impl Condensate<System1D2C> {
-    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables1D2C {
+    pub(crate) fn observables_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Observables1D2C> {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
@@ -77,14 +81,16 @@ impl Condensate<System1D2C> {
             self.frame.as_ref().map(|frame| (frame.velocity)(time));
         let velocity = frame_velocity.unwrap_or(0.0);
         let constraint_velocity = self.ground_state_effective_velocity();
-        let residual1 = self.residual_cpu(ComponentId::First, time, velocity);
-        let residual2 = self.residual_cpu(ComponentId::Second, time, velocity);
+        let residual1 =
+            self.residual_cpu(ComponentId::First, time, velocity)?;
+        let residual2 =
+            self.residual_cpu(ComponentId::Second, time, velocity)?;
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
-            self.residual_constraint_cpu(ComponentId::First, time),
+            self.residual_constraint_cpu(ComponentId::First, time)?,
             velocity,
             constraint_velocity,
         );
@@ -93,7 +99,7 @@ impl Condensate<System1D2C> {
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
-            self.residual_constraint_cpu(ComponentId::Second, time),
+            self.residual_constraint_cpu(ComponentId::Second, time)?,
             velocity,
             constraint_velocity,
         );
@@ -103,7 +109,7 @@ impl Condensate<System1D2C> {
             + component1.trap_energy
             + component2.trap_energy
             + position.interaction_energy;
-        Observables1D2C {
+        Ok(Observables1D2C {
             total_energy,
             total_energy_moving: frame_velocity.map(|v| {
                 total_energy
@@ -113,7 +119,7 @@ impl Condensate<System1D2C> {
             interaction_energy: position.interaction_energy,
             component1,
             component2,
-        }
+        })
     }
 
     pub(crate) fn kinetic_energy_cpu(&mut self, component: ComponentId) -> f64 {
@@ -266,23 +272,24 @@ impl Condensate<System1D2C> {
         component: ComponentId,
         time: f64,
         velocity: f64,
-    ) -> f64 {
+    ) -> Result<f64> {
         self.apply_gp_operator_cpu(component, time, velocity);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
         let h_psi = &mut self.workspace.cpu1;
-        compute_residual(psi, h_psi, self.grid.x.spacing)
+        compute_residual_cpu(psi, h_psi, self.grid.x.spacing)
     }
 
     pub(crate) fn residual_constraint_cpu(
         &mut self,
         component: ComponentId,
         time: f64,
-    ) -> Option<f64> {
+    ) -> Result<Option<f64>> {
         self.ground_state_effective_velocity()
             .map(|velocity| self.residual_cpu(component, time, velocity))
+            .transpose()
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

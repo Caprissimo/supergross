@@ -1,9 +1,10 @@
 use ndarray::Zip;
 
 use super::super::Observables2D1C;
-use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::two_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 use crate::system::System2D1C;
 
@@ -15,7 +16,10 @@ struct PositionQuantities {
 }
 
 impl Condensate<System2D1C> {
-    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables2D1C {
+    pub(crate) fn observables_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Observables2D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let kinetic_energy =
@@ -41,10 +45,10 @@ impl Condensate<System2D1C> {
             rotation.map(|rotation| total_energy - rotation * position_norm);
         let momentum_norm = momentum.norm_sqr;
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
-        let residual = self.residual_cpu(time, omega);
-        let residual_constraint = self.residual_constraint_cpu(time);
+        let residual = self.residual_cpu(time, omega)?;
+        let residual_constraint = self.residual_constraint_cpu(time)?;
 
-        Observables2D1C {
+        Ok(Observables2D1C {
             kinetic_energy,
             trap_energy: position.component_energy.trap,
             interaction_energy: position.interaction_energy,
@@ -75,7 +79,7 @@ impl Condensate<System2D1C> {
             norm_sqr: position_norm,
             residual,
             residual_constraint,
-        }
+        })
     }
 
     pub(crate) fn kinetic_energy_cpu(&mut self) -> f64 {
@@ -221,15 +225,19 @@ impl Condensate<System2D1C> {
         &mut self,
         time: f64,
         omega: Option<f64>,
-    ) -> f64 {
+    ) -> Result<f64> {
         self.apply_gp_operator_cpu(time, omega);
         let h_psi = &mut self.workspace.cpu1;
-        compute_residual(&self.comps.c1.psi, h_psi, self.grid.dxdy)
+        compute_residual_cpu(&self.comps.c1.psi, h_psi, self.grid.dxdy)
     }
 
-    pub(crate) fn residual_constraint_cpu(&mut self, time: f64) -> Option<f64> {
+    pub(crate) fn residual_constraint_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
         self.ground_state_effective_omega()
             .map(|omega| self.residual_cpu(time, Some(omega)))
+            .transpose()
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

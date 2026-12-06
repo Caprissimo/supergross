@@ -1,9 +1,10 @@
 use ndarray::Zip;
 
 use super::super::Observables1D1C;
-use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::one_dimension::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 use crate::system::System1D1C;
 
@@ -15,7 +16,10 @@ struct PositionQuantities {
 }
 
 impl Condensate<System1D1C> {
-    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables1D1C {
+    pub(crate) fn observables_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Observables1D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
         let kinetic_energy =
@@ -34,10 +38,10 @@ impl Condensate<System1D1C> {
                 (chemical_potential_integral - v * momentum.momentum_integral)
                     / position.moments.norm_sqr
             });
-        let residual = self.residual_cpu(time, velocity.unwrap_or(0.0));
-        let residual_constraint = self.residual_constraint_cpu(time);
+        let residual = self.residual_cpu(time, velocity.unwrap_or(0.0))?;
+        let residual_constraint = self.residual_constraint_cpu(time)?;
 
-        Observables1D1C {
+        Ok(Observables1D1C {
             kinetic_energy,
             trap_energy: position.component_energy.trap,
             interaction_energy: position.interaction_energy,
@@ -54,7 +58,7 @@ impl Condensate<System1D1C> {
             norm_sqr: position.moments.norm_sqr,
             residual,
             residual_constraint,
-        }
+        })
     }
 
     pub(crate) fn kinetic_energy_cpu(&mut self) -> f64 {
@@ -150,15 +154,23 @@ impl Condensate<System1D1C> {
         component_norm_sqr_cpu(&self.comps.c1.psi, self.grid.x.spacing)
     }
 
-    pub(crate) fn residual_cpu(&mut self, time: f64, velocity: f64) -> f64 {
+    pub(crate) fn residual_cpu(
+        &mut self,
+        time: f64,
+        velocity: f64,
+    ) -> Result<f64> {
         self.apply_gp_operator_cpu(time, velocity);
         let h_psi = &mut self.workspace.cpu1;
-        compute_residual(&self.comps.c1.psi, h_psi, self.grid.x.spacing)
+        compute_residual_cpu(&self.comps.c1.psi, h_psi, self.grid.x.spacing)
     }
 
-    pub(crate) fn residual_constraint_cpu(&mut self, time: f64) -> Option<f64> {
+    pub(crate) fn residual_constraint_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
         self.ground_state_effective_velocity()
             .map(|velocity| self.residual_cpu(time, velocity))
+            .transpose()
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

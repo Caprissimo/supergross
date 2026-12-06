@@ -112,7 +112,7 @@ impl Condensate<System2D1C> {
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run();
             self.monitor_evolve(0, num_iter, |condensate| {
-                Ok(condensate.observables_cpu(condensate.real_time))
+                condensate.observables_cpu(condensate.real_time)
             })?;
         }
 
@@ -138,7 +138,7 @@ impl Condensate<System2D1C> {
             self.real_time += dt;
 
             self.monitor_evolve(iter, num_iter, |condensate| {
-                Ok(condensate.observables_cpu(condensate.real_time))
+                condensate.observables_cpu(condensate.real_time)
             })?;
         }
 

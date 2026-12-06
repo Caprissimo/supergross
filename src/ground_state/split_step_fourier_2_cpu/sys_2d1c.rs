@@ -146,7 +146,7 @@ impl Condensate<System2D1C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
         }
 
@@ -175,7 +175,7 @@ impl Condensate<System2D1C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
 
             if self.ground_state_constraint.is_some() && cycle_complete {
@@ -197,7 +197,7 @@ impl Condensate<System2D1C> {
                         .as_ref()
                         .map(|frame| (frame.omega)(self.imaginary_time))
                         .or_else(|| self.ground_state_effective_omega());
-                    self.residual_cpu(self.imaginary_time, omega)
+                    self.residual_cpu(self.imaginary_time, omega)?
                 },
                 rebuild: if let Some((op_x, op_y)) =
                     &mut op

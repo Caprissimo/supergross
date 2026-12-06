@@ -1,6 +1,7 @@
 use ndarray::{Array, Dimension, NdIndex, Zip};
 use num_complex::Complex;
 
+use crate::error::{Result, SuperGrossError};
 use crate::numerics::{component_norm_sqr_cpu, integrate_map};
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -31,11 +32,11 @@ impl ComponentPositionEnergy {
     }
 }
 
-pub(super) fn compute_residual<D>(
+pub(super) fn compute_residual_cpu<D>(
     psi: &Array<Complex<f64>, D>,
     h_psi: &mut Array<Complex<f64>, D>,
     measure: f64,
-) -> f64
+) -> Result<f64>
 where
     D: Dimension + Copy,
     D::Pattern: NdIndex<D> + Send,
@@ -54,9 +55,23 @@ where
         });
 
     let residual_norm_sqr = component_norm_sqr_cpu(h_psi, measure);
-    if h_psi_norm_sqr == 0.0 {
+    let residual = if h_psi_norm_sqr == 0.0 {
         0.0
     } else {
         (residual_norm_sqr / h_psi_norm_sqr).sqrt()
+    };
+
+    if !psi_norm_sqr.is_finite()
+        || psi_norm_sqr <= 0.0
+        || !chemical_potential.is_finite()
+        || !h_psi_norm_sqr.is_finite()
+        || !residual_norm_sqr.is_finite()
+        || !residual.is_finite()
+    {
+        return Err(SuperGrossError::ResidualComputationFailed {
+            reason: "computed residual quantities have invalid values",
+        });
     }
+
+    Ok(residual)
 }

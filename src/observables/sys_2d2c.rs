@@ -264,7 +264,7 @@ impl Condensate<System2D2C> {
         if self.use_gpu_for_observables()? {
             return self.observables_gpu(time);
         }
-        Ok(self.observables_cpu(time))
+        self.observables_cpu(time)
     }
 
     /// Returns the selected component's kinetic energy defined by
@@ -453,7 +453,7 @@ impl Condensate<System2D2C> {
         if self.use_gpu_for_observables()? {
             return self.residual_gpu(component, time, omega);
         }
-        Ok(self.residual_cpu(component, time, omega))
+        self.residual_cpu(component, time, omega)
     }
 
     /// Returns the selected component's constrained relative residual defined
@@ -467,6 +467,6 @@ impl Condensate<System2D2C> {
         if self.use_gpu_for_observables()? {
             return self.residual_constraint_gpu(component, time);
         }
-        Ok(self.residual_constraint_cpu(component, time))
+        self.residual_constraint_cpu(component, time)
     }
 }

@@ -1,7 +1,7 @@
 use ndarray::Zip;
 
 use super::super::Observables3D1C;
-use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -54,11 +54,13 @@ impl Condensate<System3D1C> {
         });
         let total_energy_rotating =
             rotation.map(|rotation| total_energy - rotation * position_norm);
-        let residual = self.residual_with_dipolar_potential_cpu(time, omega);
-        let residual_constraint =
-            self.ground_state_effective_omega().map(|omega| {
+        let residual = self.residual_with_dipolar_potential_cpu(time, omega)?;
+        let residual_constraint = self
+            .ground_state_effective_omega()
+            .map(|omega| {
                 self.residual_with_dipolar_potential_cpu(time, Some(omega))
-            });
+            })
+            .transpose()?;
 
         Ok(Observables3D1C {
             kinetic_energy,
@@ -302,7 +304,7 @@ impl Condensate<System3D1C> {
         omega: Option<(f64, f64, f64)>,
     ) -> Result<f64> {
         self.update_dipolar_potential_cpu(time)?;
-        Ok(self.residual_with_dipolar_potential_cpu(time, omega))
+        self.residual_with_dipolar_potential_cpu(time, omega)
     }
 
     pub(crate) fn residual_constraint_cpu(
@@ -318,9 +320,9 @@ impl Condensate<System3D1C> {
         &mut self,
         time: f64,
         omega: Option<(f64, f64, f64)>,
-    ) -> f64 {
+    ) -> Result<f64> {
         self.apply_gp_operator_cpu(time, omega);
-        compute_residual(
+        compute_residual_cpu(
             &self.comps.c1.psi,
             &mut self.workspace.cpu1,
             self.grid.dxdydz,

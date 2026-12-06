@@ -193,7 +193,7 @@ impl Condensate<System2D2C> {
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
             monitor.start_run();
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
         }
 
@@ -222,7 +222,7 @@ impl Condensate<System2D2C> {
             self.imaginary_time += dt;
 
             self.monitor_ground_state(iter, max_iter, dt, |condensate| {
-                Ok(condensate.observables_cpu(condensate.imaginary_time))
+                condensate.observables_cpu(condensate.imaginary_time)
             })?;
 
             if self.ground_state_constraint.is_some() && cycle_complete {
@@ -246,12 +246,12 @@ impl Condensate<System2D2C> {
                         ComponentId::First,
                         self.imaginary_time,
                         omega,
-                    );
+                    )?;
                     let residual2 = self.residual_cpu(
                         ComponentId::Second,
                         self.imaginary_time,
                         omega,
-                    );
+                    )?;
                     residual1.max(residual2)
                 },
                 rebuild: if let Some((

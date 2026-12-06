@@ -1,10 +1,11 @@
 use ndarray::Zip;
 
 use super::super::{ComponentObservables3D, Observables3D2C};
-use super::helpers::{ComponentPositionEnergy, compute_residual};
+use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
+use crate::error::Result;
 use crate::numerics::{component_norm_sqr_cpu, integrate_map, integrate_map2};
 use crate::system::System3D2C;
 
@@ -100,20 +101,23 @@ fn component_observables(
 }
 
 impl Condensate<System3D2C> {
-    pub(crate) fn observables_cpu(&mut self, time: f64) -> Observables3D2C {
+    pub(crate) fn observables_cpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Observables3D2C> {
         let position = self.position_quantities(time);
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let constraint_omega = self.ground_state_effective_omega();
-        let residual1 = self.residual_cpu(ComponentId::First, time, omega);
-        let residual2 = self.residual_cpu(ComponentId::Second, time, omega);
+        let residual1 = self.residual_cpu(ComponentId::First, time, omega)?;
+        let residual2 = self.residual_cpu(ComponentId::Second, time, omega)?;
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
-            self.residual_constraint_cpu(ComponentId::First, time),
+            self.residual_constraint_cpu(ComponentId::First, time)?,
             self.angular_momentum_axes_with_norm_cpu(
                 ComponentId::First,
                 position.component1.moments.norm_sqr,
@@ -126,7 +130,7 @@ impl Condensate<System3D2C> {
             momentum2,
             self.comps.c2.mass_inv,
             residual2,
-            self.residual_constraint_cpu(ComponentId::Second, time),
+            self.residual_constraint_cpu(ComponentId::Second, time)?,
             self.angular_momentum_axes_with_norm_cpu(
                 ComponentId::Second,
                 position.component2.moments.norm_sqr,
@@ -140,7 +144,7 @@ impl Condensate<System3D2C> {
             + component1.trap_energy
             + component2.trap_energy
             + position.interaction_energy;
-        Observables3D2C {
+        Ok(Observables3D2C {
             total_energy,
             total_energy_rotating: omega.map(|omega| {
                 total_energy
@@ -156,7 +160,7 @@ impl Condensate<System3D2C> {
             interaction_energy: position.interaction_energy,
             component1,
             component2,
-        }
+        })
     }
 
     pub(crate) fn kinetic_energy_cpu(&mut self, component: ComponentId) -> f64 {
@@ -408,23 +412,24 @@ impl Condensate<System3D2C> {
         component: ComponentId,
         time: f64,
         omega: Option<(f64, f64, f64)>,
-    ) -> f64 {
+    ) -> Result<f64> {
         self.apply_gp_operator_cpu(component, time, omega);
         let psi = match component {
             ComponentId::First => &self.comps.c1.psi,
             ComponentId::Second => &self.comps.c2.psi,
         };
         let h_psi = &mut self.workspace.cpu1;
-        compute_residual(psi, h_psi, self.grid.dxdydz)
+        compute_residual_cpu(psi, h_psi, self.grid.dxdydz)
     }
 
     pub(crate) fn residual_constraint_cpu(
         &mut self,
         component: ComponentId,
         time: f64,
-    ) -> Option<f64> {
+    ) -> Result<Option<f64>> {
         self.ground_state_effective_omega()
             .map(|omega| self.residual_cpu(component, time, Some(omega)))
+            .transpose()
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
