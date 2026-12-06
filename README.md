@@ -53,6 +53,10 @@ GPU methods utilizing CUDA. The `plot` feature enables plotting.
   Run with
   `cargo run --release --example mf_1d1c`.
 
+## Acknowledgements
+
+Acknowledgements are appreciated but not required.
+
 ## Warranty and numerical results
 
 SuperGross is provided under GPL-3.0-or-later without warranty, to the extent
