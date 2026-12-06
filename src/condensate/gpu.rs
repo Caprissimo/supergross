@@ -87,6 +87,11 @@ impl StateGpu {
         Err(SuperGrossError::NormalizationFailed { reason })
     }
 
+    pub(crate) fn clear_normalization_error_gpu(&mut self) -> Result<()> {
+        self.stream.memset_zeros(&mut self.normalization_error)?;
+        Ok(())
+    }
+
     pub(crate) fn launch_config(grid_size: u32) -> LaunchConfig {
         let threads = DEFAULT_BLOCK_SIZE.min(grid_size);
         LaunchConfig {

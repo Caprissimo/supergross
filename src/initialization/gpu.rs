@@ -39,6 +39,7 @@ where
             }
             self.gpu.state.dirty_cpu();
         }
+        self.gpu.state.clear_normalization_error_gpu()?;
 
         Ok(use_gpu)
     }
