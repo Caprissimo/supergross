@@ -1,4 +1,5 @@
-Creates a closure that can be used by both CPU and CUDA implementations.
+Used to transform a Rust closure into functions that can be used by both CPU and
+CUDA implementations.
 
 When the `cuda` feature is enabled, setters for traps, local interactions, and
 order parameter initialization need a CUDA expression as well as a Rust closure,
@@ -12,6 +13,10 @@ captures, `+`, `-`, `*`, `/`, `sin`, `cos`, `exp`, `ln`, `sqrt`, `abs`, `powf`,
 immutable `let` bindings, and `Complex::new` for complex results. Captured
 values used by the expression must be `f64`. These syntax restrictions also
 apply without `cuda`.
+
+When using CUDA, closure argument names become parameter names in generated CUDA
+code. Avoid keywords such as `class`, `template`, and `typename`, and names that
+conflict with CUDA functions used in the expression.
 
 # Example
 
