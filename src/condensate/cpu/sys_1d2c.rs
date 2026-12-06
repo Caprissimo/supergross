@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::grid::Grid1D;
 use crate::numerics::normalize_component_cpu;
 use crate::system::{Interaction2C, System1D2C, Trap1D};
-use crate::validation::{axis_point_count, positive_finite};
+use crate::validation::{axis_point_count, grid_point_count, positive_finite};
 use crate::workspace::Workspace1D2C;
 
 /// Parameters used to construct a [`Condensate1D2C`](crate::Condensate1D2C).
@@ -55,6 +55,7 @@ impl Condensate<System1D2C> {
     /// fails.
     pub fn new(config: CondensateConfig1D2C) -> Result<Self> {
         let size_x = axis_point_count("size_x_pow", config.grid_points_log2)?;
+        grid_point_count(&[size_x])?;
         positive_finite("lx", config.length)?;
         let (normalization1, normalization2) = config.normalization;
         positive_finite("normalization1", normalization1)?;

@@ -1,3 +1,5 @@
+use num_complex::Complex;
+
 use crate::error::{Result, SuperGrossError};
 
 pub(crate) fn axis_point_count(
@@ -18,6 +20,33 @@ pub(crate) fn axis_point_count(
     }
 
     Ok(1usize << exponent)
+}
+
+pub(crate) fn grid_point_count(sizes: &[usize]) -> Result<usize> {
+    let count = sizes
+        .iter()
+        .try_fold(1usize, |count, &size| count.checked_mul(size))
+        .ok_or(SuperGrossError::InvalidArgument {
+            name: "grid_points_log2",
+            reason: "total grid point count overflows usize",
+        })?;
+
+    if count > isize::MAX as usize / size_of::<Complex<f64>>() {
+        return Err(SuperGrossError::InvalidArgument {
+            name: "grid_points_log2",
+            reason: "grid array byte size exceeds the platform limit",
+        });
+    }
+
+    #[cfg(feature = "cuda")]
+    if count > u32::MAX as usize {
+        return Err(SuperGrossError::InvalidArgument {
+            name: "grid_points_log2",
+            reason: "total grid point count exceeds the CUDA indexing limit",
+        });
+    }
+
+    Ok(count)
 }
 
 pub(crate) fn positive_finite(name: &'static str, value: f64) -> Result<()> {

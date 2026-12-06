@@ -11,7 +11,7 @@ use crate::error::Result;
 use crate::grid::Grid3D;
 use crate::numerics::normalize_component_cpu;
 use crate::system::{Interaction1C, System3D1C, Trap3D};
-use crate::validation::{axis_point_count, positive_finite};
+use crate::validation::{axis_point_count, grid_point_count, positive_finite};
 use crate::workspace::Workspace3D1C;
 
 /// Parameters used to construct a [`Condensate3D1C`](crate::Condensate3D1C).
@@ -53,6 +53,7 @@ impl Condensate<System3D1C> {
         let size_x = axis_point_count("size_x_pow", size_x_pow)?;
         let size_y = axis_point_count("size_y_pow", size_y_pow)?;
         let size_z = axis_point_count("size_z_pow", size_z_pow)?;
+        grid_point_count(&[size_x, size_y, size_z])?;
         let (lx, ly, lz) = config.lengths;
         positive_finite("lx", lx)?;
         positive_finite("ly", ly)?;
