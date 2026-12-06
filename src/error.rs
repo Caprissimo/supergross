@@ -45,6 +45,9 @@ pub enum SuperGrossError {
         /// Reason the argument is invalid.
         reason: &'static str,
     },
+    #[error("I/O error: {0}")]
+    /// A file operation or order-parameter decoding failed.
+    Io(#[from] std::io::Error),
     #[cfg(feature = "plot")]
     #[error("no monitor records are available")]
     /// A record plot was requested without monitor records.

@@ -33,7 +33,7 @@
 //! })?;
 //! condensate.set_trap(closure!(|x, _t| 0.5 * x * x));
 //! let g = 100.0;
-//! condensate.set_interaction_gp(closure!(move |n, _t| g * n)); // Mean-field interaction term
+//! condensate.set_interaction_gp(closure!(move |n, _t| g * n));
 //! condensate.set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
 //! condensate.set_ground_state_method(GroundStateMethod::SplitStepFourier2Cpu {
 //!     dt: 1.0e-2,
@@ -41,7 +41,7 @@
 //!     convergence: None,
 //! })?;
 //! condensate.ground_state()?;
-//! println!("{}", condensate.observables(0.0)?); // Print physical observables such as the energy
+//! println!("{}", condensate.observables(0.0)?);
 //! # Ok(())
 //! # }
 //! ```
@@ -63,6 +63,7 @@ mod frame;
 mod grid;
 mod ground_state;
 mod initialization;
+mod io;
 #[cfg(feature = "cuda")]
 mod kernels;
 mod monitor;

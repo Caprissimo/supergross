@@ -43,9 +43,10 @@ impl Condensate<System1D1C> {
         num_iter: usize,
     ) -> Result<()> {
         #[cfg(feature = "cuda")]
-        self.sync_cpu()?;
-        #[cfg(feature = "cuda")]
-        self.gpu.state.dirty_cpu();
+        {
+            self.sync_cpu()?;
+            self.gpu.state.dirty_cpu();
+        }
 
         let mut op = Array1::zeros(self.grid.x.mom.len());
         let mut op_velocity = None;

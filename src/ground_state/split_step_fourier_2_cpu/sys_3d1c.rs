@@ -158,9 +158,10 @@ impl Condensate<System3D1C> {
         convergence: Option<AdaptiveResidualConvergence>,
     ) -> Result<ConvergenceStatus> {
         #[cfg(feature = "cuda")]
-        self.sync_cpu()?;
-        #[cfg(feature = "cuda")]
-        self.gpu.state.dirty_cpu();
+        {
+            self.sync_cpu()?;
+            self.gpu.state.dirty_cpu();
+        }
 
         self.normalize_cpu()?;
 

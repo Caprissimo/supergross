@@ -2,4 +2,7 @@
 /supergross-macros/target/
 *.vim
 *.png
+*.txt
+*.bin
+!src/plot/fonts/OFL.txt
 tags
