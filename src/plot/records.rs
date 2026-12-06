@@ -147,7 +147,7 @@ fn plot_records<I, O>(
         points,
     };
 
-    plot_curve(path, [panel], style::CURVE_RECORD_LAYOUT_SCALE)
+    plot_curve(path, [[panel]], style::CURVE_RECORD_LAYOUT_SCALE)
 }
 
 fn record_axis(
@@ -201,6 +201,7 @@ fn record_axis(
         coordinates,
         label,
         digits: style::LABEL_SIGNIFICANT_DIGITS,
+        tick_formatter: None,
         title_style: FontStyle::Normal,
     })
 }
