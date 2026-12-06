@@ -6,7 +6,8 @@ use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
     /// Plots each component's density $n_j(x) = |\psi_j(x)|^2$ against position
-    /// $x$ in separate panels and saves the result as a PNG file at `path`.
+    /// $x$, with one panel per component, and saves the result as a PNG file at
+    /// `path`.
     ///
     /// Returns an error if `path` does not have a `.png` extension or plotting
     /// fails.
@@ -21,8 +22,8 @@ impl Condensate<System1D2C> {
         )
     }
 
-    /// Plots each component's phase $\arg\psi_j(x)$ against position $x$ in
-    /// separate panels and saves the result as a PNG file at `path`.
+    /// Plots each component's phase $\arg\psi_j(x)$ against position $x$, with
+    /// one panel per component, and saves the result as a PNG file at `path`.
     ///
     /// Returns an error if `path` does not have a `.png` extension or plotting
     /// fails.

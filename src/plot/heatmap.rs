@@ -1,3 +1,5 @@
+use std::f64::consts::PI;
+use std::ops::Range;
 use std::path::Path;
 
 use ndarray::{ArrayView1, ArrayView2};
@@ -7,20 +9,107 @@ use plotters::prelude::*;
 use plotters::style::colors::colormaps::{ColorMap, DerivedColorMap};
 
 use super::helpers::{
-    FixedAxis, density_maxima, draw_frame, plot_error, tick_label,
-    validate_png_path,
+    FixedAxis, density_maxima, draw_frame, phase_tick_label, plot_error,
+    tick_label, validate_png_path,
 };
 use super::{fonts, style};
 use crate::error::Result;
+
+pub(super) struct HeatmapPanel<'a> {
+    pub psi: ArrayView2<'a, Complex<f64>>,
+    pub value: fn(&Complex<f64>) -> f64,
+    pub range: Range<f64>,
+    pub tick_fractions: &'a [f64],
+    pub tick_formatter: Option<fn(&f64, usize) -> String>,
+    pub label: &'a str,
+    pub title_style: FontStyle,
+    pub colors: &'a [RGBColor],
+}
+
+impl<'a> HeatmapPanel<'a> {
+    pub(super) fn density(
+        psi: ArrayView2<'a, Complex<f64>>,
+        maximum: f64,
+    ) -> Self {
+        Self {
+            psi,
+            value: Complex::norm_sqr,
+            range: 0.0..maximum,
+            tick_fractions: &style::HEATMAP_COLORBAR_TICK_FRACTIONS,
+            tick_formatter: None,
+            label: "Density",
+            title_style: style::DENSITY_TITLE_STYLE,
+            colors: style::HEATMAP_COLORS,
+        }
+    }
+
+    pub(super) fn phase(psi: ArrayView2<'a, Complex<f64>>) -> Self {
+        Self {
+            psi,
+            value: |value| value.arg(),
+            range: -PI..PI,
+            tick_fractions: &style::HEATMAP_PHASE_COLORBAR_TICK_FRACTIONS,
+            tick_formatter: Some(phase_tick_label),
+            label: "Phase",
+            title_style: style::PHASE_TITLE_STYLE,
+            colors: style::HEATMAP_PHASE_COLORS,
+        }
+    }
+
+    fn tick_label(&self, fraction: f64) -> String {
+        let tick_formatter = self.tick_formatter.unwrap_or(tick_label);
+        tick_formatter(
+            &(self.range.start
+                + fraction * (self.range.end - self.range.start)),
+            style::LABEL_SIGNIFICANT_DIGITS,
+        )
+    }
+}
 
 pub(super) fn plot_heatmap<const N: usize>(
     path: &Path,
     axes: [(&str, ArrayView1<'_, f64>); 2],
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
+    let maxima = density_maxima(&components)?;
+    let panels = std::array::from_fn::<_, N, _>(|i| {
+        HeatmapPanel::density(components[i], maxima[i])
+    });
+
+    plot_heatmap_panels(path, axes, [panels])
+}
+
+pub(super) fn plot_phase_heatmap<const N: usize>(
+    path: &Path,
+    axes: [(&str, ArrayView1<'_, f64>); 2],
+    components: [ArrayView2<'_, Complex<f64>>; N],
+) -> Result<()> {
+    plot_heatmap_panels(path, axes, [components.map(HeatmapPanel::phase)])
+}
+
+pub(super) fn plot_density_and_phase_heatmap<const N: usize>(
+    path: &Path,
+    axes: [(&str, ArrayView1<'_, f64>); 2],
+    components: [ArrayView2<'_, Complex<f64>>; N],
+) -> Result<()> {
+    let maxima = density_maxima(&components)?;
+    let panels = std::array::from_fn::<_, N, _>(|i| {
+        [
+            HeatmapPanel::density(components[i], maxima[i]),
+            HeatmapPanel::phase(components[i]),
+        ]
+    });
+
+    plot_heatmap_panels(path, axes, panels)
+}
+
+pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
+    path: &Path,
+    axes: [(&str, ArrayView1<'_, f64>); 2],
+    panels: [[HeatmapPanel<'_>; COLS]; ROWS],
+) -> Result<()> {
     validate_png_path(path)?;
     fonts::register()?;
-    let maxima = density_maxima(&components)?;
     let [(_, x), (_, y)] = axes;
     let dx = x[1] - x[0];
     let dy = y[1] - y[0];
@@ -41,12 +130,10 @@ pub(super) fn plot_heatmap<const N: usize>(
     let label_size = style::TICK_FONT_SIZE * layout_scale;
     let font = (style::FONT_FAMILY, label_size).into_font();
     let mut colorbar_label_width = pixels(style::HEATMAP_COLORBAR_LABEL_AREA);
-    for maximum in maxima {
-        for value in style::HEATMAP_COLORBAR_TICK_FRACTIONS
-            .map(|fraction| fraction * maximum)
-        {
+    for panel in panels.iter().flatten() {
+        for &fraction in panel.tick_fractions {
             let (width, _) = font
-                .box_size(&tick_label(&value, style::LABEL_SIGNIFICANT_DIGITS))
+                .box_size(&panel.tick_label(fraction))
                 .map_err(plot_error)?;
             colorbar_label_width =
                 colorbar_label_width.max(width + pixels(style::LABEL_PADDING));
@@ -73,20 +160,19 @@ pub(super) fn plot_heatmap<const N: usize>(
             + colorbar_label_width,
         height + pixels(style::MARGIN_TOP) + pixels(style::X_LABEL_AREA),
     );
-    let root = BitMapBackend::new(path, (size.0 * N as u32, size.1))
-        .into_drawing_area();
+    let root =
+        BitMapBackend::new(path, (size.0 * COLS as u32, size.1 * ROWS as u32))
+            .into_drawing_area();
     root.fill(&style::BACKGROUND_COLOR).map_err(plot_error)?;
-    for ((area, psi), maximum) in root
-        .split_evenly((1, N))
+    for (area, panel) in root
+        .split_evenly((ROWS, COLS))
         .into_iter()
-        .zip(components)
-        .zip(maxima)
+        .zip(panels.into_iter().flatten())
     {
         draw_heatmap(
             &area,
             axes,
-            psi,
-            maximum,
+            panel,
             layout_scale,
             y_label_width,
             colorbar_label_width,
@@ -99,8 +185,7 @@ pub(super) fn plot_heatmap<const N: usize>(
 fn draw_heatmap<DB: DrawingBackend>(
     area: &DrawingArea<DB, Shift>,
     axes: [(&str, ArrayView1<'_, f64>); 2],
-    psi: ArrayView2<'_, Complex<f64>>,
-    maximum: f64,
+    panel: HeatmapPanel<'_>,
     layout_scale: f64,
     y_label_width: u32,
     colorbar_label_width: u32,
@@ -120,7 +205,7 @@ fn draw_heatmap<DB: DrawingBackend>(
         .max((x.len() as f64).log10().ceil() as usize + 1);
     let y_digits = style::LABEL_SIGNIFICANT_DIGITS
         .max((y.len() as f64).log10().ceil() as usize + 1);
-    let colormap = DerivedColorMap::new(style::HEATMAP_COLORS);
+    let colormap = DerivedColorMap::new(panel.colors);
     let (width, _) = area.dim_in_pixel();
     let (map, bar) = area.split_horizontally(
         width
@@ -142,12 +227,17 @@ fn draw_heatmap<DB: DrawingBackend>(
         .map_err(plot_error)?;
 
     chart
-        .draw_series(psi.indexed_iter().map(|((i, j), value)| {
+        .draw_series(panel.psi.indexed_iter().map(|((i, j), value)| {
             let x = x[i];
             let y = y[j];
             Rectangle::new(
                 [(x - dx / 2.0, y - dy / 2.0), (x + dx / 2.0, y + dy / 2.0)],
-                colormap.get_color(value.norm_sqr() / maximum).filled(),
+                colormap
+                    .get_color(
+                        ((panel.value)(value) - panel.range.start)
+                            / (panel.range.end - panel.range.start),
+                    )
+                    .filled(),
             )
         }))
         .map_err(plot_error)?;
@@ -182,17 +272,19 @@ fn draw_heatmap<DB: DrawingBackend>(
         .right_y_label_area_size(colorbar_label_width)
         .build_cartesian_2d(
             0.0..1.0,
-            (0..samples).with_key_points(
-                style::HEATMAP_COLORBAR_TICK_FRACTIONS
-                    .map(|fraction| (fraction * samples as f64).round() as i32)
-                    .to_vec(),
+            FixedAxis::new(0.0..samples as f64, []).with_key_points(
+                panel
+                    .tick_fractions
+                    .iter()
+                    .map(|fraction| fraction * samples as f64)
+                    .collect(),
             ),
         )
         .map_err(plot_error)?;
     colorbar
         .draw_series((0..samples).map(|i| {
             Rectangle::new(
-                [(0.0, i), (1.0, i + 1)],
+                [(0.0, i as f64), (1.0, (i + 1) as f64)],
                 colormap
                     .get_color((i as f64 + 0.5) / samples as f64)
                     .filled(),
@@ -205,18 +297,9 @@ fn draw_heatmap<DB: DrawingBackend>(
         .axis_style(axis_style)
         .disable_x_axis()
         .label_style((style::FONT_FAMILY, label_size))
-        .axis_desc_style((
-            style::FONT_FAMILY,
-            title_size,
-            style::DENSITY_TITLE_STYLE,
-        ))
-        .y_desc("Density")
-        .y_label_formatter(&|value| {
-            tick_label(
-                &(*value as f64 / samples as f64 * maximum),
-                style::LABEL_SIGNIFICANT_DIGITS,
-            )
-        })
+        .axis_desc_style((style::FONT_FAMILY, title_size, panel.title_style))
+        .y_desc(panel.label)
+        .y_label_formatter(&|value| panel.tick_label(*value / samples as f64))
         .set_tick_mark_size(
             LabelAreaPosition::Right,
             pixels(style::TICK_LENGTH),

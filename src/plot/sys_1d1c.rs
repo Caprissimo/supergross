@@ -5,8 +5,8 @@ use crate::error::Result;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
-    /// Plots the density $n(x) = |\psi(x)|^2$ against position $x$ and saves it
-    /// as a PNG file at `path`.
+    /// Plots the density $n(x) = |\psi(x)|^2$ against position $x$ and saves
+    /// the result as a PNG file at `path`.
     ///
     /// Returns an error if `path` does not have a `.png` extension or plotting
     /// fails.
@@ -21,8 +21,8 @@ impl Condensate<System1D1C> {
         )
     }
 
-    /// Plots the phase $\arg\psi(x)$ against position $x$ and saves it as a PNG
-    /// file at `path`.
+    /// Plots the phase $\arg\psi(x)$ against position $x$ and saves the result
+    /// as a PNG file at `path`.
     ///
     /// Returns an error if `path` does not have a `.png` extension or plotting
     /// fails.
@@ -38,7 +38,7 @@ impl Condensate<System1D1C> {
     }
 
     /// Plots density $n(x) = |\psi(x)|^2$ and phase $\arg\psi(x)$ against
-    /// position $x$ in separate panels, and saves the result as a PNG file at
+    /// position $x$ in separate panels and saves the result as a PNG file at
     /// `path`.
     ///
     /// Returns an error if `path` does not have a `.png` extension or plotting

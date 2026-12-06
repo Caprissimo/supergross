@@ -1,3 +1,4 @@
+use std::f64::consts::{FRAC_PI_2, PI};
 use std::path::Path;
 
 use ndarray::{ArrayView, ArrayView1, Dimension};
@@ -134,6 +135,22 @@ pub(super) fn tick_label(value: &f64, digits: usize) -> String {
     } else {
         let decimals = digits - 1;
         format!("{value:.decimals$e}")
+    }
+}
+
+pub(super) fn phase_tick_label(value: &f64, digits: usize) -> String {
+    if *value == -PI {
+        "−π".into()
+    } else if *value == -FRAC_PI_2 {
+        "−π/2".into()
+    } else if *value == 0.0 {
+        "0".into()
+    } else if *value == FRAC_PI_2 {
+        "π/2".into()
+    } else if *value == PI {
+        "π".into()
+    } else {
+        tick_label(value, digits)
     }
 }
 

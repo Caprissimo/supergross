@@ -7,8 +7,8 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 
 use super::helpers::{
-    FixedAxis, density_maxima, draw_frame, plot_error, tick_label,
-    validate_png_path,
+    FixedAxis, density_maxima, draw_frame, phase_tick_label, plot_error,
+    tick_label, validate_png_path,
 };
 use super::{fonts, style};
 use crate::error::Result;
@@ -149,21 +149,7 @@ impl<'a>
                 ),
                 label: "Phase",
                 digits: style::LABEL_SIGNIFICANT_DIGITS,
-                tick_formatter: Some(|value, digits| {
-                    if *value == -PI {
-                        "−π".into()
-                    } else if *value == -FRAC_PI_2 {
-                        "−π/2".into()
-                    } else if *value == 0.0 {
-                        "0".into()
-                    } else if *value == FRAC_PI_2 {
-                        "π/2".into()
-                    } else if *value == PI {
-                        "π".into()
-                    } else {
-                        tick_label(value, digits)
-                    }
-                }),
+                tick_formatter: Some(phase_tick_label),
                 title_style: style::PHASE_TITLE_STYLE,
             },
         }

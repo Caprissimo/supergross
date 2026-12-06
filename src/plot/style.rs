@@ -44,6 +44,18 @@ pub(super) const HEATMAP_COLORS: &[RGBColor] = &[
     RGBColor(249, 202, 53),
     RGBColor(252, 255, 164),
 ];
+pub(super) const HEATMAP_PHASE_COLORS: &[RGBColor] = &[
+    RGBColor(255, 255, 255),
+    RGBColor(128, 128, 128),
+    RGBColor(0, 0, 0),
+    RGBColor(66, 10, 104),
+    RGBColor(147, 38, 103),
+    RGBColor(221, 81, 58),
+    RGBColor(250, 148, 7),
+    RGBColor(249, 202, 53),
+    RGBColor(252, 255, 164),
+    RGBColor(255, 255, 255),
+];
 pub(super) const HEATMAP_COLORBAR_SAMPLES: i32 = 255;
 pub(super) const HEATMAP_COLORBAR_WIDTH: f64 = 48.0;
 pub(super) const HEATMAP_COLORBAR_MARGIN_LEFT: f64 = 12.0;
@@ -51,3 +63,5 @@ pub(super) const HEATMAP_COLORBAR_MARGIN_RIGHT: f64 = 10.0;
 pub(super) const HEATMAP_COLORBAR_LABEL_AREA: f64 = 110.0;
 pub(super) const HEATMAP_COLORBAR_TICK_FRACTIONS: [f64; 4] =
     [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0];
+pub(super) const HEATMAP_PHASE_COLORBAR_TICK_FRACTIONS: [f64; 5] =
+    [0.0, 0.25, 0.5, 0.75, 1.0];

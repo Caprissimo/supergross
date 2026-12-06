@@ -22,16 +22,17 @@ pub enum AxisScale {
 }
 
 impl<S: System> Condensate<S> {
-    /// Plots the current ground-state monitor records to a PNG file.
+    /// Plots the current ground-state monitor records and saves the result as
+    /// a PNG file at `path`.
     ///
     /// Each axis specifies a label, a function selecting a value from a record,
     /// and a scale. This uses records stored through
     /// [`MonitorConfig::record_observables`](crate::MonitorConfig::record_observables)
     /// and does not compute the observables.
     ///
-    /// Returns an error if there are no records, the path does not end in
-    /// `.png`, selected values are non-finite or invalid for a logarithmic
-    /// axis, or the plot cannot be rendered.
+    /// Returns an error if there are no records, if `path` does not have a
+    /// `.png` extension, if selected values are non-finite or invalid for a
+    /// logarithmic axis, or if plotting fails.
     ///
     /// # Example
     ///
@@ -72,16 +73,17 @@ impl<S: System> Condensate<S> {
         plot_records(path.as_ref(), self.ground_state_records(), x, y)
     }
 
-    /// Plots the current evolve monitor records to a PNG file.
+    /// Plots the current evolution monitor records and saves the result as a
+    /// PNG file at `path`.
     ///
     /// Each axis specifies a label, a function selecting a value from a record,
     /// and a scale. This uses records stored through
     /// [`MonitorConfig::record_observables`](crate::MonitorConfig::record_observables)
     /// and does not compute the observables.
     ///
-    /// Returns an error if there are no records, the path does not end in
-    /// `.png`, selected values are non-finite or invalid for a logarithmic
-    /// axis, or the plot cannot be rendered.
+    /// Returns an error if there are no records, if `path` does not have a
+    /// `.png` extension, if selected values are non-finite or invalid for a
+    /// logarithmic axis, or if plotting fails.
     ///
     /// # Example
     ///

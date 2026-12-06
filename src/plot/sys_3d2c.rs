@@ -1,91 +1,97 @@
 use std::path::Path;
 
-use ndarray::Axis;
-
-use super::helpers::nearest_grid_index;
+use super::Slice;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System3D2C;
 
 impl Condensate<System3D2C> {
     /// Plots each component's density
-    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as a heatmap in the $xy$ plane
-    /// at the sampled $z$ nearest to the requested value. Saves one panel per
-    /// component as a PNG file at `path`.
+    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as a heatmap in the selected
+    /// `slice`, with one panel per component, and saves the result as a PNG
+    /// file at `path`.
     ///
-    /// Returns an error if $z$ is not finite or lies outside the sampled grid,
-    /// if `path` does not have a `.png` extension, or if plotting fails.
-    pub fn plot_density_slice_xy(
+    /// Uses the sampled coordinate nearest to the requested slice position.
+    ///
+    /// Returns an error if the slice position is not finite or lies outside
+    /// the sampled grid, if `path` does not have a `.png` extension, or if
+    /// plotting fails.
+    pub fn plot_density_slice(
         &mut self,
         path: impl AsRef<Path>,
-        z: f64,
+        slice: Slice,
     ) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
 
-        let index = nearest_grid_index("z", z, self.grid.z.pos.view())?;
+        let slice = slice.select(
+            &self.grid,
+            [self.comps.c1.psi.view(), self.comps.c2.psi.view()],
+        )?;
 
         super::heatmap::plot_heatmap(
             path.as_ref(),
-            [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
-            [
-                self.comps.c1.psi.index_axis(Axis(2), index),
-                self.comps.c2.psi.index_axis(Axis(2), index),
-            ],
+            slice.axes,
+            slice.components,
+        )
+    }
+
+    /// Plots each component's phase $\arg\psi_j(\mathbf{r})$ as a heatmap in
+    /// the selected `slice`, with one panel per component, and saves the result
+    /// as a PNG file at `path`.
+    ///
+    /// Uses the sampled coordinate nearest to the requested slice position.
+    ///
+    /// Returns an error if the slice position is not finite or lies outside
+    /// the sampled grid, if `path` does not have a `.png` extension, or if
+    /// plotting fails.
+    pub fn plot_phase_slice(
+        &mut self,
+        path: impl AsRef<Path>,
+        slice: Slice,
+    ) -> Result<()> {
+        #[cfg(feature = "cuda")]
+        self.sync_cpu()?;
+
+        let slice = slice.select(
+            &self.grid,
+            [self.comps.c1.psi.view(), self.comps.c2.psi.view()],
+        )?;
+
+        super::heatmap::plot_phase_heatmap(
+            path.as_ref(),
+            slice.axes,
+            slice.components,
         )
     }
 
     /// Plots each component's density
-    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as a heatmap in the $xz$ plane
-    /// at the sampled $y$ nearest to the requested value. Saves one panel per
-    /// component as a PNG file at `path`.
+    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ and phase
+    /// $\arg\psi_j(\mathbf{r})$ as heatmaps in the selected `slice`, with one
+    /// row per component, and saves the result as a PNG file at `path`.
     ///
-    /// Returns an error if $y$ is not finite or lies outside the sampled grid,
-    /// if `path` does not have a `.png` extension, or if plotting fails.
-    pub fn plot_density_slice_xz(
+    /// Uses the sampled coordinate nearest to the requested slice position.
+    ///
+    /// Returns an error if the slice position is not finite or lies outside
+    /// the sampled grid, if `path` does not have a `.png` extension, or if
+    /// plotting fails.
+    pub fn plot_density_and_phase_slice(
         &mut self,
         path: impl AsRef<Path>,
-        y: f64,
+        slice: Slice,
     ) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
 
-        let index = nearest_grid_index("y", y, self.grid.y.pos.view())?;
+        let slice = slice.select(
+            &self.grid,
+            [self.comps.c1.psi.view(), self.comps.c2.psi.view()],
+        )?;
 
-        super::heatmap::plot_heatmap(
+        super::heatmap::plot_density_and_phase_heatmap(
             path.as_ref(),
-            [("x", self.grid.x.pos.view()), ("z", self.grid.z.pos.view())],
-            [
-                self.comps.c1.psi.index_axis(Axis(1), index),
-                self.comps.c2.psi.index_axis(Axis(1), index),
-            ],
-        )
-    }
-
-    /// Plots each component's density
-    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as a heatmap in the $yz$ plane
-    /// at the sampled $x$ nearest to the requested value. Saves one panel per
-    /// component as a PNG file at `path`.
-    ///
-    /// Returns an error if $x$ is not finite or lies outside the sampled grid,
-    /// if `path` does not have a `.png` extension, or if plotting fails.
-    pub fn plot_density_slice_yz(
-        &mut self,
-        path: impl AsRef<Path>,
-        x: f64,
-    ) -> Result<()> {
-        #[cfg(feature = "cuda")]
-        self.sync_cpu()?;
-
-        let index = nearest_grid_index("x", x, self.grid.x.pos.view())?;
-
-        super::heatmap::plot_heatmap(
-            path.as_ref(),
-            [("y", self.grid.y.pos.view()), ("z", self.grid.z.pos.view())],
-            [
-                self.comps.c1.psi.index_axis(Axis(0), index),
-                self.comps.c2.psi.index_axis(Axis(0), index),
-            ],
+            slice.axes,
+            slice.components,
         )
     }
 }
