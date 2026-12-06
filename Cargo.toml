@@ -3,6 +3,7 @@ name = "supergross"
 description = "Fast numerical solvers for studying cold-atom systems"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Caprissimo/supergross"
 
@@ -21,18 +22,28 @@ plot = ["dep:plotters"]
 
 [dependencies]
 supergross-macros = { path = "supergross-macros", version = "=0.1.0" }
-cudarc = { version = "0.19",
-           features = ["cuda-version-from-build-system", "cufft"],
-           optional = true }
 ndarray = { version = "0.17", features = ["rayon"] }
 ndrustfft = "0.6"
 num-complex = "0.4"
-plotters = { version = "0.3", default-features = false,
-             features = ["bitmap_backend", "bitmap_encoder", "colormaps",
-                         "full_palette", "ab_glyph"],
-             optional = true }
 rayon = "1.12"
 thiserror = "2"
+
+[dependencies.cudarc]
+version = "0.19"
+features = ["cuda-version-from-build-system", "cufft"]
+optional = true
+
+[dependencies.plotters]
+version = "0.3"
+default-features = false
+features = [
+    "bitmap_backend",
+    "bitmap_encoder",
+    "colormaps",
+    "full_palette",
+    "ab_glyph",
+]
+optional = true
 
 [dev-dependencies]
 approx = "0.7"
