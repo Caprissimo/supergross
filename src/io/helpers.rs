@@ -65,10 +65,10 @@ pub(super) fn write_order_parameter<D: Dimension>(
     Ok(())
 }
 
-pub(super) fn read_bin<D: Dimension>(
+pub(crate) fn read_bin<D: Dimension>(
     mut reader: impl BufRead,
     mut psi: ArrayViewMut<'_, Complex<f64>, D>,
-) -> Result<()> {
+) -> io::Result<()> {
     let mut parts = [[0; 8]; 2];
     for value in psi.iter_mut() {
         for part in &mut parts {
@@ -83,8 +83,7 @@ pub(super) fn read_bin<D: Dimension>(
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "trailing bytes after order-parameter values",
-        )
-        .into());
+        ));
     }
 
     Ok(())

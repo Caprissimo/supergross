@@ -7,8 +7,8 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 
 use super::helpers::{
-    FixedAxis, density_maxima, draw_frame, phase_tick_label, plot_error,
-    tick_label, validate_png_path,
+    FixedAxis, density_maxima, density_plot_maximum, draw_frame,
+    phase_tick_label, plot_error, tick_label, validate_png_path,
 };
 use super::{fonts, style};
 use crate::error::Result;
@@ -25,6 +25,18 @@ pub(super) struct CurvePanel<'a, const X: usize, const Y: usize> {
     pub points: Vec<(f64, f64)>,
     pub x: CurveAxis<'a, X>,
     pub y: CurveAxis<'a, Y>,
+}
+
+type OrderParameterPanel<'a> = CurvePanel<
+    'a,
+    { style::SPATIAL_TICK_FRACTIONS.len() },
+    { style::CURVE_TICK_FRACTIONS.len() },
+>;
+
+pub(super) struct CurveLayout {
+    pub(super) size: (u32, u32),
+    scale: f64,
+    label_width: u32,
 }
 
 impl<'a> CurveAxis<'a, { style::SPATIAL_TICK_FRACTIONS.len() }> {
@@ -44,24 +56,18 @@ impl<'a> CurveAxis<'a, { style::SPATIAL_TICK_FRACTIONS.len() }> {
     }
 }
 
+pub(super) fn curve_layout_scale(grid_points: usize) -> f64 {
+    (grid_points as f64 / style::REFERENCE_PLOT_SIZE).max(1.0)
+}
+
 pub(super) fn plot_density_curve<const N: usize>(
     path: &Path,
     axis: (&str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components)?;
-    let layout_scale =
-        (axis.1.len() as f64 / style::REFERENCE_PLOT_SIZE).max(1.0);
-    let panels = std::array::from_fn(|i| {
-        CurvePanel::density(axis, components[i], maxima[i])
-    });
-
-    plot_curve::<
-        1,
-        N,
-        { style::SPATIAL_TICK_FRACTIONS.len() },
-        { style::CURVE_TICK_FRACTIONS.len() },
-    >(path, [panels], layout_scale)
+    let maxima = density_maxima(&components);
+    let layout_scale = curve_layout_scale(axis.1.len());
+    plot_curve(path, density_panels(axis, components, maxima), layout_scale)
 }
 
 pub(super) fn plot_phase_curve<const N: usize>(
@@ -69,12 +75,9 @@ pub(super) fn plot_phase_curve<const N: usize>(
     axis: (&str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let layout_scale =
-        (axis.1.len() as f64 / style::REFERENCE_PLOT_SIZE).max(1.0);
+    let layout_scale = curve_layout_scale(axis.1.len());
 
-    let panels = components.map(|psi| CurvePanel::phase(axis, psi));
-
-    plot_curve(path, [panels], layout_scale)
+    plot_curve(path, phase_panels(axis, components), layout_scale)
 }
 
 pub(super) fn plot_density_and_phase_curve<const N: usize>(
@@ -82,17 +85,43 @@ pub(super) fn plot_density_and_phase_curve<const N: usize>(
     axis: (&str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components)?;
-    let layout_scale =
-        (axis.1.len() as f64 / style::REFERENCE_PLOT_SIZE).max(1.0);
-    let panels = std::array::from_fn::<_, N, _>(|i| {
+    let maxima = density_maxima(&components);
+    let layout_scale = curve_layout_scale(axis.1.len());
+    plot_curve(
+        path,
+        density_and_phase_panels(axis, components, maxima),
+        layout_scale,
+    )
+}
+
+pub(super) fn density_panels<'a, const N: usize>(
+    axis: (&'a str, ArrayView1<'_, f64>),
+    components: [ArrayView1<'_, Complex<f64>>; N],
+    maxima: [f64; N],
+) -> [[OrderParameterPanel<'a>; N]; 1] {
+    [std::array::from_fn(|i| {
+        CurvePanel::density(axis, components[i], maxima[i])
+    })]
+}
+
+pub(super) fn phase_panels<'a, const N: usize>(
+    axis: (&'a str, ArrayView1<'_, f64>),
+    components: [ArrayView1<'_, Complex<f64>>; N],
+) -> [[OrderParameterPanel<'a>; N]; 1] {
+    [components.map(|psi| CurvePanel::phase(axis, psi))]
+}
+
+pub(super) fn density_and_phase_panels<'a, const N: usize>(
+    axis: (&'a str, ArrayView1<'_, f64>),
+    components: [ArrayView1<'_, Complex<f64>>; N],
+    maxima: [f64; N],
+) -> [[OrderParameterPanel<'a>; 2]; N] {
+    std::array::from_fn(|i| {
         [
             CurvePanel::density(axis, components[i], maxima[i]),
             CurvePanel::phase(axis, components[i]),
         ]
-    });
-
-    plot_curve(path, panels, layout_scale)
+    })
 }
 
 impl<'a>
@@ -108,6 +137,7 @@ impl<'a>
         maximum: f64,
     ) -> Self {
         let (x_label, x) = axis;
+        let maximum = density_plot_maximum(maximum);
         Self {
             points: x
                 .iter()
@@ -167,6 +197,21 @@ pub(super) fn plot_curve<
     layout_scale: f64,
 ) -> Result<()> {
     validate_png_path(path)?;
+    let layout = curve_layout(&panels, layout_scale)?;
+    let root = BitMapBackend::new(path, layout.size).into_drawing_area();
+    draw_curve_panels(&root, panels, &layout)?;
+    root.present().map_err(plot_error)
+}
+
+pub(super) fn curve_layout<
+    const ROWS: usize,
+    const COLS: usize,
+    const X: usize,
+    const Y: usize,
+>(
+    panels: &[[CurvePanel<'_, X, Y>; COLS]; ROWS],
+    layout_scale: f64,
+) -> Result<CurveLayout> {
     fonts::register()?;
     let pixels = |size: f64| (size * layout_scale).round() as u32;
     let font =
@@ -193,17 +238,34 @@ pub(super) fn plot_curve<
             + 1)
             * ROWS as u32,
     );
-    let root = BitMapBackend::new(path, size).into_drawing_area();
+    Ok(CurveLayout {
+        size,
+        scale: layout_scale,
+        label_width,
+    })
+}
+
+pub(super) fn draw_curve_panels<
+    DB: DrawingBackend,
+    const ROWS: usize,
+    const COLS: usize,
+    const X: usize,
+    const Y: usize,
+>(
+    root: &DrawingArea<DB, Shift>,
+    panels: [[CurvePanel<'_, X, Y>; COLS]; ROWS],
+    layout: &CurveLayout,
+) -> Result<()> {
     root.fill(&style::BACKGROUND_COLOR).map_err(plot_error)?;
     for (area, panel) in root
         .split_evenly((ROWS, COLS))
         .into_iter()
         .zip(panels.into_iter().flatten())
     {
-        draw_curve(&area, panel, layout_scale, label_width)?;
+        draw_curve(&area, panel, layout.scale, layout.label_width)?;
     }
 
-    root.present().map_err(plot_error)
+    Ok(())
 }
 
 fn draw_curve<DB: DrawingBackend, const X: usize, const Y: usize>(

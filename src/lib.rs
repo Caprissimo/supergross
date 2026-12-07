@@ -49,7 +49,8 @@
 //! ## Features
 //!
 //! - `cuda` enables CUDA GPU functionality.
-//! - `plot` enables plotting functionality.
+//! - `plot` enables plotting and animation. MP4 export requires `ffmpeg`
+//!   executable on `PATH` with the `libx264` encoder.
 
 #![warn(missing_docs)]
 

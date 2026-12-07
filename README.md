@@ -47,6 +47,9 @@ information.
 CPU methods are available by default, and the optional `cuda` feature enables
 GPU methods utilizing CUDA. The `plot` feature enables plotting.
 
+To export MP4 animations, install FFmpeg with the `libx264` encoder and make
+sure the `ffmpeg` executable is on your `PATH`.
+
 ## Further examples
 
 - [1D single-component ground state](https://github.com/Caprissimo/supergross/blob/main/examples/mf_1d1c.rs) TODO: describe

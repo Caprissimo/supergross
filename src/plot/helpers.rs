@@ -51,19 +51,20 @@ pub(super) fn nearest_grid_index(
 
 pub(super) fn density_maxima<D: Dimension, const N: usize>(
     components: &[ArrayView<'_, Complex<f64>, D>; N],
-) -> Result<[f64; N]> {
+) -> [f64; N] {
     let mut maxima = [0.0_f64; N];
     for (psi, maximum) in components.iter().zip(&mut maxima) {
         for value in psi {
             let density = value.norm_sqr();
             *maximum = maximum.max(density);
         }
-        if *maximum == 0.0 {
-            *maximum = 1.0;
-        }
     }
 
-    Ok(maxima)
+    maxima
+}
+
+pub(super) fn density_plot_maximum(maximum: f64) -> f64 {
+    if maximum == 0.0 { 1.0 } else { maximum }
 }
 
 pub(super) struct FixedAxis<const N: usize> {

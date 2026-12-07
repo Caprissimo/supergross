@@ -1,8 +1,9 @@
 /target
 /supergross-macros/target/
+tags
 *.vim
 *.png
 *.txt
-*.bin
 !src/plot/fonts/OFL.txt
-tags
+*.bin
+*.mp4

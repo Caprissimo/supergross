@@ -1,3 +1,4 @@
+mod animation;
 mod curve;
 mod fonts;
 mod heatmap;
