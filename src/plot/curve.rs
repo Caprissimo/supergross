@@ -7,8 +7,8 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 
 use super::helpers::{
-    FixedAxis, density_maxima, density_plot_maximum, draw_frame,
-    phase_tick_label, plot_error, tick_label, validate_png_path,
+    FixedAxis, density_plot_maximum, draw_frame, phase_tick_label, plot_error,
+    tick_label, validate_png_path,
 };
 use super::{fonts, style};
 use crate::error::Result;
@@ -27,7 +27,7 @@ pub(super) struct CurvePanel<'a, const X: usize, const Y: usize> {
     pub y: CurveAxis<'a, Y>,
 }
 
-type OrderParameterPanel<'a> = CurvePanel<
+pub(super) type OrderParameterPanel<'a> = CurvePanel<
     'a,
     { style::SPATIAL_TICK_FRACTIONS.len() },
     { style::CURVE_TICK_FRACTIONS.len() },
@@ -65,9 +65,8 @@ pub(super) fn plot_density_curve<const N: usize>(
     axis: (&str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components);
     let layout_scale = curve_layout_scale(axis.1.len());
-    plot_curve(path, density_panels(axis, components, maxima), layout_scale)
+    plot_curve(path, density_panels(axis, components), layout_scale)
 }
 
 pub(super) fn plot_phase_curve<const N: usize>(
@@ -85,11 +84,10 @@ pub(super) fn plot_density_and_phase_curve<const N: usize>(
     axis: (&str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components);
     let layout_scale = curve_layout_scale(axis.1.len());
     plot_curve(
         path,
-        density_and_phase_panels(axis, components, maxima),
+        density_and_phase_panels(axis, components),
         layout_scale,
     )
 }
@@ -97,11 +95,8 @@ pub(super) fn plot_density_and_phase_curve<const N: usize>(
 pub(super) fn density_panels<'a, const N: usize>(
     axis: (&'a str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
-    maxima: [f64; N],
 ) -> [[OrderParameterPanel<'a>; N]; 1] {
-    [std::array::from_fn(|i| {
-        CurvePanel::density(axis, components[i], maxima[i])
-    })]
+    [components.map(|psi| CurvePanel::density(axis, psi))]
 }
 
 pub(super) fn phase_panels<'a, const N: usize>(
@@ -114,13 +109,9 @@ pub(super) fn phase_panels<'a, const N: usize>(
 pub(super) fn density_and_phase_panels<'a, const N: usize>(
     axis: (&'a str, ArrayView1<'_, f64>),
     components: [ArrayView1<'_, Complex<f64>>; N],
-    maxima: [f64; N],
 ) -> [[OrderParameterPanel<'a>; 2]; N] {
-    std::array::from_fn(|i| {
-        [
-            CurvePanel::density(axis, components[i], maxima[i]),
-            CurvePanel::phase(axis, components[i]),
-        ]
+    components.map(|psi| {
+        [CurvePanel::density(axis, psi), CurvePanel::phase(axis, psi)]
     })
 }
 
@@ -134,16 +125,21 @@ impl<'a>
     pub(super) fn density(
         axis: (&'a str, ArrayView1<'_, f64>),
         psi: ArrayView1<'_, Complex<f64>>,
-        maximum: f64,
     ) -> Self {
         let (x_label, x) = axis;
+        let mut maximum = 0.0_f64;
+        let points = x
+            .iter()
+            .zip(psi)
+            .map(|(&x, value)| {
+                let density = value.norm_sqr();
+                maximum = maximum.max(density);
+                (x, density)
+            })
+            .collect();
         let maximum = density_plot_maximum(maximum);
         Self {
-            points: x
-                .iter()
-                .zip(psi)
-                .map(|(&x, value)| (x, value.norm_sqr()))
-                .collect(),
+            points,
             x: CurveAxis::spatial(x_label, x),
             y: CurveAxis {
                 coordinates: FixedAxis::new(
@@ -157,6 +153,10 @@ impl<'a>
                 title_style: style::DENSITY_TITLE_STYLE,
             },
         }
+    }
+
+    pub(super) fn density_axis_maximum(&self) -> f64 {
+        self.y.coordinates.range().end
     }
 
     pub(super) fn phase(
@@ -197,34 +197,33 @@ pub(super) fn plot_curve<
     layout_scale: f64,
 ) -> Result<()> {
     validate_png_path(path)?;
-    let layout = curve_layout(&panels, layout_scale)?;
+    let labels = panels.iter().flatten().flat_map(|panel| {
+        let formatter = panel.y.tick_formatter.unwrap_or(tick_label);
+        panel
+            .y
+            .coordinates
+            .key_points(Y)
+            .into_iter()
+            .map(move |value| formatter(&value, panel.y.digits))
+    });
+    let layout = curve_layout::<ROWS, COLS>(layout_scale, labels)?;
     let root = BitMapBackend::new(path, layout.size).into_drawing_area();
     draw_curve_panels(&root, panels, &layout)?;
     root.present().map_err(plot_error)
 }
 
-pub(super) fn curve_layout<
-    const ROWS: usize,
-    const COLS: usize,
-    const X: usize,
-    const Y: usize,
->(
-    panels: &[[CurvePanel<'_, X, Y>; COLS]; ROWS],
+pub(super) fn curve_layout<const ROWS: usize, const COLS: usize>(
     layout_scale: f64,
+    labels: impl IntoIterator<Item = String>,
 ) -> Result<CurveLayout> {
     fonts::register()?;
     let pixels = |size: f64| (size * layout_scale).round() as u32;
     let font =
         (style::FONT_FAMILY, style::TICK_FONT_SIZE * layout_scale).into_font();
     let mut label_width = pixels(style::Y_LABEL_AREA);
-    for panel in panels.iter().flatten() {
-        let tick_formatter = panel.y.tick_formatter.unwrap_or(tick_label);
-        for value in panel.y.coordinates.key_points(Y) {
-            let (width, _) = font
-                .box_size(&tick_formatter(&value, panel.y.digits))
-                .map_err(plot_error)?;
-            label_width = label_width.max(width + pixels(style::LABEL_PADDING));
-        }
+    for label in labels {
+        let (width, _) = font.box_size(&label).map_err(plot_error)?;
+        label_width = label_width.max(width + pixels(style::LABEL_PADDING));
     }
     let size = (
         (pixels(style::REFERENCE_PLOT_SIZE)

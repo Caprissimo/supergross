@@ -1,14 +1,16 @@
 mod curve;
+mod heatmap;
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use ndarray::{Array, ArrayViewMut, Dimension};
+use ndarray::{Array, ArrayView, ArrayViewMut, Dimension};
 use num_complex::Complex;
 use plotters::coord::Shift;
 use plotters::prelude::*;
@@ -22,6 +24,10 @@ use crate::io::read_bin;
 pub(super) use curve::{
     animate_density_and_phase_curve, animate_density_curve, animate_phase_curve,
 };
+pub(super) use heatmap::{
+    animate_density_and_phase_heatmap, animate_density_heatmap,
+    animate_phase_heatmap,
+};
 
 fn validate_mp4_path(path: &Path) -> Result<()> {
     if path.extension().and_then(|ext| ext.to_str()) != Some("mp4") {
@@ -34,17 +40,22 @@ fn validate_mp4_path(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn render_frames<const N: usize>(
+fn render_frames<D: Dimension, const N: usize>(
+    directory: &Path,
     path: &Path,
     (width, height): (u32, u32),
     scale: f64,
     frame_delay: Duration,
-    snapshots: Vec<(usize, [PathBuf; N])>,
+    shape: D,
     mut draw: impl FnMut(
         &DrawingArea<BitMapBackend<'_>, Shift>,
+        [ArrayView<'_, Complex<f64>, D>; N],
         &[PathBuf; N],
     ) -> Result<()>,
 ) -> Result<()> {
+    validate_mp4_path(path)?;
+    let snapshots = snapshots::<N>(directory)?;
+    let mut psi = std::array::from_fn(|_| Array::zeros(shape.clone()));
     let caption_height =
         ((style::TICK_FONT_SIZE + style::MARGIN_TOP) * scale).ceil() as u32;
     let height = height
@@ -62,12 +73,17 @@ fn render_frames<const N: usize>(
 
     encode_mp4(path, (width, height), frame_delay, |input| {
         for (iter, paths) in snapshots {
+            read_frame(&paths, &mut psi)?;
             {
                 let root =
                     BitMapBackend::with_buffer(&mut buffer, (width, height))
                         .into_drawing_area();
                 let (caption, plot) = root.split_vertically(caption_height);
-                draw(&plot, &paths)?;
+                draw(
+                    &plot,
+                    psi.each_ref().map(|component| component.view()),
+                    &paths,
+                )?;
                 caption.fill(&style::BACKGROUND_COLOR).map_err(plot_error)?;
                 caption
                     .draw(&Text::new(
@@ -90,6 +106,8 @@ fn encode_mp4(
     frame_delay: Duration,
     write_frames: impl FnOnce(&mut ChildStdin) -> Result<()>,
 ) -> Result<()> {
+    let path = std::path::absolute(path)?;
+    let temporary = TemporaryVideo::new(path.parent().unwrap())?;
     let delay_ms =
         ((frame_delay.as_nanos() + 500_000) / 1_000_000).clamp(1, 655_350);
     let mut ffmpeg = Command::new("ffmpeg")
@@ -124,7 +142,7 @@ fn encode_mp4(
             "-video_track_timescale",
             "1000",
         ])
-        .arg(std::path::absolute(path)?)
+        .arg(&temporary.path)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -155,7 +173,45 @@ fn encode_mp4(
         )));
     }
 
-    result
+    result?;
+    fs::rename(&temporary.path, path)?;
+    Ok(())
+}
+
+struct TemporaryVideo {
+    directory: PathBuf,
+    path: PathBuf,
+}
+
+impl TemporaryVideo {
+    fn new(parent: &Path) -> io::Result<Self> {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+
+        loop {
+            let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+            let directory = parent
+                .join(format!(".supergross-video-{}-{id}", std::process::id()));
+            match fs::create_dir(&directory) {
+                Ok(()) => {
+                    return Ok(Self {
+                        path: directory.join("video.mp4"),
+                        directory,
+                    });
+                }
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+}
+
+impl Drop for TemporaryVideo {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+        let _ = fs::remove_dir(&self.directory);
+    }
 }
 
 fn snapshots<const N: usize>(
@@ -243,6 +299,21 @@ fn read_frame<D: Dimension, const N: usize>(
 ) -> Result<()> {
     for (path, component) in paths.iter().zip(psi) {
         read_snapshot(path, component.view_mut())?;
+    }
+
+    Ok(())
+}
+
+fn validate_densities<const N: usize>(
+    paths: &[PathBuf; N],
+    maxima: [f64; N],
+) -> Result<()> {
+    if let Some(i) = maxima.iter().position(|maximum| !maximum.is_finite()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("non-finite density in {}", paths[i].display()),
+        )
+        .into());
     }
 
     Ok(())

@@ -9,7 +9,7 @@ use plotters::prelude::*;
 use plotters::style::colors::colormaps::{ColorMap, DerivedColorMap};
 
 use super::helpers::{
-    FixedAxis, density_maxima, density_plot_maximum, draw_frame,
+    FixedAxis, density_maximum, density_plot_maximum, draw_frame,
     phase_tick_label, plot_error, tick_label, validate_png_path,
 };
 use super::{fonts, style};
@@ -28,20 +28,17 @@ pub(super) struct HeatmapPanel<'a> {
 
 pub(super) struct HeatmapLayout {
     pub(super) size: (u32, u32),
-    scale: f64,
+    pub(super) scale: f64,
     y_label_width: u32,
     colorbar_label_width: u32,
 }
 
 impl<'a> HeatmapPanel<'a> {
-    pub(super) fn density(
-        psi: ArrayView2<'a, Complex<f64>>,
-        maximum: f64,
-    ) -> Self {
+    fn density(psi: ArrayView2<'a, Complex<f64>>) -> Self {
         Self {
             psi,
             value: Complex::norm_sqr,
-            range: 0.0..density_plot_maximum(maximum),
+            range: 0.0..density_plot_maximum(density_maximum(psi)),
             tick_fractions: &style::HEATMAP_COLORBAR_TICK_FRACTIONS,
             tick_formatter: None,
             label: "Density",
@@ -78,12 +75,7 @@ pub(super) fn plot_heatmap<const N: usize>(
     axes: [(&str, ArrayView1<'_, f64>); 2],
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components);
-    let panels = std::array::from_fn::<_, N, _>(|i| {
-        HeatmapPanel::density(components[i], maxima[i])
-    });
-
-    plot_heatmap_panels(path, axes, [panels])
+    plot_heatmap_panels(path, axes, density_panels(components))
 }
 
 pub(super) fn plot_phase_heatmap<const N: usize>(
@@ -91,7 +83,7 @@ pub(super) fn plot_phase_heatmap<const N: usize>(
     axes: [(&str, ArrayView1<'_, f64>); 2],
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    plot_heatmap_panels(path, axes, [components.map(HeatmapPanel::phase)])
+    plot_heatmap_panels(path, axes, phase_panels(components))
 }
 
 pub(super) fn plot_density_and_phase_heatmap<const N: usize>(
@@ -99,15 +91,25 @@ pub(super) fn plot_density_and_phase_heatmap<const N: usize>(
     axes: [(&str, ArrayView1<'_, f64>); 2],
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
-    let maxima = density_maxima(&components);
-    let panels = std::array::from_fn::<_, N, _>(|i| {
-        [
-            HeatmapPanel::density(components[i], maxima[i]),
-            HeatmapPanel::phase(components[i]),
-        ]
-    });
+    plot_heatmap_panels(path, axes, density_and_phase_panels(components))
+}
 
-    plot_heatmap_panels(path, axes, panels)
+pub(super) fn density_panels<const N: usize>(
+    components: [ArrayView2<'_, Complex<f64>>; N],
+) -> [[HeatmapPanel<'_>; N]; 1] {
+    [components.map(HeatmapPanel::density)]
+}
+
+pub(super) fn phase_panels<const N: usize>(
+    components: [ArrayView2<'_, Complex<f64>>; N],
+) -> [[HeatmapPanel<'_>; N]; 1] {
+    [components.map(HeatmapPanel::phase)]
+}
+
+pub(super) fn density_and_phase_panels<const N: usize>(
+    components: [ArrayView2<'_, Complex<f64>>; N],
+) -> [[HeatmapPanel<'_>; 2]; N] {
+    components.map(|psi| [HeatmapPanel::density(psi), HeatmapPanel::phase(psi)])
 }
 
 pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
@@ -116,7 +118,13 @@ pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
     panels: [[HeatmapPanel<'_>; COLS]; ROWS],
 ) -> Result<()> {
     validate_png_path(path)?;
-    let layout = heatmap_layout(axes, &panels)?;
+    let labels = panels.iter().flatten().flat_map(|panel| {
+        panel
+            .tick_fractions
+            .iter()
+            .map(|&fraction| panel.tick_label(fraction))
+    });
+    let layout = heatmap_layout::<ROWS, COLS>(axes, labels)?;
     let root = BitMapBackend::new(path, layout.size).into_drawing_area();
     draw_heatmap_panels(&root, axes, panels, &layout)?;
     root.present().map_err(plot_error)
@@ -124,7 +132,7 @@ pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
 
 pub(super) fn heatmap_layout<const ROWS: usize, const COLS: usize>(
     axes: [(&str, ArrayView1<'_, f64>); 2],
-    panels: &[[HeatmapPanel<'_>; COLS]; ROWS],
+    labels: impl IntoIterator<Item = String>,
 ) -> Result<HeatmapLayout> {
     fonts::register()?;
     let [(_, x), (_, y)] = axes;
@@ -147,14 +155,10 @@ pub(super) fn heatmap_layout<const ROWS: usize, const COLS: usize>(
     let label_size = style::TICK_FONT_SIZE * layout_scale;
     let font = (style::FONT_FAMILY, label_size).into_font();
     let mut colorbar_label_width = pixels(style::HEATMAP_COLORBAR_LABEL_AREA);
-    for panel in panels.iter().flatten() {
-        for &fraction in panel.tick_fractions {
-            let (width, _) = font
-                .box_size(&panel.tick_label(fraction))
-                .map_err(plot_error)?;
-            colorbar_label_width =
-                colorbar_label_width.max(width + pixels(style::LABEL_PADDING));
-        }
+    for label in labels {
+        let (width, _) = font.box_size(&label).map_err(plot_error)?;
+        colorbar_label_width =
+            colorbar_label_width.max(width + pixels(style::LABEL_PADDING));
     }
     let y_digits = style::LABEL_SIGNIFICANT_DIGITS
         .max((y.len() as f64).log10().ceil() as usize + 1);

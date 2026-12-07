@@ -64,8 +64,9 @@ impl Condensate<System1D2C> {
     ///
     /// Pass a `directory` containing `iterN_c1.bin` and `iterN_c2.bin`
     /// pairs and an `.mp4` output path. Frames are drawn in numeric iteration
-    /// order with a fixed density axis for each component. The snapshots must
-    /// use the same grid and physical domain as this condensate.
+    /// order. Each component's density axis scales to its maximum density
+    /// in each frame. The snapshots must use the same grid and physical
+    /// domain as this condensate.
     ///
     /// Encoding requires `ffmpeg` on `PATH` with the `libx264` encoder. The
     /// frame delay is rounded to the nearest millisecond and limited to the
@@ -110,7 +111,7 @@ impl Condensate<System1D2C> {
     /// Animates each component's recorded density $n_j(x) = |\psi_j(x)|^2$
     /// and phase $\arg\psi_j(x)$ as an MP4, with one row per component.
     ///
-    /// Uses the same snapshot directory, grid, and frame delay conventions as
+    /// Uses the same snapshot directory, grid, density scale, and frame delay as
     /// [`animate_density()`](Self::animate_density).
     pub fn animate_density_and_phase(
         &self,

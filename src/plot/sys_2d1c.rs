@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Duration;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -54,6 +55,72 @@ impl Condensate<System2D1C> {
             path.as_ref(),
             [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
             [self.comps.c1.psi.view()],
+        )
+    }
+
+    /// Animates the recorded density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$
+    /// as a heatmap and saves the result as an MP4.
+    ///
+    /// Pass a `directory` containing `iterN.bin` snapshots and an `.mp4`
+    /// output `path`. Frames are drawn in numeric iteration order. The color
+    /// scale uses the maximum density in each frame. The snapshots must use
+    /// the same grid and physical domain as this condensate.
+    ///
+    /// Encoding requires `ffmpeg` on `PATH` with the `libx264` encoder. The
+    /// frame delay is rounded to the nearest millisecond and limited to the
+    /// range from 1 ms to 655.35 seconds.
+    ///
+    /// Returns an error if no snapshots are found, a snapshot is invalid or
+    /// unreadable, or rendering or encoding fails.
+    pub fn animate_density(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+    ) -> Result<()> {
+        super::animation::animate_density_heatmap::<1>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
+        )
+    }
+
+    /// Animates the recorded phase $\arg\psi(\mathbf{r})$ as a heatmap and
+    /// saves the result as an MP4.
+    ///
+    /// Uses the same snapshot directory, grid, and frame delay conventions as
+    /// [`animate_density()`](Self::animate_density).
+    pub fn animate_phase(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+    ) -> Result<()> {
+        super::animation::animate_phase_heatmap::<1>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
+        )
+    }
+
+    /// Animates the recorded density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$
+    /// and phase $\arg\psi(\mathbf{r})$ as side-by-side heatmaps in an MP4.
+    ///
+    /// Uses the same snapshot directory, grid, density scale, and frame delay as
+    /// [`animate_density()`](Self::animate_density).
+    pub fn animate_density_and_phase(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+    ) -> Result<()> {
+        super::animation::animate_density_and_phase_heatmap::<1>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
         )
     }
 }

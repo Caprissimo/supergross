@@ -49,18 +49,10 @@ pub(super) fn nearest_grid_index(
     Ok(index.min(last))
 }
 
-pub(super) fn density_maxima<D: Dimension, const N: usize>(
-    components: &[ArrayView<'_, Complex<f64>, D>; N],
-) -> [f64; N] {
-    let mut maxima = [0.0_f64; N];
-    for (psi, maximum) in components.iter().zip(&mut maxima) {
-        for value in psi {
-            let density = value.norm_sqr();
-            *maximum = maximum.max(density);
-        }
-    }
-
-    maxima
+pub(super) fn density_maximum<D: Dimension>(
+    psi: ArrayView<'_, Complex<f64>, D>,
+) -> f64 {
+    psi.iter().map(Complex::norm_sqr).fold(0.0, f64::max)
 }
 
 pub(super) fn density_plot_maximum(maximum: f64) -> f64 {
@@ -153,6 +145,14 @@ pub(super) fn phase_tick_label(value: &f64, digits: usize) -> String {
     } else {
         tick_label(value, digits)
     }
+}
+
+pub(super) fn density_tick_label_sample() -> String {
+    tick_label(&9.99e-300, style::LABEL_SIGNIFICANT_DIGITS)
+}
+
+pub(super) fn phase_tick_label_sample() -> String {
+    phase_tick_label(&-FRAC_PI_2, style::LABEL_SIGNIFICANT_DIGITS)
 }
 
 pub(super) fn draw_frame<DB: DrawingBackend, CT: CoordTranslate>(

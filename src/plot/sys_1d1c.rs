@@ -61,9 +61,9 @@ impl Condensate<System1D1C> {
     /// Animates the recorded density $n(x) = |\psi(x)|^2$ as an MP4.
     ///
     /// Pass a `directory` containing `iterN.bin` snapshots and an `.mp4`
-    /// output `path`. Frames are drawn in numeric iteration order with a fixed
-    /// density axis. The snapshots must use the same grid and physical domain
-    /// as this condensate.
+    /// output `path`. Frames are drawn in numeric iteration order. The density
+    /// axis scales to the maximum density in each frame. The snapshots must
+    /// use the same grid and physical domain as this condensate.
     ///
     /// Encoding requires `ffmpeg` on `PATH` with the `libx264` encoder. The
     /// frame delay is rounded to the nearest millisecond and limited to the
@@ -106,7 +106,7 @@ impl Condensate<System1D1C> {
     /// Animates the recorded density $n(x) = |\psi(x)|^2$ and phase
     /// $\arg\psi(x)$ side by side as an MP4.
     ///
-    /// Uses the same snapshot directory, grid, and frame delay conventions as
+    /// Uses the same snapshot directory, grid, density scale, and frame delay as
     /// [`animate_density()`](Self::animate_density).
     pub fn animate_density_and_phase(
         &self,

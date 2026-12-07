@@ -45,10 +45,11 @@ information.
 ## Methods
 
 CPU methods are available by default, and the optional `cuda` feature enables
-GPU methods utilizing CUDA. The `plot` feature enables plotting.
+GPU methods utilizing CUDA.
 
-To export MP4 animations, install FFmpeg with the `libx264` encoder and make
-sure the `ffmpeg` executable is on your `PATH`.
+The `plot` feature enables plotting and video animation. To export MP4
+animations, install FFmpeg with the `libx264` encoder and make sure the `ffmpeg`
+executable is on your `PATH`.
 
 ## Further examples
 
