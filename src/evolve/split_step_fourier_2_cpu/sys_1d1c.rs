@@ -52,13 +52,16 @@ impl Condensate<System1D1C> {
         let mut op_velocity = None;
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
-            monitor.start_run();
+            monitor.start_run()?;
             self.monitor_evolve(0, num_iter, |condensate| {
                 condensate.observables_cpu(condensate.real_time)
             })?;
         }
 
         for iter in 1..=num_iter {
+            #[cfg(feature = "cuda")]
+            self.gpu.state.dirty_cpu();
+
             let midpoint = self.real_time + 0.5 * dt;
             let velocity = self
                 .frame

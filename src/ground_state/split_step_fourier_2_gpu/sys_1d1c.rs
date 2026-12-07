@@ -117,13 +117,15 @@ impl Condensate<System1D1C> {
         };
 
         if let Some(monitor) = self.ground_state_monitor.as_mut() {
-            monitor.start_run();
+            monitor.start_run()?;
             self.monitor_ground_state(0, max_iter, dt, |condensate| {
                 condensate.observables_gpu(condensate.imaginary_time)
             })?;
         }
 
         for iter in 1..=max_iter {
+            self.gpu.state.dirty_gpu();
+
             let midpoint = self.imaginary_time + 0.5 * dt;
             let velocity = self
                 .frame
