@@ -81,7 +81,7 @@ pub use components::ComponentId;
 pub use condensate::{
     Condensate, CondensateConfig1D1C, CondensateConfig1D2C,
     CondensateConfig2D1C, CondensateConfig2D2C, CondensateConfig3D1C,
-    CondensateConfig3D2C,
+    CondensateConfig3D2C, Slice,
 };
 pub use error::SuperGrossError;
 pub use evolve::EvolveMethod;
@@ -99,7 +99,7 @@ pub use observables::{
     Observables2D2C, Observables3D1C, Observables3D2C, ObservablesBackend,
 };
 #[cfg(feature = "plot")]
-pub use plot::{AxisScale, Slice};
+pub use plot::AxisScale;
 pub use system::{
     System1D1C, System1D2C, System2D1C, System2D2C, System3D1C, System3D2C,
 };

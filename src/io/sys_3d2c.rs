@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use super::helpers::{read_order_parameter, write_order_parameter};
+use super::helpers::{read_order_parameter, write_order_parameter_plane};
 use crate::components::ComponentId;
-use crate::condensate::Condensate;
+use crate::condensate::{Condensate, Slice};
 use crate::error::Result;
 use crate::system::System3D2C;
 
@@ -42,6 +42,10 @@ impl Condensate<System3D2C> {
 
     /// Writes the selected component's order parameter to a `.txt` or `.bin` file.
     ///
+    /// Pass `None` to write the selected component's full order parameter and
+    /// pass `Some(slice)` to write the plane nearest to the requested coordinate.
+    /// This argument applies independently of [`set_slice`](Self::set_slice).
+    ///
     /// The extension selects the format:
     /// - `.txt`: one line per grid point, containing whitespace-separated real
     ///   and imaginary parts with full `f64` precision.
@@ -49,17 +53,21 @@ impl Condensate<System3D2C> {
     ///   exactly 16 bytes per grid point.
     ///
     /// Both formats use increasing grid-index order, with `z` varying fastest, then `y`, then `x`,
-    /// and store no grid information.
-    /// An existing file is overwritten.
+    /// skipping the fixed axis for a slice. Neither format stores grid or
+    /// slice information. An existing file is overwritten.
     ///
-    /// Returns an error for unsupported extensions, file errors, or failed GPU
-    /// synchronization.
+    /// Returns an error for a non-finite or out-of-grid slice position, an
+    /// unsupported extension, file errors, or failed GPU synchronization.
     pub fn write_order_parameter(
         &mut self,
         component: ComponentId,
         path: impl AsRef<Path>,
+        slice: Option<Slice>,
     ) -> Result<()> {
+        let plane = slice
+            .map(|slice| slice.axis_index(&self.grid))
+            .transpose()?;
         let psi = self.order_parameter(component)?;
-        write_order_parameter(path, psi)
+        write_order_parameter_plane(path, psi, plane)
     }
 }

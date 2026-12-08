@@ -6,11 +6,33 @@ use num_complex::Complex;
 #[cfg(feature = "cuda")]
 use crate::closure::Closure;
 use crate::components::ComponentId;
-use crate::condensate::Condensate;
+use crate::condensate::{Condensate, Slice};
 use crate::error::Result;
 use crate::system::System3D2C;
 
 impl Condensate<System3D2C> {
+    /// Sets the default coordinate plane for operations that use a two-dimensional
+    /// slice.
+    ///
+    /// Monitors record this plane for each component when
+    /// [`record_order_parameter`](crate::MonitorConfig::record_order_parameter)
+    /// is enabled. The default is initially unset. Operations that take an explicit
+    /// slice use that argument independently of this setting.
+    ///
+    /// The position must be finite and within the sampled coordinates along
+    /// the perpendicular axis. An invalid position leaves the previous setting intact.
+    pub fn set_slice(&mut self, slice: Slice) -> Result<()> {
+        slice.axis_index(&self.grid)?;
+        self.slice = Some(slice);
+
+        Ok(())
+    }
+
+    /// Clears the slice set by [`set_slice`](Self::set_slice).
+    pub fn clear_slice(&mut self) {
+        self.slice = None;
+    }
+
     /// Sets the external trap potential $V_{\mathrm{trap},j}(\mathbf{r},t)$ for
     /// the selected component.
     ///

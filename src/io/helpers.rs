@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::Path;
 
-use ndarray::{Array, ArrayView, ArrayViewMut, Dimension};
+use ndarray::{Array, ArrayView, ArrayViewMut, Axis, Dimension, RemoveAxis};
 use num_complex::Complex;
 
 use crate::error::{Result, SuperGrossError};
@@ -35,6 +35,19 @@ pub(super) fn read_order_parameter<D: Dimension>(
     }
 
     normalize_component_cpu(psi, measure, normalization)
+}
+
+pub(super) fn write_order_parameter_plane<D: RemoveAxis>(
+    path: impl AsRef<Path>,
+    psi: ArrayView<'_, Complex<f64>, D>,
+    plane: Option<(Axis, usize)>,
+) -> Result<()> {
+    match plane {
+        Some((axis, index)) => {
+            write_order_parameter(path, psi.index_axis_move(axis, index))
+        }
+        None => write_order_parameter(path, psi),
+    }
 }
 
 pub(super) fn write_order_parameter<D: Dimension>(

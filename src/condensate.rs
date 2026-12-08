@@ -1,6 +1,7 @@
 mod cpu;
 #[cfg(feature = "cuda")]
 pub(crate) mod gpu;
+mod slice;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
@@ -12,6 +13,8 @@ pub use cpu::{
     CondensateConfig1D1C, CondensateConfig1D2C, CondensateConfig2D1C,
     CondensateConfig2D2C, CondensateConfig3D1C, CondensateConfig3D2C,
 };
+
+pub use slice::Slice;
 
 use crate::evolve::EvolveMethod;
 use crate::ground_state::GroundStateMethod;
@@ -39,6 +42,8 @@ pub struct Condensate<S: System> {
 
     pub(crate) imaginary_time: f64,
     pub(crate) real_time: f64,
+
+    pub(crate) slice: Option<Slice>,
 
     pub(crate) ground_state_method: Option<GroundStateMethod>,
     pub(crate) evolve_method: Option<EvolveMethod>,

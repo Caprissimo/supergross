@@ -112,6 +112,7 @@ impl Condensate<System1D2C> {
             ground_state_constraint: None,
             imaginary_time: 0.0,
             real_time: 0.0,
+            slice: None,
             ground_state_method: None,
             evolve_method: None,
             ground_state_monitor: None,

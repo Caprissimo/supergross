@@ -13,5 +13,5 @@ mod sys_2d2c;
 mod sys_3d1c;
 mod sys_3d2c;
 
+use crate::Slice;
 pub use records::AxisScale;
-pub use slice::Slice;

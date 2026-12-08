@@ -77,6 +77,10 @@ pub struct MonitorConfig {
     /// directory with [`Condensate::last_ground_state_recording_dir`] or
     /// [`Condensate::last_evolve_recording_dir`].
     ///
+    /// For 3D systems, monitors record the full volume by default.
+    /// Call `set_slice` on the condensate to reduce the recorded data to
+    /// a select a plane. Call `clear_slice` to restore full-volume recording.
+    ///
     /// Snapshots use the [binary order parameter format](crate::Condensate1D1C::write_order_parameter).
     /// Iteration `N` is
     /// written to `iterN.bin` for one component or to `iterN_c1.bin` and

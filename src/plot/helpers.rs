@@ -1,7 +1,7 @@
 use std::f64::consts::{FRAC_PI_2, PI};
 use std::path::Path;
 
-use ndarray::{ArrayView, ArrayView1, Dimension};
+use ndarray::{ArrayView, Dimension};
 use num_complex::Complex;
 use plotters::coord::ranged1d::{DefaultFormatting, KeyPointHint};
 use plotters::coord::types::RangedCoordf64;
@@ -23,30 +23,6 @@ pub(super) fn validate_png_path(path: &Path) -> Result<()> {
     }
 
     Ok(())
-}
-
-pub(super) fn nearest_grid_index(
-    name: &'static str,
-    position: f64,
-    coordinates: ArrayView1<'_, f64>,
-) -> Result<usize> {
-    if !position.is_finite() {
-        return Err(SuperGrossError::InvalidArgument {
-            name,
-            reason: "must be finite",
-        });
-    }
-    let last = coordinates.len() - 1;
-    if !(coordinates[0]..=coordinates[last]).contains(&position) {
-        return Err(SuperGrossError::InvalidArgument {
-            name,
-            reason: "must be within the sampled grid coordinates",
-        });
-    }
-    let spacing = coordinates[1] - coordinates[0];
-    let index = ((position - coordinates[0]) / spacing).round() as usize;
-
-    Ok(index.min(last))
 }
 
 pub(super) fn density_maximum<D: Dimension>(
