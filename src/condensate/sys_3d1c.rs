@@ -10,6 +10,12 @@ use crate::error::Result;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
+    /// Returns the slice passed to [`set_slice`](Self::set_slice), or `None`
+    /// if the slice is unset.
+    pub fn slice(&self) -> Option<Slice> {
+        self.slice
+    }
+
     /// Sets the default coordinate plane for operations that use a two-dimensional
     /// slice.
     ///

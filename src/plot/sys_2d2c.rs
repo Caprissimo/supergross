@@ -89,6 +89,7 @@ impl Condensate<System2D2C> {
             path.as_ref(),
             frame_delay,
             [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
+            None,
         )
     }
 
@@ -108,6 +109,7 @@ impl Condensate<System2D2C> {
             path.as_ref(),
             frame_delay,
             [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
+            None,
         )
     }
 
@@ -128,6 +130,7 @@ impl Condensate<System2D2C> {
             path.as_ref(),
             frame_delay,
             [("x", self.grid.x.pos.view()), ("y", self.grid.y.pos.view())],
+            None,
         )
     }
 }

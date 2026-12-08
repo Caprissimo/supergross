@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::time::Duration;
 
 use super::Slice;
 use crate::condensate::Condensate;
@@ -92,6 +93,107 @@ impl Condensate<System3D2C> {
             path.as_ref(),
             slice.axes,
             slice.components,
+        )
+    }
+
+    /// Animates each component's recorded density
+    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as side-by-side heatmaps
+    /// in the selected plane and saves the result as an MP4.
+    ///
+    /// Pass a `directory` containing `iterN_c1.bin` and `iterN_c2.bin`
+    /// pairs and an `.mp4` output `path`. Frames are drawn in numeric iteration
+    /// order. Each component's color scale uses its maximum density on the
+    /// selected plane in each frame. The snapshots must use the same grid and
+    /// physical domain as this condensate.
+    ///
+    /// Pass `None` for two-dimensional input data. Configure the recorded plane
+    /// with [`set_slice`](Self::set_slice) so that it matches the data.
+    ///
+    /// Pass `Some(slice)` for three-dimensional input data. Each frame uses
+    /// the sampled plane nearest to the requested coordinate, independently of
+    /// [`set_slice`](Self::set_slice).
+    ///
+    /// Encoding requires `ffmpeg` on `PATH` with the `libx264` encoder. The
+    /// frame delay is rounded to the nearest millisecond and limited to the
+    /// range from 1 ms to 655.35 seconds.
+    ///
+    /// Returns an error if the required slice is missing or invalid, no snapshots
+    /// are found, a snapshot pair is incomplete, a snapshot is invalid or unreadable,
+    /// `path` lacks the `.mp4` extension, or rendering or encoding fails.
+    pub fn animate_density_slice(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+        slice: Option<Slice>,
+    ) -> Result<()> {
+        let (axes, volume) = self.animation_plane(slice)?;
+        super::animation::animate_density_heatmap::<2>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            axes,
+            volume,
+        )
+    }
+
+    /// Animates each component's recorded phase $\arg\psi_j(\mathbf{r})$
+    /// as side-by-side heatmaps in the selected plane and saves the result as an MP4.
+    ///
+    /// Pass `None` for two-dimensional input data. Configure the recorded plane
+    /// with [`set_slice`](Self::set_slice) so that it matches the data.
+    ///
+    /// Pass `Some(slice)` for three-dimensional input data. Each frame uses
+    /// the sampled plane nearest to the requested coordinate, independently of
+    /// [`set_slice`](Self::set_slice).
+    ///
+    /// The grid, snapshot directory, and frame delay follow the
+    /// conventions of [`animate_density_slice`](Self::animate_density_slice).
+    pub fn animate_phase_slice(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+        slice: Option<Slice>,
+    ) -> Result<()> {
+        let (axes, volume) = self.animation_plane(slice)?;
+        super::animation::animate_phase_heatmap::<2>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            axes,
+            volume,
+        )
+    }
+
+    /// Animates each component's recorded density
+    /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ and phase
+    /// $\arg\psi_j(\mathbf{r})$ as heatmaps in the selected plane, with one
+    /// row per component, and saves the result as an MP4.
+    ///
+    /// Pass `None` for two-dimensional input data. Configure the recorded plane
+    /// with [`set_slice`](Self::set_slice) so that it matches the data.
+    ///
+    /// Pass `Some(slice)` for three-dimensional input data. Each frame uses
+    /// the sampled plane nearest to the requested coordinate, independently of
+    /// [`set_slice`](Self::set_slice).
+    ///
+    /// The grid, snapshot directory, density scale, and frame delay follow the
+    /// conventions of [`animate_density_slice`](Self::animate_density_slice).
+    pub fn animate_density_and_phase_slice(
+        &self,
+        directory: impl AsRef<Path>,
+        path: impl AsRef<Path>,
+        frame_delay: Duration,
+        slice: Option<Slice>,
+    ) -> Result<()> {
+        let (axes, volume) = self.animation_plane(slice)?;
+        super::animation::animate_density_and_phase_heatmap::<2>(
+            directory.as_ref(),
+            path.as_ref(),
+            frame_delay,
+            axes,
+            volume,
         )
     }
 }
