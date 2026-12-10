@@ -13,7 +13,11 @@ captures, `+`, `-`, `*`, `/`, `sin`, `cos`, `exp`, `ln`, `sqrt`, `abs`, `powf`,
 `let` bindings, assignments, and `Complex::new` for complex results. Captured
 values used by the expression must be `f64`. Local bindings require an
 initializer. Use `let mut name = value;` to declare a mutable local and `name =
-expression;` to update it. These syntax restrictions also apply without `cuda`.
+expression;` to update it. Use `if`, `else if`, and `else` as statements before
+the block's final expression. Conditions can compare `f64` values with `==`,
+`!=`, `<`, `<=`, `>`, and `>=`. Each branch can declare its own locals and
+update mutable locals from an enclosing block. These syntax restrictions also
+apply without `cuda`.
 
 When using CUDA, closure argument names become parameter names in generated CUDA
 code. Avoid keywords such as `class`, `template`, and `typename`, and names that

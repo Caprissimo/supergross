@@ -145,6 +145,32 @@ fn mutable_locals_and_assignment() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn conditional_statements() -> Result<(), Box<dyn Error>> {
+    let threshold = 2.0;
+    assert_cpu_gpu_match(
+        closure!(move |x| {
+            let mut y = x;
+            if x < 0.0 {
+                let x = -x;
+                y = x;
+                if x > threshold {
+                    y = y + 1.0;
+                }
+            } else if x == 0.0 {
+                y = threshold;
+            } else {
+                let x = x * x;
+                y = y + x + 1.0;
+            }
+
+            y + x
+        }),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
 fn complex_output() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|(x, y)| Complex::new(x - 2.0 * y, x + 2.0 * y)),

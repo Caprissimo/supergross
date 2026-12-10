@@ -1,6 +1,9 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{BinOp, Expr, ExprClosure, Lit, Pat, Stmt, UnOp, parse_macro_input};
+use syn::{
+    BinOp, Block, Expr, ExprClosure, ExprIf, Lit, Pat, Stmt, UnOp,
+    parse_macro_input,
+};
 
 #[proc_macro]
 pub fn closure(input: TokenStream) -> TokenStream {
@@ -48,6 +51,7 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
         Expr::Block(block) => quote!(#block),
         expression => quote!({ #expression }),
     };
+
     Ok(quote! {
         {
             let #values: [f64; #capture_count] = [#(#captures),*];
@@ -134,15 +138,35 @@ fn cuda_body(
         ));
     };
     let mut source = String::new();
+    cuda_statements(statements, &mut bindings, captures, &mut source)?;
+    source.push_str(&format!(
+        "return {};",
+        cuda_expression(result, &bindings, captures)?
+    ));
+
+    Ok(source)
+}
+
+fn cuda_statements(
+    statements: &[Stmt],
+    bindings: &mut Vec<Binding>,
+    captures: &mut Vec<syn::Ident>,
+    source: &mut String,
+) -> syn::Result<()> {
     for statement in statements {
-        if let Stmt::Expr(Expr::Assign(assign), Some(_)) = statement
+        if let Stmt::Expr(Expr::If(branch), _) = statement {
+            cuda_if(branch, bindings, captures, source)?;
+            source.push('\n');
+            continue;
+        }
+        if let Stmt::Expr(Expr::Assign(assign), _) = statement
             && assign.attrs.is_empty()
         {
             let target = &*assign.left;
             let binding = match target {
                 Expr::Path(path) if path.qself.is_none() => {
                     path.path.get_ident().and_then(|ident| {
-                        find_binding(&bindings, &ident.to_string())
+                        find_binding(bindings, &ident.to_string())
                     })
                 }
                 _ => None,
@@ -154,14 +178,14 @@ fn cuda_body(
                     "assignment requires a mutable local variable",
                 ));
             };
-            let value = cuda_expression(&assign.right, &bindings, captures)?;
+            let value = cuda_expression(&assign.right, bindings, captures)?;
             source.push_str(&format!("{} = {value};\n", binding.cuda_name));
             continue;
         }
         let Stmt::Local(local) = statement else {
             return Err(syn::Error::new_spanned(
                 statement,
-                "only let bindings and plain assignments are supported before the final expression",
+                "expected a let binding, plain assignment, or if statement",
             ));
         };
         local.modifiers.require_empty()?;
@@ -193,7 +217,7 @@ fn cuda_body(
                 "let-else is not supported",
             ));
         }
-        let value = cuda_expression(&init.expr, &bindings, captures)?;
+        let value = cuda_expression(&init.expr, bindings, captures)?;
         let mut name = format!("sg_local_{}", bindings.len());
         while bindings.iter().any(|binding| binding.cuda_name == name) {
             name.push('_');
@@ -207,11 +231,59 @@ fn cuda_body(
             mutable,
         });
     }
-    source.push_str(&format!(
-        "return {};",
-        cuda_expression(result, &bindings, captures)?
-    ));
-    Ok(source)
+
+    Ok(())
+}
+
+fn cuda_if(
+    branch: &ExprIf,
+    bindings: &mut Vec<Binding>,
+    captures: &mut Vec<syn::Ident>,
+    source: &mut String,
+) -> syn::Result<()> {
+    if !branch.attrs.is_empty() {
+        return Err(syn::Error::new_spanned(
+            branch,
+            "expected an if statement without attributes",
+        ));
+    }
+    let condition = cuda_expression(&branch.cond, bindings, captures)?;
+    source.push_str(&format!("if ({condition}) "));
+    cuda_branch(&branch.then_branch, bindings, captures, source)?;
+    if let Some((_, alternative)) = &branch.else_branch {
+        source.push_str(" else ");
+        match &**alternative {
+            Expr::If(branch) => cuda_if(branch, bindings, captures, source)?,
+            Expr::Block(block)
+                if block.attrs.is_empty() && block.label.is_none() =>
+            {
+                cuda_branch(&block.block, bindings, captures, source)?;
+            }
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    alternative,
+                    "expected a plain else block or else if statement",
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn cuda_branch(
+    block: &Block,
+    bindings: &mut Vec<Binding>,
+    captures: &mut Vec<syn::Ident>,
+    source: &mut String,
+) -> syn::Result<()> {
+    let binding_count = bindings.len();
+    source.push_str("{\n");
+    cuda_statements(&block.stmts, bindings, captures, source)?;
+    bindings.truncate(binding_count);
+    source.push('}');
+
+    Ok(())
 }
 
 fn cuda_expression(
@@ -220,6 +292,12 @@ fn cuda_expression(
     captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     match expr {
+        Expr::If(_) => {
+            return Err(syn::Error::new_spanned(
+                expr,
+                "if is only supported as a statement before the final expression",
+            ));
+        }
         Expr::Return(_) => {
             return Err(syn::Error::new_spanned(
                 expr,
@@ -323,10 +401,16 @@ fn cuda_expression(
                 BinOp::Sub(_) => "-",
                 BinOp::Mul(_) => "*",
                 BinOp::Div(_) => "/",
+                BinOp::Eq(_) => "==",
+                BinOp::Ne(_) => "!=",
+                BinOp::Lt(_) => "<",
+                BinOp::Le(_) => "<=",
+                BinOp::Gt(_) => ">",
+                BinOp::Ge(_) => ">=",
                 _ => {
                     return Err(syn::Error::new_spanned(
                         expr,
-                        "only +, -, *, and / are supported",
+                        "only scalar arithmetic (+, -, *, /) and comparisons (==, !=, <, <=, >, >=) are supported",
                     ));
                 }
             };
@@ -338,8 +422,9 @@ fn cuda_expression(
         }
         _ => {}
     }
+
     Err(syn::Error::new_spanned(
         expr,
-        "expected an expression evaluating to f64 or Complex<f64>; supported expressions are floating-point literals, f64 captures, local variables, scalar arithmetic, supported mathematical method calls, Complex::new(re, im) with f64 components, and parenthesized expressions",
+        "expected a floating-point literal, f64 capture, local variable, scalar arithmetic or comparison, supported mathematical method call, Complex::new(re, im) with f64 components, or parenthesized expression",
     ))
 }
