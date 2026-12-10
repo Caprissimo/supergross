@@ -31,7 +31,11 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
 
     let bindings = arguments
         .iter()
-        .map(|name| (name.clone(), name.clone()))
+        .map(|name| Binding {
+            rust_name: name.clone(),
+            cuda_name: name.clone(),
+            mutable: false,
+        })
         .collect();
     let mut captures = Vec::new();
     let cuda_body = cuda_body(&closure.body, bindings, &mut captures)?;
@@ -91,9 +95,25 @@ fn argument_type(
     Ok(quote!(f64))
 }
 
+struct Binding {
+    rust_name: String,
+    cuda_name: String,
+    mutable: bool,
+}
+
+fn find_binding<'a>(
+    bindings: &'a [Binding],
+    name: &str,
+) -> Option<&'a Binding> {
+    bindings
+        .iter()
+        .rev()
+        .find(|binding| binding.rust_name == name)
+}
+
 fn cuda_body(
     expr: &Expr,
-    mut bindings: Vec<(String, String)>,
+    mut bindings: Vec<Binding>,
     captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     let Expr::Block(block) = expr else {
@@ -115,10 +135,33 @@ fn cuda_body(
     };
     let mut source = String::new();
     for statement in statements {
+        if let Stmt::Expr(Expr::Assign(assign), Some(_)) = statement
+            && assign.attrs.is_empty()
+        {
+            let target = &*assign.left;
+            let binding = match target {
+                Expr::Path(path) if path.qself.is_none() => {
+                    path.path.get_ident().and_then(|ident| {
+                        find_binding(&bindings, &ident.to_string())
+                    })
+                }
+                _ => None,
+            };
+            let Some(binding) = binding.filter(|binding| binding.mutable)
+            else {
+                return Err(syn::Error::new_spanned(
+                    target,
+                    "assignment requires a mutable local variable",
+                ));
+            };
+            let value = cuda_expression(&assign.right, &bindings, captures)?;
+            source.push_str(&format!("{} = {value};\n", binding.cuda_name));
+            continue;
+        }
         let Stmt::Local(local) = statement else {
             return Err(syn::Error::new_spanned(
                 statement,
-                "only let bindings are supported before the final expression",
+                "only let bindings and plain assignments are supported before the final expression",
             ));
         };
         local.modifiers.require_empty()?;
@@ -131,12 +174,11 @@ fn cuda_body(
         if !local.attrs.is_empty()
             || !ident.attrs.is_empty()
             || ident.by_ref.is_some()
-            || ident.mutability.is_some()
             || ident.subpat.is_some()
         {
             return Err(syn::Error::new_spanned(
                 local,
-                "expected an immutable let binding without attributes",
+                "expected a plain let binding without attributes",
             ));
         }
         let Some(init) = &local.init else {
@@ -153,11 +195,17 @@ fn cuda_body(
         }
         let value = cuda_expression(&init.expr, &bindings, captures)?;
         let mut name = format!("sg_local_{}", bindings.len());
-        while bindings.iter().any(|(_, existing)| existing == &name) {
+        while bindings.iter().any(|binding| binding.cuda_name == name) {
             name.push('_');
         }
-        source.push_str(&format!("const auto {name} = {value};\n"));
-        bindings.push((ident.ident.to_string(), name));
+        let mutable = ident.mutability.is_some();
+        let qualifier = if mutable { "" } else { "const " };
+        source.push_str(&format!("{qualifier}auto {name} = {value};\n"));
+        bindings.push(Binding {
+            rust_name: ident.ident.to_string(),
+            cuda_name: name,
+            mutable,
+        });
     }
     source.push_str(&format!(
         "return {};",
@@ -168,7 +216,7 @@ fn cuda_body(
 
 fn cuda_expression(
     expr: &Expr,
-    bindings: &[(String, String)],
+    bindings: &[Binding],
     captures: &mut Vec<syn::Ident>,
 ) -> syn::Result<String> {
     match expr {
@@ -188,12 +236,8 @@ fn cuda_expression(
         Expr::Path(path) if path.qself.is_none() => {
             if let Some(ident) = path.path.get_ident() {
                 let name = ident.to_string();
-                if let Some((_, cuda_name)) = bindings
-                    .iter()
-                    .rev()
-                    .find(|(rust_name, _)| rust_name == &name)
-                {
-                    return Ok(cuda_name.clone());
+                if let Some(binding) = find_binding(bindings, &name) {
+                    return Ok(binding.cuda_name.clone());
                 }
                 let index = match captures
                     .iter()

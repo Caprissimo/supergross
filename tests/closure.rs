@@ -130,6 +130,21 @@ fn move_capture_and_locals() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn mutable_locals_and_assignment() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|x| {
+            let mut y = 1.0;
+            y = x + 0.5 * y;
+            let mut y = y - x * x;
+            y = -y;
+            y + x
+        }),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
 fn complex_output() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|(x, y)| Complex::new(x - 2.0 * y, x + 2.0 * y)),

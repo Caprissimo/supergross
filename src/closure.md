@@ -7,12 +7,13 @@ and the `closure!` macro produces both. Without the `cuda` feature, it returns
 an ordinary Rust closure, and using `closure!` thus lets the same source compile
 with either feature configuration.
 
-The macro accepts a restricted closure expression. Arguments are `f64` values
-or tuples of `f64` values. The body can use floating-point literals, `f64`
+The macro accepts a restricted closure expression. Arguments are `f64` values or
+tuples of `f64` values. The body can use floating-point literals, `f64`
 captures, `+`, `-`, `*`, `/`, `sin`, `cos`, `exp`, `ln`, `sqrt`, `abs`, `powf`,
-immutable `let` bindings, and `Complex::new` for complex results. Captured
-values used by the expression must be `f64`. These syntax restrictions also
-apply without `cuda`.
+`let` bindings, assignments, and `Complex::new` for complex results. Captured
+values used by the expression must be `f64`. Local bindings require an
+initializer. Use `let mut name = value;` to declare a mutable local and `name =
+expression;` to update it. These syntax restrictions also apply without `cuda`.
 
 When using CUDA, closure argument names become parameter names in generated CUDA
 code. Avoid keywords such as `class`, `template`, and `typename`, and names that
