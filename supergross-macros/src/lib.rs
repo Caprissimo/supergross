@@ -1,8 +1,8 @@
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
-    BinOp, Block, Expr, ExprClosure, ExprIf, Lit, Pat, Stmt, UnOp,
-    parse_macro_input,
+    BinOp, Block, Expr, ExprClosure, ExprForLoop, ExprIf, Lit, Pat,
+    RangeLimits, Stmt, Type, UnOp, parse_macro_input,
 };
 
 #[proc_macro]
@@ -37,7 +37,7 @@ fn expand(closure: ExprClosure) -> syn::Result<proc_macro2::TokenStream> {
         .map(|name| Binding {
             rust_name: name.clone(),
             cuda_name: name.clone(),
-            mutable: false,
+            kind: BindingKind::Immutable,
         })
         .collect();
     let mut captures = Vec::new();
@@ -102,7 +102,14 @@ fn argument_type(
 struct Binding {
     rust_name: String,
     cuda_name: String,
-    mutable: bool,
+    kind: BindingKind,
+}
+
+#[derive(PartialEq, Eq)]
+enum BindingKind {
+    Immutable,
+    Mutable,
+    LoopCounter,
 }
 
 fn find_binding<'a>(
@@ -113,6 +120,15 @@ fn find_binding<'a>(
         .iter()
         .rev()
         .find(|binding| binding.rust_name == name)
+}
+
+fn cuda_local_name(bindings: &[Binding]) -> String {
+    let mut name = format!("sg_local_{}", bindings.len());
+    while bindings.iter().any(|binding| binding.cuda_name == name) {
+        name.push('_');
+    }
+
+    name
 }
 
 fn cuda_body(
@@ -159,6 +175,11 @@ fn cuda_statements(
             source.push('\n');
             continue;
         }
+        if let Stmt::Expr(Expr::ForLoop(loop_expr), _) = statement {
+            cuda_for(loop_expr, bindings, captures, source)?;
+            source.push('\n');
+            continue;
+        }
         if let Stmt::Expr(Expr::Assign(assign), _) = statement
             && assign.attrs.is_empty()
         {
@@ -171,7 +192,8 @@ fn cuda_statements(
                 }
                 _ => None,
             };
-            let Some(binding) = binding.filter(|binding| binding.mutable)
+            let Some(binding) =
+                binding.filter(|binding| binding.kind == BindingKind::Mutable)
             else {
                 return Err(syn::Error::new_spanned(
                     target,
@@ -185,7 +207,7 @@ fn cuda_statements(
         let Stmt::Local(local) = statement else {
             return Err(syn::Error::new_spanned(
                 statement,
-                "expected a let binding, plain assignment, or if statement",
+                "expected a let binding, plain assignment, if statement, or for loop",
             ));
         };
         local.modifiers.require_empty()?;
@@ -218,17 +240,17 @@ fn cuda_statements(
             ));
         }
         let value = cuda_expression(&init.expr, bindings, captures)?;
-        let mut name = format!("sg_local_{}", bindings.len());
-        while bindings.iter().any(|binding| binding.cuda_name == name) {
-            name.push('_');
-        }
-        let mutable = ident.mutability.is_some();
-        let qualifier = if mutable { "" } else { "const " };
+        let name = cuda_local_name(bindings);
+        let (kind, qualifier) = if ident.mutability.is_some() {
+            (BindingKind::Mutable, "")
+        } else {
+            (BindingKind::Immutable, "const ")
+        };
         source.push_str(&format!("{qualifier}auto {name} = {value};\n"));
         bindings.push(Binding {
             rust_name: ident.ident.to_string(),
             cuda_name: name,
-            mutable,
+            kind,
         });
     }
 
@@ -249,7 +271,7 @@ fn cuda_if(
     }
     let condition = cuda_expression(&branch.cond, bindings, captures)?;
     source.push_str(&format!("if ({condition}) "));
-    cuda_branch(&branch.then_branch, bindings, captures, source)?;
+    cuda_block(&branch.then_branch, bindings, captures, source)?;
     if let Some((_, alternative)) = &branch.else_branch {
         source.push_str(" else ");
         match &**alternative {
@@ -257,7 +279,7 @@ fn cuda_if(
             Expr::Block(block)
                 if block.attrs.is_empty() && block.label.is_none() =>
             {
-                cuda_branch(&block.block, bindings, captures, source)?;
+                cuda_block(&block.block, bindings, captures, source)?;
             }
             _ => {
                 return Err(syn::Error::new_spanned(
@@ -271,7 +293,90 @@ fn cuda_if(
     Ok(())
 }
 
-fn cuda_branch(
+fn cuda_for(
+    loop_expr: &ExprForLoop,
+    bindings: &mut Vec<Binding>,
+    captures: &mut Vec<syn::Ident>,
+    source: &mut String,
+) -> syn::Result<()> {
+    if !loop_expr.attrs.is_empty() || loop_expr.label.is_some() {
+        return Err(syn::Error::new_spanned(
+            loop_expr,
+            "expected a for loop without attributes or a label",
+        ));
+    }
+    let rust_name = match &*loop_expr.pat {
+        Pat::Wild(wild) if wild.attrs.is_empty() => "_".to_owned(),
+        Pat::Ident(ident)
+            if ident.attrs.is_empty()
+                && ident.by_ref.is_none()
+                && ident.mutability.is_none()
+                && ident.subpat.is_none() =>
+        {
+            ident.ident.to_string()
+        }
+        _ => {
+            return Err(syn::Error::new_spanned(
+                &loop_expr.pat,
+                "expected _ or an unused loop counter name",
+            ));
+        }
+    };
+    let (start, end) = match &*loop_expr.expr {
+        Expr::Range(syn::ExprRange {
+            attrs,
+            start: Some(start),
+            limits: RangeLimits::HalfOpen(_),
+            end: Some(end),
+            ..
+        }) if attrs.is_empty() => (loop_bound(start)?, loop_bound(end)?),
+        _ => {
+            return Err(syn::Error::new_spanned(
+                &loop_expr.expr,
+                "expected a half-open range written as start..end",
+            ));
+        }
+    };
+    let name = cuda_local_name(bindings);
+    source.push_str(&format!(
+        "for (int {name} = {start}; {name} < {end}; ++{name}) "
+    ));
+    bindings.push(Binding {
+        rust_name,
+        cuda_name: name,
+        kind: BindingKind::LoopCounter,
+    });
+    cuda_block(&loop_expr.body, bindings, captures, source)?;
+    bindings.pop();
+
+    Ok(())
+}
+
+fn loop_bound(expr: &Expr) -> syn::Result<i32> {
+    let (sign, bound) = match expr {
+        Expr::Unary(unary)
+            if matches!(unary.op, UnOp::Neg(_)) && unary.attrs.is_empty() =>
+        {
+            ("-", &*unary.expr)
+        }
+        _ => ("", expr),
+    };
+    if let Expr::Lit(literal) = bound
+        && let Lit::Int(value) = &literal.lit
+        && literal.attrs.is_empty()
+        && value.suffix().is_empty()
+        && let Ok(bound) = format!("{sign}{}", value.base10_digits()).parse()
+    {
+        return Ok(bound);
+    }
+
+    Err(syn::Error::new_spanned(
+        expr,
+        "expected an unsuffixed integer literal in the i32 range",
+    ))
+}
+
+fn cuda_block(
     block: &Block,
     bindings: &mut Vec<Binding>,
     captures: &mut Vec<syn::Ident>,
@@ -311,10 +416,39 @@ fn cuda_expression(
                 }
             }
         }
+        Expr::Cast(cast) => {
+            if cast.attrs.is_empty()
+                && let Type::Path(ty) = &*cast.ty
+                && ty.qself.is_none()
+                && ty.path.is_ident("f64")
+                && let Expr::Path(path) = &*cast.expr
+                && path.attrs.is_empty()
+                && path.qself.is_none()
+                && let Some(ident) = path.path.get_ident()
+                && let Some(binding) =
+                    find_binding(bindings, &ident.to_string())
+                && binding.kind == BindingKind::LoopCounter
+            {
+                return Ok(format!(
+                    "static_cast<double>({})",
+                    binding.cuda_name
+                ));
+            }
+            return Err(syn::Error::new_spanned(
+                cast,
+                "only casts of a for loop counter to f64 are supported",
+            ));
+        }
         Expr::Path(path) if path.qself.is_none() => {
             if let Some(ident) = path.path.get_ident() {
                 let name = ident.to_string();
                 if let Some(binding) = find_binding(bindings, &name) {
+                    if binding.kind == BindingKind::LoopCounter {
+                        return Err(syn::Error::new_spanned(
+                            ident,
+                            "cast the for loop counter to f64 to use its value",
+                        ));
+                    }
                     return Ok(binding.cuda_name.clone());
                 }
                 let index = match captures

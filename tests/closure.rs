@@ -171,6 +171,41 @@ fn conditional_statements() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn fixed_range_for_loops() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|x| {
+            let mut acc = 0.0;
+            for _ in -2..2 {
+                let increment = x + 0.5;
+                for _ in 1..3 {
+                    acc = acc + increment
+                }
+            }
+
+            acc
+        }),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
+fn loop_counter_cast() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|x| {
+            let mut acc = 0.0;
+            for i in -2..2 {
+                acc = acc + x + i as f64;
+            }
+
+            acc
+        }),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
 fn complex_output() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|(x, y)| Complex::new(x - 2.0 * y, x + 2.0 * y)),

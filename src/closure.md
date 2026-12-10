@@ -1,5 +1,5 @@
 Used to transform a Rust closure into functions that can be used by both CPU and
-CUDA implementations.
+CUDA GPU implementations.
 
 When the `cuda` feature is enabled, setters for traps, local interactions, and
 order parameter initialization need a CUDA expression as well as a Rust closure,
@@ -16,8 +16,12 @@ initializer. Use `let mut name = value;` to declare a mutable local and `name =
 expression;` to update it. Use `if`, `else if`, and `else` as statements before
 the block's final expression. Conditions can compare `f64` values with `==`,
 `!=`, `<`, `<=`, `>`, and `>=`. Each branch can declare its own locals and
-update mutable locals from an enclosing block. These syntax restrictions also
-apply without `cuda`.
+update mutable locals from an enclosing block. Use a half-open range such as
+`0..3` for a fixed-count `for` loop. Both bounds must be unsuffixed integer
+literals in the `i32` range. Use an `f64` cast `i as f64` to read a named
+counter `i`, or use `_` for an unused counter. The loop body can declare locals
+and update mutable locals from the enclosing block. These syntax restrictions
+also apply without `cuda`.
 
 When using CUDA, closure argument names become parameter names in generated CUDA
 code. Avoid keywords such as `class`, `template`, and `typename`, and names that
