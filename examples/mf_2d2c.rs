@@ -1,26 +1,19 @@
 use std::time::Instant;
 
 use supergross::{
-    AdaptiveResidualConvergence, ComponentId, Condensate, CondensateConfig2D2C,
-    GroundStateMethod, MonitorConfig, MonitorInterval, System2D2C, closure,
+    AdaptiveResidualConvergence, ComponentId, Condensate2D2C,
+    CondensateConfig2D2C, GroundStateMethod, MonitorConfig, MonitorInterval,
+    closure,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
-    let nx_pow = 6;
-    let ny_pow = nx_pow;
-    let lx = 16.0;
-    let ly = lx;
-    let normalization1 = 1.0;
-    let normalization2 = normalization1;
-    let mass1 = 1.0;
-    let mass2 = mass1;
-    let mut condensate = Condensate::<System2D2C>::new(CondensateConfig2D2C {
-        grid_points_log2: (nx_pow, ny_pow),
-        lengths: (lx, ly),
-        normalization: (normalization1, normalization2),
-        mass: (mass1, mass2),
+    let mut condensate = Condensate2D2C::new(CondensateConfig2D2C {
+        grid_points_log2: (6, 6),
+        lengths: (16.0, 16.0),
+        normalization: (1.0, 1.0),
+        mass: (1.0, 1.0),
     })?;
 
     condensate.set_trap(
@@ -38,16 +31,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
     );
 
-    let g11 = 6.0;
-    let g22 = 6.0;
-    let g12 = 6.5484;
+    let g11 = 1.0;
+    let g22 = 1.0;
+    let g12 = 1.0;
     condensate.set_interaction_gp(
         ComponentId::First,
-        closure!(move |(n1, n2), _t| { g11 * n1 + g12 * n2 }),
+        closure!(move |(n1, n2), _t| g11 * n1 + g12 * n2),
     );
     condensate.set_interaction_gp(
         ComponentId::Second,
-        closure!(move |(n1, n2), _t| { g22 * n2 + g12 * n1 }),
+        closure!(move |(n1, n2), _t| g22 * n2 + g12 * n1),
     );
     condensate.set_interaction_energy_density(closure!(move |(n1, n2), _t| {
         0.5 * g11 * n1 * n1 + 0.5 * g22 * n2 * n2 + g12 * n1 * n2
@@ -56,23 +49,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.initialize_psi(
         ComponentId::First,
         closure!(|(x, y)| {
-            let omega = 0.4;
+            let omega = 1.0;
             (-0.5 * omega * (x * x + y * y)).exp()
         }),
     )?;
     condensate.initialize_psi(
         ComponentId::Second,
         closure!(|(x, y)| {
-            let omega = 0.4;
+            let omega = 1.0;
             (-0.5 * omega * (x * x + y * y)).exp()
         }),
     )?;
 
-    let dt = 1.0e-2;
-    let max_iter = 1000;
+    let mut monitor = MonitorConfig::default();
+    monitor.print_progress = MonitorInterval::EveryNIterations(100);
+    condensate.set_ground_state_monitor(monitor)?;
+
+    let dt = 2.0e-2;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-4,
-        check_interval: dt,
+        check_interval: 10.0 * dt,
         history_size: 32,
         step_reduction_factor: 0.5,
         max_relative_variation: 1.0e-6,
@@ -80,32 +76,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
-        max_iter,
+        max_iter: 1000,
         convergence,
     };
     condensate.set_ground_state_method(method)?;
-    let mut monitor = MonitorConfig::default();
-    monitor.print_custom = MonitorInterval::EveryNIterations(100);
-    condensate.set_ground_state_monitor(monitor)?;
-    condensate.set_ground_state_formatter(|info, observables| {
-        let progress = format!("{}/{}", info.iter, info.max_iter);
-        let width = 2 * info.max_iter.to_string().len() + 1;
-        let residual = observables
-            .component1
-            .residual
-            .max(observables.component2.residual);
-        format!(
-            "iteration {progress:<width$} residual = {:.6e}  dt={:.1e}",
-            residual, info.dt
-        )
-    })?;
-
     condensate.ground_state()?;
 
-    let observables = condensate.observables(0.0)?;
-    println!("{observables}");
-    let elapsed = start.elapsed();
-    println!("Time: {elapsed:?}");
+    println!("{}", condensate.observables(0.0)?);
+
+    println!("Time: {:?}", start.elapsed());
 
     Ok(())
 }

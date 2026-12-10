@@ -49,29 +49,13 @@ optional = true
 approx = "0.7"
 
 [[example]]
-name = "mf_1d1c_gpu"
-required-features = ["cuda"]
+name = "lhy_1d2c"
+required-features = ["plot"]
 
 [[example]]
-name = "mf_1d2c_gpu"
-required-features = ["cuda"]
+name = "lhy_2d1c"
+required-features = ["cuda", "plot"]
 
 [[example]]
-name = "mf_2d1c_gpu"
-required-features = ["cuda"]
-
-[[example]]
-name = "mf_2d2c_gpu"
-required-features = ["cuda"]
-
-[[example]]
-name = "mf_3d1c_gpu"
-required-features = ["cuda"]
-
-[[example]]
-name = "mf_ddi_3d1c_gpu"
-required-features = ["cuda"]
-
-[[example]]
-name = "mf_3d2c_gpu"
-required-features = ["cuda"]
+name = "lhy_3d1c"
+required-features = ["cuda", "plot"]

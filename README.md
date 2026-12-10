@@ -53,9 +53,36 @@ executable is on your `PATH`.
 
 ## Further examples
 
-- [1D single-component ground state](https://github.com/Caprissimo/supergross/blob/main/examples/mf_1d1c.rs) TODO: describe
+- [1D1C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_1d1c.rs)
   Run with
   `cargo run --release --example mf_1d1c`.
+- [1D2C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_1d2c.rs)
+  Run with
+  `cargo run --release --example mf_1d2c`.
+- [2D1C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_2d1c.rs)
+  Run with
+  `cargo run --release --example mf_2d1c`.
+- [2D2C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_2d2c.rs)
+  Run with
+  `cargo run --release --example mf_2d2c`.
+- [3D1C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_3d1c.rs)
+  Run with
+  `cargo run --release --example mf_3d1c`.
+- [3D2C mean-field system in a harmonic trap.](https://github.com/Caprissimo/supergross/blob/main/examples/mf_3d2c.rs)
+  Run with
+  `cargo run --release --example mf_3d2c`.
+- [1D2C LHY system with a momentum-constrained ground state and real-time evolution.](https://github.com/Caprissimo/supergross/blob/main/examples/lhy_1d2c.rs)
+  Based on arXiv:2110.15675.
+  Run with
+  `cargo run --release --example lhy_1d2c --features plot`.
+- [2D1C LHY droplet with a rotating ground state and real-time trap release.](https://github.com/Caprissimo/supergross/blob/main/examples/lhy_2d1c.rs)
+  Based on arXiv:1905.09738.
+  Run with
+  `cargo run --release --example lhy_2d1c --features cuda,plot`.
+- [3D1C dipolar LHY system in a toroidal trap.](https://github.com/Caprissimo/supergross/blob/main/examples/lhy_3d1c.rs)
+  Based on arXiv:2003.06408.
+  Run with
+  `cargo run --release --example lhy_3d1c --features cuda,plot`.
 
 ## Acknowledgements
 
