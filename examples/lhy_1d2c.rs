@@ -41,20 +41,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             - (2.0 / 3.0) * lhy * n * n.sqrt()
     }));
 
-    condensate.initialize_psi(
-        ComponentId::First,
-        closure!(|x| {
-            let omega = 0.01;
-            (-0.5 * omega * x * x).exp()
-        }),
-    )?;
-    condensate.initialize_psi(
-        ComponentId::Second,
-        closure!(|x| {
-            let omega = 0.01;
-            (-0.5 * omega * x * x).exp()
-        }),
-    )?;
+    let psi = closure!(|x| {
+        let omega = 0.01;
+        (-0.5 * omega * x * x).exp()
+    });
+    condensate.initialize_psi(ComponentId::First, psi.clone())?;
+    condensate.initialize_psi(ComponentId::Second, psi)?;
 
     condensate.set_ground_state_momentum(ConstraintScalarConfig {
         target: 0.1,

@@ -29,6 +29,7 @@ pub use crate::closure;
 
 #[cfg(feature = "cuda")]
 /// A Rust closure and its CUDA expression, produced by [`closure!`](crate::closure!).
+#[derive(Clone)]
 pub struct Closure<F> {
     cpu: F,
     arguments: &'static [&'static str],
