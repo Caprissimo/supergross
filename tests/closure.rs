@@ -10,8 +10,8 @@ use num_complex::Complex;
 use supergross::closure::{Closure, closure};
 
 const INPUTS: [f64; 16] = [
-    -4.0, -3.5, -3.0, -2.5, -2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0,
-    2.5, 3.0, 3.5,
+    -4.0, 10.0, -420.0, 6.9, 1917.0, 0.3333, 1.5e30, -0.5, 0.0, 0.5, 1.0, 1.5,
+    7.11, 33.334, 1.1111, 9.99e101,
 ];
 
 fn assert_cpu_gpu_match<F, R, const N: usize>(
@@ -215,11 +215,11 @@ fn complex_output() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn sine_and_cosine() -> Result<(), Box<dyn Error>> {
+fn minimum_and_maximum() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
-        closure!(|x| Complex::new(x.sin(), x.cos())),
+        closure!(|(x, y)| Complex::new(x.min(y), x.max(y))),
         INPUTS.as_chunks().0,
-        |f, [x]| f(x),
+        |f, [x, y]| f((x, y)),
     )
 }
 
@@ -235,8 +235,29 @@ fn exponential_logarithm_and_absolute_value() -> Result<(), Box<dyn Error>> {
 #[test]
 fn square_root_and_power() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
-        closure!(|x| Complex::new((x + 5.0).sqrt(), (x + 5.0).powf(1.5))),
+        closure!(|x| Complex::new(
+            (x.abs() + 5.0).sqrt(),
+            (x.abs() + 5.0).powf(1.5)
+        )),
         INPUTS.as_chunks().0,
         |f, [x]| f(x),
+    )
+}
+
+#[test]
+fn sine_and_cosine() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|x| Complex::new(x.sin(), x.cos())),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
+fn hyperbolic_tangent_and_arctangent() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|(x, y)| Complex::new(x.tanh(), y.atan2(x))),
+        INPUTS.as_chunks().0,
+        |f, [x, y]| f((x, y)),
     )
 }

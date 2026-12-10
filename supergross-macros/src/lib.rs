@@ -502,15 +502,19 @@ fn cuda_expression(
             {
                 "sin" => ("sin", 0),
                 "cos" => ("cos", 0),
+                "tanh" => ("tanh", 0),
+                "atan2" => ("atan2", 1),
                 "exp" => ("exp", 0),
                 "ln" => ("log", 0),
                 "sqrt" => ("sqrt", 0),
                 "abs" => ("fabs", 0),
                 "powf" => ("pow", 1),
+                "min" => ("fmin", 1),
+                "max" => ("fmax", 1),
                 _ => {
                     return Err(syn::Error::new_spanned(
                         &call.method,
-                        "only sin, cos, exp, ln, sqrt, abs, and powf are supported",
+                        "only sin, cos, tanh, atan2, exp, ln, sqrt, abs, powf, min, and max are supported",
                     ));
                 }
             };
