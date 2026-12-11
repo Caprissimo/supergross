@@ -36,8 +36,8 @@ pub(super) fn momentum_quantities(
         FftDirection::Forward,
     )?;
     let weight = grid.x.spacing * grid.grid_size_inv;
+    let mut partials = workspace.partials_mut(3);
     unsafe {
-        let mut partials = workspace.partials_mut(3);
         stream
             .launch_builder(momentum_quantities)
             .arg(&*fft_workspace)

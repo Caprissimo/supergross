@@ -220,8 +220,8 @@ impl Condensate<System3D1C> {
         let stream = &state.stream;
         let workspace = &mut state.reduction_workspace;
         let config = workspace.launch_config;
+        let mut partials = workspace.partials_mut(1);
         unsafe {
-            let mut partials = workspace.partials_mut(1);
             stream
                 .launch_builder(kernel)
                 .arg(&self.gpu.comps.c1.psi)
@@ -351,9 +351,8 @@ impl Condensate<System3D1C> {
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
         let config = workspace.launch_config;
+        let mut partials = workspace.partials_mut(POSITION_QUANTITIES_COUNT);
         unsafe {
-            let mut partials =
-                workspace.partials_mut(POSITION_QUANTITIES_COUNT);
             stream
                 .launch_builder(position_quantities)
                 .arg(&self.gpu.comps.c1.psi)

@@ -7,13 +7,12 @@ mod sys_3d2c;
 
 use std::sync::Arc;
 
-use cudarc::cublas::{CudaBlas, sys::cublasPointerMode_t};
 use cudarc::driver::{CudaContext, CudaSlice, CudaStream, LaunchConfig};
 
 use crate::components::ComponentsGpu;
 use crate::condensate::Condensate;
 use crate::error::{Result, SuperGrossError};
-use crate::observables::{ReductionWorkspace, ResidualQuantities};
+use crate::observables::ReductionWorkspace;
 use crate::system::System;
 
 pub(crate) struct SystemGpu<S: System> {
@@ -62,8 +61,7 @@ pub(crate) enum SyncState {
 pub(crate) struct StateGpu {
     pub(crate) context: Arc<CudaContext>,
     pub(crate) stream: Arc<CudaStream>,
-    pub(crate) blas: CudaBlas,
-    pub(crate) residual_quantities: ResidualQuantities,
+    pub(crate) residual: CudaSlice<f64>,
     pub(crate) reduction_workspace: ReductionWorkspace,
     pub(crate) normalization_error: CudaSlice<u32>,
     pub(crate) launch_config: LaunchConfig,
@@ -111,10 +109,8 @@ impl StateGpu {
     pub(crate) fn new(grid_size: u32, quantities_count: usize) -> Result<Self> {
         let context = CudaContext::new(0)?;
         let stream = context.default_stream();
-        let blas = CudaBlas::new(stream.clone())?;
-        blas.set_pointer_mode(cublasPointerMode_t::CUBLAS_POINTER_MODE_DEVICE)?;
         let launch_config = Self::launch_config(grid_size);
-        let residual_quantities = ResidualQuantities::new(&stream)?;
+        let residual = stream.alloc_zeros(1)?;
         let reduction_workspace =
             ReductionWorkspace::new(grid_size, quantities_count, &stream)?;
         let normalization_error = stream.alloc_zeros(1)?;
@@ -122,8 +118,7 @@ impl StateGpu {
         Ok(Self {
             context,
             stream,
-            blas,
-            residual_quantities,
+            residual,
             reduction_workspace,
             normalization_error,
             launch_config,

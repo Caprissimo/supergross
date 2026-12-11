@@ -1,11 +1,10 @@
 use std::{f64::consts::PI, time::Instant};
 
 use supergross::{
-    closure,
-    constants::{ATOMIC_MASS_CONSTANT, BOHR_RADIUS, HBAR},
     AdaptiveResidualConvergence, AxisScale, Condensate3D1C,
     CondensateConfig3D1C, GroundStateMethod, MonitorConfig, MonitorInterval,
-    Slice,
+    Slice, closure,
+    constants::{ATOMIC_MASS_CONSTANT, BOHR_RADIUS, HBAR},
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

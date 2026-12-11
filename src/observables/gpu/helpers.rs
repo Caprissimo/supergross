@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
-use cudarc::cublas::sys as cublas_sys;
 use cudarc::cufft::sys::double2;
 use cudarc::driver::{
-    CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, DevicePtr,
-    DevicePtrMut, LaunchConfig, PushKernelArg,
+    CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, LaunchConfig,
+    PushKernelArg,
 };
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::{Result, SuperGrossError};
 use crate::kernels::GeneralKernels;
-use crate::numerics::component_norm_unweighted_gpu;
+use crate::numerics::component_norm_sqr_unweighted_gpu;
 
 const REDUCTION_BLOCK_SIZE: u32 = 256;
 const REDUCTION_MAX_BLOCKS: u32 = 1024;
@@ -37,7 +36,7 @@ impl ReductionWorkspace {
             launch_config: LaunchConfig {
                 grid_dim: (blocks, 1, 1),
                 block_dim: (REDUCTION_BLOCK_SIZE, 1, 1),
-                shared_mem_bytes: REDUCTION_BLOCK_SIZE
+                shared_mem_bytes: REDUCTION_BLOCK_SIZE / 32
                     * size_of::<f64>() as u32,
             },
         })
@@ -90,35 +89,6 @@ impl ReductionWorkspace {
     }
 }
 
-// residual_quantities: ||Hpsi||, <psi|Hpsi>, ||Hpsi - mu psi||, residual.
-pub(crate) struct ResidualQuantities {
-    residual_quantities: CudaSlice<f64>,
-}
-
-impl ResidualQuantities {
-    pub(crate) fn new(stream: &Arc<CudaStream>) -> Result<Self> {
-        Ok(Self {
-            residual_quantities: stream.alloc_zeros(4)?,
-        })
-    }
-
-    pub(crate) fn h_psi_norm_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.residual_quantities.slice_mut(0..1)
-    }
-
-    pub(crate) fn overlap_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.residual_quantities.slice_mut(1..2)
-    }
-
-    pub(crate) fn residual_norm_mut(&mut self) -> CudaViewMut<'_, f64> {
-        self.residual_quantities.slice_mut(2..3)
-    }
-
-    pub(crate) fn residual(&self) -> CudaView<'_, f64> {
-        self.residual_quantities.slice(3..4)
-    }
-}
-
 pub(super) fn compute_residual_gpu(
     psi: &CudaSlice<double2>,
     h_psi: &mut CudaSlice<double2>,
@@ -128,35 +98,26 @@ pub(super) fn compute_residual_gpu(
 ) -> Result<f64> {
     let unweighted_norm_sqr = target_unweighted_norm * target_unweighted_norm;
 
-    // ||Hpsi||
-    component_norm_unweighted_gpu(
-        h_psi,
-        &mut state.residual_quantities.h_psi_norm_mut(),
-        &state.stream,
-        &state.blas,
-    )?;
-
-    {
-        let (psi_ptr, _psi_guard) = psi.device_ptr(&state.stream);
-        let (h_psi_ptr, _h_psi_guard) = h_psi.device_ptr(&state.stream);
-        let mut overlap = state.residual_quantities.overlap_mut();
-        let (overlap_ptr, _overlap_guard) =
-            overlap.device_ptr_mut(&state.stream);
-
-        // <psi|Hpsi>
-        unsafe {
-            cublas_sys::cublasDdot_v2_64(
-                *state.blas.handle(),
-                2 * psi.len() as i64,
-                psi_ptr as *const f64,
-                1,
-                h_psi_ptr as *const f64,
-                1,
-                overlap_ptr as *mut f64,
-            )
-            .result()?;
-        }
+    let workspace = &mut state.reduction_workspace;
+    let config = workspace.launch_config;
+    let grid_size = psi.len() as u32;
+    let mut partials = workspace.partials_mut(2);
+    // ||Hpsi||^2 and Re<Hpsi|psi>
+    unsafe {
+        state
+            .stream
+            .launch_builder(&general.h_psi_norm_sqr_and_overlap_partials)
+            .arg(psi)
+            .arg(&*h_psi)
+            .arg(&mut partials)
+            .arg(&grid_size)
+            .launch(config)?;
     }
+    let h_psi_norm_sqr_and_overlap = workspace.reduce_on_device::<2>(
+        &general.reduce_sums,
+        1.0,
+        &state.stream,
+    )?;
 
     // Hpsi - mu psi
     unsafe {
@@ -166,16 +127,17 @@ pub(super) fn compute_residual_gpu(
             .arg(psi)
             .arg(&mut *h_psi)
             .arg(&unweighted_norm_sqr)
-            .arg(&state.residual_quantities.residual_quantities)
+            .arg(&h_psi_norm_sqr_and_overlap)
+            .arg(&mut state.residual)
             .launch(state.launch_config)?;
     }
 
-    // ||Hpsi - mu psi||
-    component_norm_unweighted_gpu(
+    // ||Hpsi - mu psi||^2
+    let residual_norm_sqr = component_norm_sqr_unweighted_gpu(
         h_psi,
-        &mut state.residual_quantities.residual_norm_mut(),
+        workspace,
         &state.stream,
-        &state.blas,
+        general,
     )?;
 
     // ||Hpsi - mu psi|| / ||Hpsi||
@@ -183,7 +145,8 @@ pub(super) fn compute_residual_gpu(
         state
             .stream
             .launch_builder(&general.relative_residual)
-            .arg(&mut state.residual_quantities.residual_quantities)
+            .arg(&residual_norm_sqr)
+            .arg(&mut state.residual)
             .launch(LaunchConfig {
                 grid_dim: (1, 1, 1),
                 block_dim: (1, 1, 1),
@@ -192,10 +155,9 @@ pub(super) fn compute_residual_gpu(
     }
 
     let mut residual = [0.0_f64];
-    state.stream.memcpy_dtoh(
-        &state.residual_quantities.residual(),
-        &mut residual[..],
-    )?;
+    state
+        .stream
+        .memcpy_dtoh(&state.residual, &mut residual[..])?;
 
     if !residual[0].is_finite() {
         return Err(SuperGrossError::ResidualComputationFailed {

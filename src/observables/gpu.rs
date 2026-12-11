@@ -15,7 +15,7 @@ use crate::condensate::gpu::SyncState;
 use crate::error::Result;
 use crate::system::System;
 
-pub(crate) use helpers::{ReductionWorkspace, ResidualQuantities};
+pub(crate) use helpers::ReductionWorkspace;
 pub(crate) use sys_1d1c::{
     MOMENTUM_QUANTITIES_COUNT as MOMENTUM_QUANTITIES_COUNT_1D1C,
     POSITION_QUANTITIES_COUNT as POSITION_QUANTITIES_COUNT_1D1C,

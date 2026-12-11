@@ -1,40 +1,32 @@
 use std::sync::Arc;
 
-use cudarc::cublas::{CudaBlas, sys as cublas_sys};
 use cudarc::cufft::sys::double2;
-use cudarc::driver::{
-    CudaSlice, CudaStream, DevicePtr, DevicePtrMut, PushKernelArg,
-};
+use cudarc::driver::{CudaSlice, CudaStream, CudaView, PushKernelArg};
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::kernels::GeneralKernels;
+use crate::observables::ReductionWorkspace;
 
-// Computes the unweighted norm = sqrt(sum |psi|²) = sqrt(||psi||^2 / measure)
-// psi is thus normalized by a multiplication of the factor
-// target_unweighted_norm / unweighted_norm, where
-// target_unweighted_norm = sqrt(normalization / measure)
-pub(crate) fn component_norm_unweighted_gpu(
+pub(crate) fn component_norm_sqr_unweighted_gpu<'a>(
     psi: &CudaSlice<double2>,
-    unweighted_norm: &mut impl DevicePtrMut<f64>,
+    workspace: &'a mut ReductionWorkspace,
     stream: &Arc<CudaStream>,
-    blas: &CudaBlas,
-) -> Result<()> {
-    stream.context().bind_to_thread()?;
-    let (psi_ptr, _psi_guard) = psi.device_ptr(stream);
-    let (norm_ptr, _norm_guard) = unweighted_norm.device_ptr_mut(stream);
+    general: &GeneralKernels,
+) -> Result<CudaView<'a, f64>> {
+    let config = workspace.launch_config;
+    let grid_size = psi.len() as u32;
+    let mut partials = workspace.partials_mut(1);
     unsafe {
-        cublas_sys::cublasDznrm2_v2(
-            *blas.handle(),
-            psi.len() as i32,
-            psi_ptr as *const cublas_sys::cuDoubleComplex,
-            1,
-            norm_ptr as *mut f64,
-        )
-        .result()?;
+        stream
+            .launch_builder(&general.norm_sqr_partials)
+            .arg(psi)
+            .arg(&mut partials)
+            .arg(&grid_size)
+            .launch(config)?;
     }
 
-    Ok(())
+    workspace.reduce_on_device::<1>(&general.reduce_sums, 1.0, stream)
 }
 
 pub(crate) fn normalize_component_gpu(
@@ -43,23 +35,11 @@ pub(crate) fn normalize_component_gpu(
     state: &mut StateGpu,
     general: &GeneralKernels,
 ) -> Result<()> {
-    let workspace = &mut state.reduction_workspace;
-    let config = workspace.launch_config;
-    let grid_size = psi.len() as u32;
-    unsafe {
-        state
-            .stream
-            .launch_builder(&general.norm_sqr_partials)
-            .arg(&*psi)
-            .arg(&mut workspace.partials_mut(1))
-            .arg(&grid_size)
-            .launch(config)?;
-    }
-
-    let norm_sqr = workspace.reduce_on_device::<1>(
-        &general.reduce_sums,
-        1.0,
+    let norm_sqr = component_norm_sqr_unweighted_gpu(
+        psi,
+        &mut state.reduction_workspace,
         &state.stream,
+        general,
     )?;
 
     unsafe {

@@ -9,7 +9,7 @@ pub(crate) use cpu::{
 };
 #[cfg(feature = "cuda")]
 pub(crate) use gpu::{
-    TRANSPOSE_TILE_SIZE, component_norm_unweighted_gpu, fft_y_forward_into,
+    TRANSPOSE_TILE_SIZE, component_norm_sqr_unweighted_gpu, fft_y_forward_into,
     fft_y_inverse_transposed_into, fft_z2z_in_place, fft_z2z_into,
     normalize_component_gpu,
 };

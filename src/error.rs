@@ -7,10 +7,6 @@ pub type Result<T> = std::result::Result<T, SuperGrossError>;
 /// Errors returned by SuperGross operations.
 pub enum SuperGrossError {
     #[cfg(feature = "cuda")]
-    #[error("cuBLAS error: {0}")]
-    /// A cuBLAS operation failed.
-    CuBlas(#[from] cudarc::cublas::result::CublasError),
-    #[cfg(feature = "cuda")]
     #[error("CUDA kernel compilation failed: {0}")]
     /// CUDA kernel compilation failed.
     CudaCompile(#[from] cudarc::nvrtc::CompileError),

@@ -30,7 +30,14 @@ thiserror = "2"
 
 [dependencies.cudarc]
 version = "0.19"
-features = ["cuda-version-from-build-system", "cufft"]
+default-features = false
+features = [
+    "cuda-version-from-build-system",
+    "cufft",
+    "fallback-dynamic-loading",
+    "nvrtc",
+    "std",
+]
 optional = true
 
 [dependencies.plotters]

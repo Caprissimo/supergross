@@ -47,6 +47,7 @@ pub(crate) struct GeneralKernels {
     pub(crate) normalize_component: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
     pub(crate) build_kinetic_operator_complex: CudaFunction,
+    pub(crate) h_psi_norm_sqr_and_overlap_partials: CudaFunction,
     pub(crate) subtract_chemical_potential: CudaFunction,
     pub(crate) relative_residual: CudaFunction,
 }
@@ -63,6 +64,8 @@ impl GeneralKernels {
                 .load_function("build_kinetic_operator")?,
             build_kinetic_operator_complex: module
                 .load_function("build_kinetic_operator_complex")?,
+            h_psi_norm_sqr_and_overlap_partials: module
+                .load_function("h_psi_norm_sqr_and_overlap_partials")?,
             subtract_chemical_potential: module
                 .load_function("subtract_chemical_potential")?,
             relative_residual: module.load_function("relative_residual")?,

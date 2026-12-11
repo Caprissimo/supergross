@@ -415,9 +415,8 @@ impl Condensate<System2D2C> {
         let stream = &self.gpu.state.stream;
         let workspace = &mut self.gpu.state.reduction_workspace;
         let config = workspace.launch_config;
+        let mut partials = workspace.partials_mut(POSITION_QUANTITIES_COUNT);
         unsafe {
-            let mut partials =
-                workspace.partials_mut(POSITION_QUANTITIES_COUNT);
             stream
                 .launch_builder(position_quantities)
                 .arg(&self.gpu.comps.c1.psi)

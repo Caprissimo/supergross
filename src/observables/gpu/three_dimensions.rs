@@ -67,8 +67,8 @@ pub(super) fn angular_momentum_axes(
             )?;
         }
 
+        let mut partials = workspace.partials_mut(3);
         unsafe {
-            let mut partials = workspace.partials_mut(3);
             stream
                 .launch_builder(angular_momentum_axes)
                 .arg(&*workspace_fft)
@@ -127,8 +127,8 @@ pub(super) fn momentum_quantities(
         FftDirection::Forward,
     )?;
     let weight = grid.dxdydz * grid.grid_size_inv;
+    let mut partials = workspace.partials_mut(7);
     unsafe {
-        let mut partials = workspace.partials_mut(7);
         stream
             .launch_builder(momentum_quantities)
             .arg(&*fft_workspace)
