@@ -17,6 +17,30 @@ impl Condensate<System1D1C> {
     /// [`ground_state()`](#method.ground_state) returns an error if a
     /// [`moving frame`](#method.set_moving_frame) is also set. Returns an error
     /// if the configuration is invalid.
+    ///
+    /// # Example
+    ///
+    /// Set a target for the mean momentum during ground-state computation.
+    ///
+    /// ```no_run
+    /// use supergross::ConstraintScalarConfig;
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_ground_state_momentum(ConstraintScalarConfig {
+    ///     target: 0.3,
+    ///     tolerance: Some(1.0e-4),
+    ///     penalty_strength: 1.0,
+    ///     multiplier_rate: 1.0,
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_momentum(
         &mut self,
         config: ConstraintScalarConfig,

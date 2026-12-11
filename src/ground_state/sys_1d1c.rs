@@ -13,6 +13,40 @@ impl Condensate<System1D1C> {
     ///
     /// Returns an error if the method is unsupported for this system or its
     /// parameters are invalid.
+    ///
+    /// # Example
+    ///
+    /// Use the second-order split-step Fourier method on the CPU with adaptive
+    /// residual convergence.
+    ///
+    /// ```no_run
+    /// use supergross::{AdaptiveResidualConvergence, GroundStateMethod};
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let dt = 1.0e-2;
+    /// let convergence = Some(AdaptiveResidualConvergence {
+    ///     tolerance: 1.0e-4,
+    ///     check_interval: 10.0 * dt,
+    ///     history_size: 32,
+    ///     step_reduction_factor: 0.5,
+    ///     max_relative_variation: 1.0e-6,
+    ///     floor_margin: 1.25,
+    /// });
+    /// let method = GroundStateMethod::SplitStepFourier2Cpu {
+    ///     dt,
+    ///     max_iter: 1000,
+    ///     convergence,
+    /// };
+    /// condensate.set_ground_state_method(method)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_method(
         &mut self,
         method: GroundStateMethod,

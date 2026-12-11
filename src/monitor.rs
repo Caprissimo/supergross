@@ -182,6 +182,27 @@ impl<S: System> Condensate<S> {
     ///
     /// Replaces any existing ground-state monitor and its records. Returns an
     /// error if an `EveryNIterations` interval is zero.
+    ///
+    /// # Example
+    ///
+    /// Print progress at iteration zero and every 100 iterations thereafter.
+    ///
+    /// ```no_run
+    /// use supergross::{MonitorConfig, MonitorInterval};
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let mut monitor = MonitorConfig::default();
+    /// monitor.print_progress = MonitorInterval::EveryNIterations(100);
+    /// condensate.set_ground_state_monitor(monitor)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_monitor(
         &mut self,
         config: MonitorConfig,
@@ -322,6 +343,27 @@ impl<S: System> Condensate<S> {
     ///
     /// Replaces any existing evolve monitor and its records. Returns an
     /// error if an `EveryNIterations` interval is zero.
+    ///
+    /// # Example
+    ///
+    /// Print progress at iteration zero and every 100 iterations thereafter.
+    ///
+    /// ```no_run
+    /// use supergross::{MonitorConfig, MonitorInterval};
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 10.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let mut monitor = MonitorConfig::default();
+    /// monitor.print_progress = MonitorInterval::EveryNIterations(100);
+    /// condensate.set_evolve_monitor(monitor)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_evolve_monitor(&mut self, config: MonitorConfig) -> Result<()>
     where
         Observables<S>: fmt::Display + 'static,

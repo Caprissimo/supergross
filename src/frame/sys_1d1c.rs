@@ -14,6 +14,27 @@ impl Condensate<System1D1C> {
     ///
     /// [`ground_state()`](#method.ground_state) returns an error if a
     /// ground-state momentum constraint is also set.
+    ///
+    /// # Example
+    ///
+    /// Set a frame moving along the x-axis at a constant velocity.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_moving_frame(|_t| {
+    ///     let velocity = 1.0;
+    ///     velocity
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_moving_frame<F>(&mut self, velocity: F) -> Result<()>
     where
         F: Fn(f64) -> f64 + Send + Sync + 'static,

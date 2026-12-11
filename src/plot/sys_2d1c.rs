@@ -70,8 +70,48 @@ impl Condensate<System2D1C> {
     /// frame delay is rounded to the nearest millisecond and limited to the
     /// range from 1 ms to 655.35 seconds.
     ///
+    /// To record data during propagation that can be animated, enable
+    /// [`MonitorConfig::record_order_parameter`](crate::MonitorConfig::record_order_parameter).
+    /// The resulting directory can be obtained with
+    /// [`last_ground_state_recording_dir()`](Self::last_ground_state_recording_dir)
+    /// or [`last_evolve_recording_dir()`](Self::last_evolve_recording_dir).
+    ///
     /// Returns an error if no snapshots are found, a snapshot is invalid or
     /// unreadable, or rendering or encoding fails.
+    ///
+    /// # Example
+    ///
+    /// Animate density from snapshots recorded during real-time evolution.
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// # use supergross::{
+    /// #     Condensate2D1C, CondensateConfig2D1C, EvolveMethod, MonitorConfig,
+    /// #     MonitorInterval,
+    /// # };
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// # let mut monitor = MonitorConfig::default();
+    /// # monitor.record_order_parameter = MonitorInterval::EveryNIterations(1);
+    /// # condensate.set_evolve_monitor(monitor)?;
+    /// # condensate.set_evolve_method(EvolveMethod::SplitStepFourier2Cpu {
+    /// #     dt: 1.0e-2,
+    /// #     num_iter: 2,
+    /// # })?;
+    /// # condensate.evolve()?;
+    /// condensate.animate_density(
+    ///     condensate.last_evolve_recording_dir().unwrap(),
+    ///     "density.mp4",
+    ///     Duration::from_millis(50),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn animate_density(
         &self,
         directory: impl AsRef<Path>,
@@ -112,6 +152,47 @@ impl Condensate<System2D1C> {
     ///
     /// Uses the same snapshot directory, grid, density scale, and frame delay as
     /// [`animate_density()`](Self::animate_density).
+    ///
+    /// To record data during propagation that can be animated, enable
+    /// [`MonitorConfig::record_order_parameter`](crate::MonitorConfig::record_order_parameter).
+    /// The resulting directory can be obtained with
+    /// [`last_ground_state_recording_dir()`](Self::last_ground_state_recording_dir)
+    /// or [`last_evolve_recording_dir()`](Self::last_evolve_recording_dir).
+    ///
+    /// # Example
+    ///
+    /// Animate density and phase from snapshots recorded during real-time
+    /// evolution.
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// # use supergross::{
+    /// #     Condensate2D1C, CondensateConfig2D1C, EvolveMethod, MonitorConfig,
+    /// #     MonitorInterval,
+    /// # };
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// # let mut monitor = MonitorConfig::default();
+    /// # monitor.record_order_parameter = MonitorInterval::EveryNIterations(1);
+    /// # condensate.set_evolve_monitor(monitor)?;
+    /// # condensate.set_evolve_method(EvolveMethod::SplitStepFourier2Cpu {
+    /// #     dt: 1.0e-2,
+    /// #     num_iter: 2,
+    /// # })?;
+    /// # condensate.evolve()?;
+    /// condensate.animate_density_and_phase(
+    ///     condensate.last_evolve_recording_dir().unwrap(),
+    ///     "density_and_phase.mp4",
+    ///     Duration::from_millis(50),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn animate_density_and_phase(
         &self,
         directory: impl AsRef<Path>,

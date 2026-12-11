@@ -18,6 +18,53 @@ impl Condensate<System2D1C> {
     ///
     /// Returns an error if the sampled order parameter cannot be normalized or
     /// initialization fails.
+    ///
+    /// # Examples
+    ///
+    /// Initialize with a real Gaussian. The initializer converts the returned
+    /// `f64` to a complex value with zero imaginary part.
+    ///
+    /// ```no_run
+    /// use supergross::closure;
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.initialize_psi(closure!(|(x, y)| {
+    ///     (-0.5 * (x * x + y * y)).exp()
+    /// }))?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Initialize a single vortex at the origin with an isotropic Gaussian envelope.
+    ///
+    /// $$
+    /// \psi(x,y) \propto \rho e^{i\theta} e^{-\rho^2/2}.
+    /// $$
+    ///
+    /// ```no_run
+    /// use num_complex::Complex;
+    /// use supergross::closure;
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.initialize_psi(closure!(|(x, y)| {
+    ///     let gaussian = (-0.5 * (x * x + y * y)).exp();
+    ///     Complex::new(x * gaussian, y * gaussian)
+    /// }))?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn initialize_psi<F, R>(
         &mut self,
         #[cfg(feature = "cuda")] init: Closure<F>,

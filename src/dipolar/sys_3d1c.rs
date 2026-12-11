@@ -41,6 +41,26 @@ impl Condensate<System3D1C> {
     ///
     /// Returns an error if GPU setup fails. Later calculations using the
     /// interaction return an error if the direction is non-finite or zero.
+    ///
+    /// # Example
+    ///
+    /// Set a time-independent dipolar interaction with dipoles aligned along
+    /// the z-axis.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let g_dd = 1.0;
+    /// condensate.set_interaction_dipolar(move |_t| g_dd, |_t| (0.0, 0.0, 1.0))?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_interaction_dipolar<F, G>(
         &mut self,
         strength: F,

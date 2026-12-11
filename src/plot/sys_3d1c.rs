@@ -102,9 +102,54 @@ impl Condensate<System3D1C> {
     /// frame delay is rounded to the nearest millisecond and limited to the
     /// range from 1 ms to 655.35 seconds.
     ///
+    /// To record data during propagation that can be animated, enable
+    /// [`MonitorConfig::record_order_parameter`](crate::MonitorConfig::record_order_parameter).
+    /// The resulting directory can be obtained with
+    /// [`last_ground_state_recording_dir()`](Self::last_ground_state_recording_dir)
+    /// or [`last_evolve_recording_dir()`](Self::last_evolve_recording_dir).
+    ///
     /// Returns an error if the required slice is missing or invalid, no snapshots
     /// are found, a snapshot is invalid or unreadable, `path` lacks the `.mp4`
     /// extension, or rendering or encoding fails.
+    ///
+    /// # Example
+    ///
+    /// Animate density from two-dimensional snapshots recorded during
+    /// real-time evolution.
+    /// Set the recorded plane with [`set_slice`](Self::set_slice) before evolving,
+    /// then pass `None` to use that plane.
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// # use supergross::{
+    /// #     Condensate3D1C, CondensateConfig3D1C, EvolveMethod, MonitorConfig,
+    /// #     MonitorInterval, Slice,
+    /// # };
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// # condensate.set_slice(Slice::Xy { z: 0.0 })?;
+    /// # let mut monitor = MonitorConfig::default();
+    /// # monitor.record_order_parameter = MonitorInterval::EveryNIterations(1);
+    /// # condensate.set_evolve_monitor(monitor)?;
+    /// # condensate.set_evolve_method(EvolveMethod::SplitStepFourier2Cpu {
+    /// #     dt: 1.0e-2,
+    /// #     num_iter: 2,
+    /// # })?;
+    /// # condensate.evolve()?;
+    /// condensate.animate_density_slice(
+    ///     condensate.last_evolve_recording_dir().unwrap(),
+    ///     "density.mp4",
+    ///     Duration::from_millis(50),
+    ///     None,
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn animate_density_slice(
         &self,
         directory: impl AsRef<Path>,
@@ -164,6 +209,51 @@ impl Condensate<System3D1C> {
     ///
     /// The grid, snapshot directory, and frame delay follow the
     /// conventions of [`animate_density_slice`](Self::animate_density_slice).
+    ///
+    /// To record data during propagation that can be animated, enable
+    /// [`MonitorConfig::record_order_parameter`](crate::MonitorConfig::record_order_parameter).
+    /// The resulting directory can be obtained with
+    /// [`last_ground_state_recording_dir()`](Self::last_ground_state_recording_dir)
+    /// or [`last_evolve_recording_dir()`](Self::last_evolve_recording_dir).
+    ///
+    /// # Example
+    ///
+    /// Animate density and phase from two-dimensional snapshots recorded
+    /// during real-time evolution.
+    /// Set the recorded plane with [`set_slice`](Self::set_slice) before evolving,
+    /// then pass `None` to use that plane.
+    ///
+    /// ```no_run
+    /// use std::time::Duration;
+    /// # use supergross::{
+    /// #     Condensate3D1C, CondensateConfig3D1C, EvolveMethod, MonitorConfig,
+    /// #     MonitorInterval, Slice,
+    /// # };
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// # condensate.set_slice(Slice::Xy { z: 0.0 })?;
+    /// # let mut monitor = MonitorConfig::default();
+    /// # monitor.record_order_parameter = MonitorInterval::EveryNIterations(1);
+    /// # condensate.set_evolve_monitor(monitor)?;
+    /// # condensate.set_evolve_method(EvolveMethod::SplitStepFourier2Cpu {
+    /// #     dt: 1.0e-2,
+    /// #     num_iter: 2,
+    /// # })?;
+    /// # condensate.evolve()?;
+    /// condensate.animate_density_and_phase_slice(
+    ///     condensate.last_evolve_recording_dir().unwrap(),
+    ///     "density_and_phase.mp4",
+    ///     Duration::from_millis(50),
+    ///     None,
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn animate_density_and_phase_slice(
         &self,
         directory: impl AsRef<Path>,

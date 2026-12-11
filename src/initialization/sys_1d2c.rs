@@ -20,6 +20,61 @@ impl Condensate<System1D2C> {
     ///
     /// Returns an error if the sampled order parameter cannot be normalized or
     /// initialization fails.
+    ///
+    /// # Examples
+    ///
+    /// Initialize the first component with a real Gaussian. The initializer
+    /// converts the returned `f64` to a complex value with zero imaginary part.
+    ///
+    /// ```no_run
+    /// use supergross::{ComponentId, closure};
+    /// # use supergross::{Condensate1D2C, CondensateConfig1D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D2C::new(CondensateConfig1D2C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.initialize_psi(
+    ///     ComponentId::First,
+    ///     closure!(|x| {
+    ///         (-0.5 * x * x).exp()
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Initialize a Gaussian wave packet with a linear phase and wave number $k$.
+    ///
+    /// $$
+    /// \psi(x) \propto e^{-x^2/2} e^{ikx}.
+    /// $$
+    ///
+    /// ```no_run
+    /// use num_complex::Complex;
+    /// use supergross::{ComponentId, closure};
+    /// # use supergross::{Condensate1D2C, CondensateConfig1D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D2C::new(CondensateConfig1D2C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.initialize_psi(
+    ///     ComponentId::First,
+    ///     closure!(|x| {
+    ///         let k = 1.0;
+    ///         let gaussian = (-0.5 * x * x).exp();
+    ///         let phase = k * x;
+    ///         Complex::new(gaussian * phase.cos(), gaussian * phase.sin())
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn initialize_psi<F, R>(
         &mut self,
         component: ComponentId,

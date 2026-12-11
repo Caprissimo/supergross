@@ -56,7 +56,7 @@ fn mf() {
     let dt = 2.0e-2;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
-        check_interval: dt,
+        check_interval: 10.0 * dt,
         history_size: 32,
         step_reduction_factor: 0.5,
         max_relative_variation: 1.0e-6,
@@ -142,7 +142,7 @@ fn mf_rot() {
     let dt = 5.0e-2;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
-        check_interval: dt,
+        check_interval: 10.0 * dt,
         history_size: 32,
         step_reduction_factor: 0.5,
         max_relative_variation: 1.0e-6,
@@ -234,7 +234,7 @@ fn mf_ang() {
     let dt = 5.0e-2;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-5,
-        check_interval: dt,
+        check_interval: 10.0 * dt,
         history_size: 32,
         step_reduction_factor: 0.5,
         max_relative_variation: 1.0e-6,

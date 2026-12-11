@@ -53,6 +53,23 @@ impl Condensate<System1D2C> {
     ///
     /// Returns an error if a configuration value is invalid or initialization
     /// fails.
+    ///
+    /// # Example
+    ///
+    /// Initialize a condensate with 64 grid points.
+    ///
+    /// ```no_run
+    /// use supergross::{Condensate1D2C, CondensateConfig1D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// let condensate = Condensate1D2C::new(CondensateConfig1D2C {
+    ///     grid_points_log2: 6,
+    ///     length: 16.0,
+    ///     normalization: (1.0, 1.0),
+    ///     mass: (1.0, 1.0),
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(config: CondensateConfig1D2C) -> Result<Self> {
         let size_x = axis_point_count("size_x_pow", config.grid_points_log2)?;
         grid_point_count(&[size_x])?;

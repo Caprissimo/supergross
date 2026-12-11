@@ -17,6 +17,27 @@ impl Condensate<System3D1C> {
     /// ground-state angular-momentum constraint is also set.
     ///
     /// With the `cuda` feature, returns an error if rotation kernel setup fails.
+    ///
+    /// # Example
+    ///
+    /// Set a frame rotating about the z-axis at a constant angular frequency.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_rotating_frame(|_t| {
+    ///     let rotation_frequency = 1.0;
+    ///     (0.0, 0.0, rotation_frequency)
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_rotating_frame<F>(&mut self, omega: F) -> Result<()>
     where
         F: Fn(f64) -> (f64, f64, f64) + Send + Sync + 'static,

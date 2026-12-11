@@ -27,6 +27,30 @@ impl Condensate<System2D2C> {
     /// [`rotating frame`](#method.set_rotating_frame) is also set. Returns an
     /// error if the configuration is invalid or, with the `cuda` feature, if
     /// rotation kernel setup fails.
+    ///
+    /// # Example
+    ///
+    /// Set a target for the mean angular momentum during ground-state computation.
+    ///
+    /// ```no_run
+    /// use supergross::ConstraintScalarConfig;
+    /// # use supergross::{Condensate2D2C, CondensateConfig2D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D2C::new(CondensateConfig2D2C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.set_ground_state_angular_momentum(ConstraintScalarConfig {
+    ///     target: 0.3,
+    ///     tolerance: Some(1.0e-4),
+    ///     penalty_strength: 1.0,
+    ///     multiplier_rate: 1.0,
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_angular_momentum(
         &mut self,
         config: ConstraintScalarConfig,

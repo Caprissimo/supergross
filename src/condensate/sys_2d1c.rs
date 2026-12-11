@@ -16,6 +16,28 @@ impl Condensate<System2D1C> {
     /// The potential defaults to zero. Calling this again replaces the previous
     /// trap. When the `cuda` feature is enabled, wrap the Rust closure with
     /// [`closure!`](crate::closure!).
+    ///
+    /// # Example
+    ///
+    /// Set a time-independent isotropic harmonic trap.
+    ///
+    /// ```no_run
+    /// use supergross::closure;
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_trap(closure!(|(x, y), _t| {
+    ///     let omega = 1.0;
+    ///     0.5 * omega * omega * (x * x + y * y)
+    /// }));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_trap<F>(
         &mut self,
         #[cfg(feature = "cuda")] trap: Closure<F>,
@@ -39,6 +61,26 @@ impl Condensate<System2D1C> {
     /// potential defaults to zero. Calling this again replaces the previous
     /// potential. When the `cuda` feature is enabled, wrap the Rust closure with
     /// [`closure!`](crate::closure!).
+    ///
+    /// # Example
+    ///
+    /// Set mean-field interactions with a time-independent coupling constant.
+    ///
+    /// ```no_run
+    /// use supergross::closure;
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let g = 1.0;
+    /// condensate.set_interaction_gp(closure!(move |n, _t| g * n));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_interaction_gp<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_gp: Closure<F>,
@@ -68,6 +110,28 @@ impl Condensate<System2D1C> {
     /// The energy density defaults to zero. Calling this again replaces the
     /// previous energy density. When the `cuda` feature is enabled, wrap the
     /// Rust closure with [`closure!`](crate::closure!).
+    ///
+    /// # Example
+    ///
+    /// Set the mean-field interaction energy density with a time-independent
+    /// coupling constant.
+    ///
+    /// ```no_run
+    /// use supergross::closure;
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let g = 1.0;
+    /// condensate
+    ///     .set_interaction_energy_density(closure!(move |n, _t| 0.5 * g * n * n));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_interaction_energy_density<F>(
         &mut self,
         #[cfg(feature = "cuda")] interaction_energy_density: Closure<F>,

@@ -20,6 +20,59 @@ impl Condensate<System3D2C> {
     ///
     /// Returns an error if the sampled order parameter cannot be normalized or
     /// initialization fails.
+    ///
+    /// # Examples
+    ///
+    /// Initialize the first component with a real Gaussian. The initializer
+    /// converts the returned `f64` to a complex value with zero imaginary part.
+    ///
+    /// ```no_run
+    /// use supergross::{ComponentId, closure};
+    /// # use supergross::{Condensate3D2C, CondensateConfig3D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D2C::new(CondensateConfig3D2C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.initialize_psi(
+    ///     ComponentId::First,
+    ///     closure!(|(x, y, z)| {
+    ///         (-0.5 * (x * x + y * y + z * z)).exp()
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Initialize a single vortex along the $z$-axis with an isotropic Gaussian envelope.
+    ///
+    /// $$
+    /// \psi(x,y,z) \propto \rho e^{i\theta} e^{-(\rho^2+z^2)/2}.
+    /// $$
+    ///
+    /// ```no_run
+    /// use num_complex::Complex;
+    /// use supergross::{ComponentId, closure};
+    /// # use supergross::{Condensate3D2C, CondensateConfig3D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D2C::new(CondensateConfig3D2C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.initialize_psi(
+    ///     ComponentId::First,
+    ///     closure!(|(x, y, z)| {
+    ///         let gaussian = (-0.5 * (x * x + y * y + z * z)).exp();
+    ///         Complex::new(x * gaussian, y * gaussian)
+    ///     }),
+    /// )?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn initialize_psi<F, R>(
         &mut self,
         component: ComponentId,

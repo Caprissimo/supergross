@@ -12,6 +12,30 @@ impl Condensate<System3D1C> {
     ///
     /// Returns an error if the method is unsupported for this system or its
     /// parameters are invalid.
+    ///
+    /// # Example
+    ///
+    /// Use the second-order split-step Fourier method on the CPU for 1000
+    /// real-time steps per call to `evolve()`.
+    ///
+    /// ```no_run
+    /// use supergross::EvolveMethod;
+    /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// let method = EvolveMethod::SplitStepFourier2Cpu {
+    ///     dt: 1.0e-2,
+    ///     num_iter: 1000,
+    /// };
+    /// condensate.set_evolve_method(method)?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_evolve_method(&mut self, method: EvolveMethod) -> Result<()> {
         #[allow(unreachable_patterns)]
         match &method {

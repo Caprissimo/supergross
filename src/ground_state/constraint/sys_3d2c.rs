@@ -29,6 +29,31 @@ impl Condensate<System3D2C> {
     /// [`rotating frame`](#method.set_rotating_frame) is also set. Returns an
     /// error if the configuration is invalid or, with the `cuda` feature, if
     /// rotation kernel setup fails.
+    ///
+    /// # Example
+    ///
+    /// Constrain the y and z components of the mean angular momentum during
+    /// ground-state computation, leaving the x component unconstrained.
+    ///
+    /// ```no_run
+    /// use supergross::ConstraintVector3Config;
+    /// # use supergross::{Condensate3D2C, CondensateConfig3D2C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D2C::new(CondensateConfig3D2C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: (1.0, 1.0),
+    /// #     mass: (1.0, 1.0),
+    /// # })?;
+    /// condensate.set_ground_state_angular_momentum(ConstraintVector3Config {
+    ///     target: (None, Some(0.2), Some(0.3)),
+    ///     tolerance: Some(1.0e-4),
+    ///     penalty_strength: 1.0,
+    ///     multiplier_rate: 1.0,
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_ground_state_angular_momentum(
         &mut self,
         config: ConstraintVector3Config,

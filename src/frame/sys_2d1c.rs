@@ -16,6 +16,27 @@ impl Condensate<System2D1C> {
     /// ground-state angular-momentum constraint is also set.
     ///
     /// With the `cuda` feature, returns an error if rotation kernel setup fails.
+    ///
+    /// # Example
+    ///
+    /// Set a frame rotating about the z-axis at a constant angular frequency.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate2D1C, CondensateConfig2D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
+    /// #     grid_points_log2: (6, 6),
+    /// #     lengths: (16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.set_rotating_frame(|_t| {
+    ///     let rotation_frequency = 1.0;
+    ///     rotation_frequency
+    /// })?;
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn set_rotating_frame<F>(&mut self, omega: F) -> Result<()>
     where
         F: Fn(f64) -> f64 + Send + Sync + 'static,
