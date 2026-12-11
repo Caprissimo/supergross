@@ -171,6 +171,21 @@ fn conditional_statements() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn logical_operators_in_conditions() -> Result<(), Box<dyn Error>> {
+    assert_cpu_gpu_match(
+        closure!(|x| {
+            let mut y = 0.0;
+            if !(x < 0.0) && (x < 1.0 || x > 2.0) {
+                y = 1.0;
+            }
+            y
+        }),
+        INPUTS.as_chunks().0,
+        |f, [x]| f(x),
+    )
+}
+
+#[test]
 fn fixed_range_for_loops() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|x| {

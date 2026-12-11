@@ -488,9 +488,19 @@ fn cuda_expression(
                 }
             }
         }
-        Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
+        Expr::Unary(unary) => {
+            let op = match unary.op {
+                UnOp::Neg(_) => "-",
+                UnOp::Not(_) => "!",
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        expr,
+                        "only unary negation (-) and logical NOT (!) are supported",
+                    ));
+                }
+            };
             return Ok(format!(
-                "(-{})",
+                "({op}{})",
                 cuda_expression(&unary.expr, bindings, captures)?
             ));
         }
@@ -545,10 +555,12 @@ fn cuda_expression(
                 BinOp::Le(_) => "<=",
                 BinOp::Gt(_) => ">",
                 BinOp::Ge(_) => ">=",
+                BinOp::And(_) => "&&",
+                BinOp::Or(_) => "||",
                 _ => {
                     return Err(syn::Error::new_spanned(
                         expr,
-                        "only scalar arithmetic (+, -, *, /) and comparisons (==, !=, <, <=, >, >=) are supported",
+                        "only scalar arithmetic (+, -, *, /), comparisons (==, !=, <, <=, >, >=), and logical operators (&&, ||) are supported",
                     ));
                 }
             };
