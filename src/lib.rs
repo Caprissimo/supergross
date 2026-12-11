@@ -57,6 +57,7 @@
 pub mod closure;
 mod components;
 mod condensate;
+pub mod constants;
 mod dipolar;
 mod error;
 mod evolve;

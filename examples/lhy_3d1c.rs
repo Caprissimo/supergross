@@ -1,22 +1,24 @@
 use std::{f64::consts::PI, time::Instant};
 
 use supergross::{
+    closure,
+    constants::{ATOMIC_MASS_CONSTANT, BOHR_RADIUS, HBAR},
     AdaptiveResidualConvergence, AxisScale, Condensate3D1C,
     CondensateConfig3D1C, GroundStateMethod, MonitorConfig, MonitorInterval,
-    Slice, closure,
+    Slice,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
-    let dy_mass_kg = 164.0 * 1.660_539_07e-27;
+    let dy_mass_kg = 164.0 * ATOMIC_MASS_CONSTANT;
     let omega = 2.0 * PI * 1000.0;
-    let oscillator_length = (1.054_571_817e-34 / (dy_mass_kg * omega)).sqrt();
+    let oscillator_length = (HBAR / (dy_mass_kg * omega)).sqrt();
     let radius = 1.0e-6 / oscillator_length;
     let lambda = 1.7;
 
     let epsilon_dd = 2.01;
-    let a_dd = 130.8 * 5.291_772_109e-11 / oscillator_length;
+    let a_dd = 130.8 * BOHR_RADIUS / oscillator_length;
     let a = a_dd / epsilon_dd;
     let g = 4.0 * PI * a;
     let g_dd = 4.0 * PI * a_dd;
