@@ -51,12 +51,12 @@ impl ReductionWorkspace {
             .slice_mut(0..quantities * self.launch_config.grid_dim.0 as usize)
     }
 
-    pub(crate) fn reduce<const QUANTITY_COUNT: usize>(
+    pub(crate) fn reduce_on_device<const QUANTITY_COUNT: usize>(
         &mut self,
         kernel: &CudaFunction,
         measure: f64,
         stream: &Arc<CudaStream>,
-    ) -> Result<[f64; QUANTITY_COUNT]> {
+    ) -> Result<CudaView<'_, f64>> {
         let blocks = self.launch_config.grid_dim.0;
         let mut results = self.results.slice_mut(0..QUANTITY_COUNT);
         unsafe {
@@ -72,6 +72,17 @@ impl ReductionWorkspace {
                 })?;
         }
 
+        Ok(self.results.slice(0..QUANTITY_COUNT))
+    }
+
+    pub(crate) fn reduce<const QUANTITY_COUNT: usize>(
+        &mut self,
+        kernel: &CudaFunction,
+        measure: f64,
+        stream: &Arc<CudaStream>,
+    ) -> Result<[f64; QUANTITY_COUNT]> {
+        let results =
+            self.reduce_on_device::<QUANTITY_COUNT>(kernel, measure, stream)?;
         let mut quantities = [0.0; QUANTITY_COUNT];
         stream.memcpy_dtoh(&results, &mut quantities)?;
 

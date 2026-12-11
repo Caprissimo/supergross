@@ -35,23 +35,45 @@ extern "C" __global__ void reduce_sums(
     }
 }
 
+extern "C" __global__ void norm_sqr_partials(
+    const double2* psi,
+    double* partials,
+    unsigned int grid_size
+) {
+    extern __shared__ double shared[];
+
+    double sum = 0.0;
+    for (unsigned int i = blockIdx.x * blockDim.x + threadIdx.x;
+         i < grid_size; i += gridDim.x * blockDim.x) {
+        double2 value = psi[i];
+        sum += value.x * value.x + value.y * value.y;
+    }
+
+    sum = block_sum(sum, shared);
+    if (threadIdx.x == 0) partials[blockIdx.x] = sum;
+}
+
 extern "C" __global__ void normalize_component(
     double2* psi,
-    const double* unweighted_norm,
+    const double* norm_sqr,
     double target_unweighted_norm,
     unsigned int* normalization_error
 ) {
-    unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
-
-    double factor = target_unweighted_norm / unweighted_norm[0];
-    // 0: Ok, 1: invalid norm, 2: invalid factor
-    if (idx == 0 && normalization_error[0] == 0) {
-        if (!isfinite(unweighted_norm[0]) || unweighted_norm[0] <= 0.0) {
-            normalization_error[0] = 1;
-        } else if (!isfinite(factor) || factor <= 0.0) {
-            normalization_error[0] = 2;
+    __shared__ double factor;
+    if (threadIdx.x == 0) {
+        double norm = sqrt(norm_sqr[0]);
+        factor = target_unweighted_norm / norm;
+        if (blockIdx.x == 0 && normalization_error[0] == 0) {
+            if (!isfinite(norm) || norm <= 0.0) {
+                normalization_error[0] = 1;
+            } else if (!isfinite(factor) || factor <= 0.0) {
+                normalization_error[0] = 2;
+            }
         }
     }
+    __syncthreads();
+
+    unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
     psi[idx].x *= factor;
     psi[idx].y *= factor;
 }

@@ -65,7 +65,6 @@ pub(crate) struct StateGpu {
     pub(crate) blas: CudaBlas,
     pub(crate) residual_quantities: ResidualQuantities,
     pub(crate) reduction_workspace: ReductionWorkspace,
-    pub(crate) unweighted_norm: CudaSlice<f64>,
     pub(crate) normalization_error: CudaSlice<u32>,
     pub(crate) launch_config: LaunchConfig,
     pub(crate) sync: SyncState,
@@ -118,7 +117,6 @@ impl StateGpu {
         let residual_quantities = ResidualQuantities::new(&stream)?;
         let reduction_workspace =
             ReductionWorkspace::new(grid_size, quantities_count, &stream)?;
-        let unweighted_norm = stream.alloc_zeros(1)?;
         let normalization_error = stream.alloc_zeros(1)?;
 
         Ok(Self {
@@ -127,7 +125,6 @@ impl StateGpu {
             blas,
             residual_quantities,
             reduction_workspace,
-            unweighted_norm,
             normalization_error,
             launch_config,
             sync: SyncState::Synced,

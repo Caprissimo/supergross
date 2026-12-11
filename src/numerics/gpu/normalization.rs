@@ -43,11 +43,23 @@ pub(crate) fn normalize_component_gpu(
     state: &mut StateGpu,
     general: &GeneralKernels,
 ) -> Result<()> {
-    component_norm_unweighted_gpu(
-        psi,
-        &mut state.unweighted_norm,
+    let workspace = &mut state.reduction_workspace;
+    let config = workspace.launch_config;
+    let grid_size = psi.len() as u32;
+    unsafe {
+        state
+            .stream
+            .launch_builder(&general.norm_sqr_partials)
+            .arg(&*psi)
+            .arg(&mut workspace.partials_mut(1))
+            .arg(&grid_size)
+            .launch(config)?;
+    }
+
+    let norm_sqr = workspace.reduce_on_device::<1>(
+        &general.reduce_sums,
+        1.0,
         &state.stream,
-        &state.blas,
     )?;
 
     unsafe {
@@ -55,7 +67,7 @@ pub(crate) fn normalize_component_gpu(
             .stream
             .launch_builder(&general.normalize_component)
             .arg(psi)
-            .arg(&state.unweighted_norm)
+            .arg(&norm_sqr)
             .arg(&target_unweighted_norm)
             .arg(&mut state.normalization_error)
             .launch(state.launch_config)?;

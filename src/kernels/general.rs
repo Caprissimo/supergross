@@ -43,6 +43,7 @@ const INITIALIZATION_3D_SOURCE: &str = include_str!(concat!(
 
 pub(crate) struct GeneralKernels {
     pub(crate) reduce_sums: CudaFunction,
+    pub(crate) norm_sqr_partials: CudaFunction,
     pub(crate) normalize_component: CudaFunction,
     pub(crate) build_kinetic_operator: CudaFunction,
     pub(crate) build_kinetic_operator_complex: CudaFunction,
@@ -56,6 +57,7 @@ impl GeneralKernels {
 
         Ok(Self {
             reduce_sums: module.load_function("reduce_sums")?,
+            norm_sqr_partials: module.load_function("norm_sqr_partials")?,
             normalize_component: module.load_function("normalize_component")?,
             build_kinetic_operator: module
                 .load_function("build_kinetic_operator")?,
