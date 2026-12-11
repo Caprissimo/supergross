@@ -32,7 +32,12 @@ impl Condensate<System3D1C> {
     ) -> Result<Observables3D1C> {
         let position = self.position_quantities_gpu(time)?;
         let momentum = self.momentum_quantities_gpu()?;
-        let dipolar_energy = self.dipolar_energy_gpu(time)?;
+        let angular_momentum_axes =
+            self.angular_momentum_axes_with_norm_gpu(position.norm_sqr)?;
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual = self.residual_gpu(time, omega)?;
+        // Dipolar potential is fresh from the residual_gpu call
+        let dipolar_energy = self.dipolar_energy_with_potential_gpu()?;
         let kinetic_energy = 0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -45,8 +50,6 @@ impl Condensate<System3D1C> {
             + position.interaction_potential
             + 2.0 * dipolar_energy.unwrap_or_default())
             / position.norm_sqr;
-        let angular_momentum_axes =
-            self.angular_momentum_axes_with_norm_gpu(position.norm_sqr)?;
         let chemical_potential_constraint =
             self.ground_state_effective_omega().map(|omega| {
                 chemical_potential
@@ -54,7 +57,6 @@ impl Condensate<System3D1C> {
                         + omega.1 * angular_momentum_axes.1
                         + omega.2 * angular_momentum_axes.2)
             });
-        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let rotation = omega.map(|omega| {
             omega.0 * angular_momentum_axes.0
                 + omega.1 * angular_momentum_axes.1
@@ -62,7 +64,6 @@ impl Condensate<System3D1C> {
         });
         let total_energy_rotating = rotation
             .map(|rotation| total_energy - rotation * position.norm_sqr);
-        let residual = self.residual_gpu(time, omega)?;
         let residual_constraint = self
             .ground_state_effective_omega()
             .map(|omega| self.residual_gpu(time, Some(omega)))
@@ -204,6 +205,10 @@ impl Condensate<System3D1C> {
         time: f64,
     ) -> Result<Option<f64>> {
         self.update_dipolar_potential_gpu(time)?;
+        self.dipolar_energy_with_potential_gpu()
+    }
+
+    fn dipolar_energy_with_potential_gpu(&mut self) -> Result<Option<f64>> {
         if self.dipolar_interaction.is_none() {
             return Ok(None);
         }
@@ -228,6 +233,7 @@ impl Condensate<System3D1C> {
 
         let [energy] =
             workspace.reduce::<1>(reduce_sums, self.grid.dxdydz, stream)?;
+
         Ok(Some(energy))
     }
 

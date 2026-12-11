@@ -22,7 +22,14 @@ impl Condensate<System3D1C> {
     ) -> Result<Observables3D1C> {
         let position = self.position_quantities(time);
         let momentum = self.momentum_quantities();
-        let dipolar_energy = self.dipolar_energy_cpu(time)?;
+        let position_norm = position.moments.norm_sqr;
+        let momentum_norm = momentum.norm_sqr;
+        let angular_momentum_axes =
+            self.angular_momentum_axes_with_norm_cpu(position_norm);
+        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
+        let residual = self.residual_cpu(time, omega)?;
+        // Dipolar potential is fresh from the residual_cpu call
+        let dipolar_energy = self.dipolar_energy_with_potential_cpu();
         let kinetic_energy = 0.5
             * self.comps.c1.mass_inv
             * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
@@ -35,10 +42,6 @@ impl Condensate<System3D1C> {
             + position.component_energy.interaction_potential
             + 2.0 * dipolar_energy.unwrap_or_default())
             / position.moments.norm_sqr;
-        let position_norm = position.moments.norm_sqr;
-        let momentum_norm = momentum.norm_sqr;
-        let angular_momentum_axes =
-            self.angular_momentum_axes_with_norm_cpu(position_norm);
         let chemical_potential_constraint =
             self.ground_state_effective_omega().map(|omega| {
                 chemical_potential
@@ -46,7 +49,6 @@ impl Condensate<System3D1C> {
                         + omega.1 * angular_momentum_axes.1
                         + omega.2 * angular_momentum_axes.2)
             });
-        let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let rotation = omega.map(|omega| {
             omega.0 * angular_momentum_axes.0
                 + omega.1 * angular_momentum_axes.1
@@ -54,13 +56,7 @@ impl Condensate<System3D1C> {
         });
         let total_energy_rotating =
             rotation.map(|rotation| total_energy - rotation * position_norm);
-        let residual = self.residual_with_dipolar_potential_cpu(time, omega)?;
-        let residual_constraint = self
-            .ground_state_effective_omega()
-            .map(|omega| {
-                self.residual_with_dipolar_potential_cpu(time, Some(omega))
-            })
-            .transpose()?;
+        let residual_constraint = self.residual_constraint_cpu(time)?;
 
         Ok(Observables3D1C {
             kinetic_energy,
@@ -139,17 +135,22 @@ impl Condensate<System3D1C> {
         time: f64,
     ) -> Result<Option<f64>> {
         self.update_dipolar_potential_cpu(time)?;
+        Ok(self.dipolar_energy_with_potential_cpu())
+    }
+
+    fn dipolar_energy_with_potential_cpu(&self) -> Option<f64> {
         if self.dipolar_interaction.is_none() {
-            return Ok(None);
+            return None;
         }
+
         let phi = self.workspace.cpu2.as_ref().unwrap();
-        Ok(Some(
+        Some(
             0.5 * integrate_map(
                 &self.comps.c1.psi,
                 self.grid.dxdydz,
                 |idx, psi_ijk| psi_ijk.norm_sqr() * phi[idx].re,
             ),
-        ))
+        )
     }
 
     pub(crate) fn total_energy_cpu(&mut self, time: f64) -> Result<f64> {
@@ -304,7 +305,12 @@ impl Condensate<System3D1C> {
         omega: Option<(f64, f64, f64)>,
     ) -> Result<f64> {
         self.update_dipolar_potential_cpu(time)?;
-        self.residual_with_dipolar_potential_cpu(time, omega)
+        self.apply_gp_operator_cpu(time, omega);
+        compute_residual_cpu(
+            &self.comps.c1.psi,
+            &mut self.workspace.cpu1,
+            self.grid.dxdydz,
+        )
     }
 
     pub(crate) fn residual_constraint_cpu(
@@ -314,19 +320,6 @@ impl Condensate<System3D1C> {
         self.ground_state_effective_omega()
             .map(|omega| self.residual_cpu(time, Some(omega)))
             .transpose()
-    }
-
-    fn residual_with_dipolar_potential_cpu(
-        &mut self,
-        time: f64,
-        omega: Option<(f64, f64, f64)>,
-    ) -> Result<f64> {
-        self.apply_gp_operator_cpu(time, omega);
-        compute_residual_cpu(
-            &self.comps.c1.psi,
-            &mut self.workspace.cpu1,
-            self.grid.dxdydz,
-        )
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
