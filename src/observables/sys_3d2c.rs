@@ -238,6 +238,36 @@ pub struct Observables3D2C {
     /// [`set_rotating_frame()`](crate::Condensate3D2C::set_rotating_frame).
     /// Returns `None` if no rotating frame is set.
     pub total_energy_rotating: Option<f64>,
+    /// Mean angular momentum across both components, in $(L_x, L_y, L_z)$ order:
+    ///
+    /// $$
+    /// \langle\mathbf{L}\rangle = \frac{N_1\langle\mathbf{L}\rangle_1 + N_2\langle\mathbf{L}\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle\mathbf{L}\rangle_j$ is defined by
+    /// [`angular_momentum_axes`](ComponentObservables3D::angular_momentum_axes) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables3D::norm_sqr).
+    pub mean_angular_momentum_axes: (f64, f64, f64),
+    /// Mean position across both components, in $(x, y, z)$ order:
+    ///
+    /// $$
+    /// \langle\mathbf{r}\rangle = \frac{N_1\langle\mathbf{r}\rangle_1 + N_2\langle\mathbf{r}\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle\mathbf{r}\rangle_j$ is defined by
+    /// [`position_axes`](ComponentObservables3D::position_axes) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables3D::norm_sqr).
+    pub mean_position_axes: (f64, f64, f64),
+    /// Mean momentum across both components, in $(p_x, p_y, p_z)$ order:
+    ///
+    /// $$
+    /// \langle\mathbf{p}\rangle = \frac{N_1\langle\mathbf{p}\rangle_1 + N_2\langle\mathbf{p}\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle\mathbf{p}\rangle_j$ is defined by
+    /// [`momentum_axes`](ComponentObservables3D::momentum_axes) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables3D::norm_sqr).
+    pub mean_momentum_axes: (f64, f64, f64),
 }
 
 impl fmt::Display for Observables3D2C {
@@ -253,6 +283,18 @@ impl fmt::Display for Observables3D2C {
             (
                 "Total energy rotating:",
                 Value::OptionalScalar(self.total_energy_rotating),
+            ),
+            (
+                "Mean angular momentum axes:",
+                Value::Triple(self.mean_angular_momentum_axes),
+            ),
+            (
+                "Mean position axes:",
+                Value::Triple(self.mean_position_axes),
+            ),
+            (
+                "Mean momentum axes:",
+                Value::Triple(self.mean_momentum_axes),
             ),
         ];
         let columns =
@@ -331,6 +373,36 @@ impl Condensate<System3D2C> {
             return self.total_energy_rotating_gpu(time);
         }
         Ok(self.total_energy_rotating_cpu(time))
+    }
+
+    /// Returns the mean angular momentum defined by
+    /// [`Observables3D2C::mean_angular_momentum_axes`].
+    pub fn mean_angular_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_angular_momentum_axes_gpu();
+        }
+        Ok(self.mean_angular_momentum_axes_cpu())
+    }
+
+    /// Returns the mean position defined by
+    /// [`Observables3D2C::mean_position_axes`].
+    pub fn mean_position_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_position_axes_gpu();
+        }
+        Ok(self.mean_position_axes_cpu())
+    }
+
+    /// Returns the mean momentum defined by
+    /// [`Observables3D2C::mean_momentum_axes`].
+    pub fn mean_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_momentum_axes_gpu();
+        }
+        Ok(self.mean_momentum_axes_cpu())
     }
 
     /// Returns the selected component's chemical potential defined by

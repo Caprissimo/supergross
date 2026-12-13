@@ -28,6 +28,21 @@ struct PositionQuantities {
     interaction_energy: f64,
 }
 
+impl PositionQuantities {
+    fn mean_position(&self) -> f64 {
+        (self.component1.x + self.component2.x)
+            / (self.component1.norm_sqr + self.component2.norm_sqr)
+    }
+}
+
+fn mean_momentum(
+    momentum1: MomentumQuantities,
+    momentum2: MomentumQuantities,
+) -> f64 {
+    (momentum1.momentum_integral + momentum2.momentum_integral)
+        / (momentum1.norm_sqr + momentum2.norm_sqr)
+}
+
 fn component_observables(
     position: ComponentPositionQuantities,
     momentum: MomentumQuantities,
@@ -109,6 +124,8 @@ impl Condensate<System1D2C> {
                     - v * (momentum1.momentum_integral
                         + momentum2.momentum_integral)
             }),
+            mean_position: position.mean_position(),
+            mean_momentum: mean_momentum(momentum1, momentum2),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -241,6 +258,11 @@ impl Condensate<System1D2C> {
         Ok(position.x_sqr / position.norm_sqr)
     }
 
+    pub(crate) fn mean_position_gpu(&mut self) -> Result<f64> {
+        let position = self.position_quantities_gpu(0.0)?;
+        Ok(position.mean_position())
+    }
+
     pub(crate) fn momentum_gpu(
         &mut self,
         component: ComponentId,
@@ -252,8 +274,7 @@ impl Condensate<System1D2C> {
     pub(crate) fn mean_momentum_gpu(&mut self) -> Result<f64> {
         let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
         let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
-        Ok((momentum1.momentum_integral + momentum2.momentum_integral)
-            / (momentum1.norm_sqr + momentum2.norm_sqr))
+        Ok(mean_momentum(momentum1, momentum2))
     }
 
     pub(crate) fn momentum_sqr_gpu(

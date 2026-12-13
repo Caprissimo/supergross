@@ -34,6 +34,21 @@ struct PositionQuantities {
     interaction_energy: f64,
 }
 
+fn mean_position(
+    position1: PositionMoments,
+    position2: PositionMoments,
+) -> f64 {
+    (position1.x + position2.x) / (position1.norm_sqr + position2.norm_sqr)
+}
+
+fn mean_momentum(
+    momentum1: MomentumQuantities,
+    momentum2: MomentumQuantities,
+) -> f64 {
+    (momentum1.momentum_integral + momentum2.momentum_integral)
+        / (momentum1.norm_sqr + momentum2.norm_sqr)
+}
+
 fn component_observables(
     position: ComponentPositionQuantities,
     momentum: MomentumQuantities,
@@ -116,6 +131,11 @@ impl Condensate<System1D2C> {
                     - v * (momentum1.momentum_integral
                         + momentum2.momentum_integral)
             }),
+            mean_position: mean_position(
+                position.component1.moments,
+                position.component2.moments,
+            ),
+            mean_momentum: mean_momentum(momentum1, momentum2),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -242,6 +262,14 @@ impl Condensate<System1D2C> {
         moments.x_sqr / moments.norm_sqr
     }
 
+    pub(crate) fn mean_position_cpu(&self) -> f64 {
+        let position1 =
+            one_dimension::position_moments(&self.comps.c1.psi, &self.grid);
+        let position2 =
+            one_dimension::position_moments(&self.comps.c2.psi, &self.grid);
+        mean_position(position1, position2)
+    }
+
     pub(crate) fn momentum_cpu(&mut self, component: ComponentId) -> f64 {
         let momentum = self.momentum_quantities(component);
         momentum.momentum_integral / momentum.norm_sqr
@@ -250,8 +278,7 @@ impl Condensate<System1D2C> {
     pub(crate) fn mean_momentum_cpu(&mut self) -> f64 {
         let momentum1 = self.momentum_quantities(ComponentId::First);
         let momentum2 = self.momentum_quantities(ComponentId::Second);
-        (momentum1.momentum_integral + momentum2.momentum_integral)
-            / (momentum1.norm_sqr + momentum2.norm_sqr)
+        mean_momentum(momentum1, momentum2)
     }
 
     pub(crate) fn momentum_sqr_cpu(&mut self, component: ComponentId) -> f64 {

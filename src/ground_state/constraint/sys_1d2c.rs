@@ -6,15 +6,7 @@ use crate::system::System1D2C;
 impl Condensate<System1D2C> {
     /// Sets a target for the mean momentum during [`ground_state()`](#method.ground_state).
     ///
-    /// The constrained mean momentum is
-    ///
-    /// $$
-    /// \langle p\rangle = \frac{N_1\langle p\rangle_1 + N_2\langle p\rangle_2}{N_1 + N_2},
-    /// $$
-    ///
-    /// where $\langle p\rangle_j$ is defined by
-    /// [`ComponentObservables1D::momentum`](crate::ComponentObservables1D::momentum)
-    /// and $N_j$ by [`ComponentObservables1D::norm_sqr`](crate::ComponentObservables1D::norm_sqr).
+    /// The mean momentum is defined by [`Observables1D2C::mean_momentum`](crate::Observables1D2C::mean_momentum).
     /// The constraint adjusts the effective velocity $v_{\mathrm{eff}}$ in the
     /// term $-v_{\mathrm{eff}}(-i\partial_x)$ for both components to drive the
     /// mean momentum toward the target during ground-state computation.

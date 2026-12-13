@@ -34,19 +34,48 @@ struct PositionQuantities {
     interaction_energy: f64,
 }
 
+fn mean_position_axes(
+    position1: PositionMoments,
+    position2: PositionMoments,
+) -> (f64, f64, f64) {
+    let norm_sqr = position1.norm_sqr + position2.norm_sqr;
+    (
+        (position1.x + position2.x) / norm_sqr,
+        (position1.y + position2.y) / norm_sqr,
+        (position1.z + position2.z) / norm_sqr,
+    )
+}
+
+fn mean_momentum_axes(
+    momentum1: MomentumQuantities,
+    momentum2: MomentumQuantities,
+) -> (f64, f64, f64) {
+    let norm_sqr = momentum1.norm_sqr + momentum2.norm_sqr;
+    (
+        (momentum1.px + momentum2.px) / norm_sqr,
+        (momentum1.py + momentum2.py) / norm_sqr,
+        (momentum1.pz + momentum2.pz) / norm_sqr,
+    )
+}
+
 fn component_observables(
     position: ComponentPositionQuantities,
     momentum: MomentumQuantities,
     mass_inv: f64,
     residual: f64,
     residual_constraint: Option<f64>,
-    angular_momentum_axes: (f64, f64, f64),
+    angular_momentum_integral: (f64, f64, f64),
     omega: Option<(f64, f64, f64)>,
     constraint_omega: Option<(f64, f64, f64)>,
 ) -> ComponentObservables3D {
     let kinetic_energy =
         0.5 * mass_inv * (momentum.px_sqr + momentum.py_sqr + momentum.pz_sqr);
     let norm_sqr = position.moments.norm_sqr;
+    let angular_momentum_axes = (
+        angular_momentum_integral.0 / norm_sqr,
+        angular_momentum_integral.1 / norm_sqr,
+        angular_momentum_integral.2 / norm_sqr,
+    );
     let chemical_potential = (kinetic_energy
         + position.energy.trap
         + position.energy.interaction_potential)
@@ -112,16 +141,17 @@ impl Condensate<System3D2C> {
         let constraint_omega = self.ground_state_effective_omega();
         let residual1 = self.residual_cpu(ComponentId::First, time, omega)?;
         let residual2 = self.residual_cpu(ComponentId::Second, time, omega)?;
+        let angular_momentum_integral1 =
+            self.angular_momentum_axes_with_norm_cpu(ComponentId::First, 1.0);
+        let angular_momentum_integral2 =
+            self.angular_momentum_axes_with_norm_cpu(ComponentId::Second, 1.0);
         let component1 = component_observables(
             position.component1,
             momentum1,
             self.comps.c1.mass_inv,
             residual1,
             self.residual_constraint_cpu(ComponentId::First, time)?,
-            self.angular_momentum_axes_with_norm_cpu(
-                ComponentId::First,
-                position.component1.moments.norm_sqr,
-            ),
+            angular_momentum_integral1,
             omega,
             constraint_omega,
         );
@@ -131,10 +161,7 @@ impl Condensate<System3D2C> {
             self.comps.c2.mass_inv,
             residual2,
             self.residual_constraint_cpu(ComponentId::Second, time)?,
-            self.angular_momentum_axes_with_norm_cpu(
-                ComponentId::Second,
-                position.component2.moments.norm_sqr,
-            ),
+            angular_momentum_integral2,
             omega,
             constraint_omega,
         );
@@ -144,19 +171,30 @@ impl Condensate<System3D2C> {
             + component1.trap_energy
             + component2.trap_energy
             + position.interaction_energy;
+        let angular_momentum_integral = (
+            angular_momentum_integral1.0 + angular_momentum_integral2.0,
+            angular_momentum_integral1.1 + angular_momentum_integral2.1,
+            angular_momentum_integral1.2 + angular_momentum_integral2.2,
+        );
+        let norm_sqr = component1.norm_sqr + component2.norm_sqr;
         Ok(Observables3D2C {
             total_energy,
             total_energy_rotating: omega.map(|omega| {
                 total_energy
-                    - component1.norm_sqr
-                        * (omega.0 * component1.angular_momentum_axes.0
-                            + omega.1 * component1.angular_momentum_axes.1
-                            + omega.2 * component1.angular_momentum_axes.2)
-                    - component2.norm_sqr
-                        * (omega.0 * component2.angular_momentum_axes.0
-                            + omega.1 * component2.angular_momentum_axes.1
-                            + omega.2 * component2.angular_momentum_axes.2)
+                    - (omega.0 * angular_momentum_integral.0
+                        + omega.1 * angular_momentum_integral.1
+                        + omega.2 * angular_momentum_integral.2)
             }),
+            mean_angular_momentum_axes: (
+                angular_momentum_integral.0 / norm_sqr,
+                angular_momentum_integral.1 / norm_sqr,
+                angular_momentum_integral.2 / norm_sqr,
+            ),
+            mean_position_axes: mean_position_axes(
+                position.component1.moments,
+                position.component2.moments,
+            ),
+            mean_momentum_axes: mean_momentum_axes(momentum1, momentum2),
             interaction_energy: position.interaction_energy,
             component1,
             component2,
@@ -297,9 +335,24 @@ impl Condensate<System3D2C> {
         self.angular_momentum_axes_with_norm_cpu(component, norm_sqr)
     }
 
-    pub(crate) fn mean_angular_momentum_axes_cpu(&mut self) -> (f64, f64, f64) {
+    pub(crate) fn mean_angular_momentum_axes_normalized_cpu(
+        &mut self,
+    ) -> (f64, f64, f64) {
         let norm_sqr =
             self.comps.c1.normalization + self.comps.c2.normalization;
+        self.mean_angular_momentum_axes_with_norm_cpu(norm_sqr)
+    }
+
+    pub(crate) fn mean_angular_momentum_axes_cpu(&mut self) -> (f64, f64, f64) {
+        let norm_sqr = self.norm_sqr_cpu(ComponentId::First)
+            + self.norm_sqr_cpu(ComponentId::Second);
+        self.mean_angular_momentum_axes_with_norm_cpu(norm_sqr)
+    }
+
+    fn mean_angular_momentum_axes_with_norm_cpu(
+        &mut self,
+        norm_sqr: f64,
+    ) -> (f64, f64, f64) {
         let angular1 = self
             .angular_momentum_axes_with_norm_cpu(ComponentId::First, norm_sqr);
         let angular2 = self
@@ -344,6 +397,14 @@ impl Condensate<System3D2C> {
         )
     }
 
+    pub(crate) fn mean_position_axes_cpu(&self) -> (f64, f64, f64) {
+        let position1 =
+            three_dimensions::position_moments(&self.comps.c1.psi, &self.grid);
+        let position2 =
+            three_dimensions::position_moments(&self.comps.c2.psi, &self.grid);
+        mean_position_axes(position1, position2)
+    }
+
     pub(crate) fn position_sqr_axes_cpu(
         &self,
         component: ComponentId,
@@ -379,6 +440,12 @@ impl Condensate<System3D2C> {
             momentum.py / momentum.norm_sqr,
             momentum.pz / momentum.norm_sqr,
         )
+    }
+
+    pub(crate) fn mean_momentum_axes_cpu(&mut self) -> (f64, f64, f64) {
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        mean_momentum_axes(momentum1, momentum2)
     }
 
     pub(crate) fn momentum_sqr_axes_cpu(

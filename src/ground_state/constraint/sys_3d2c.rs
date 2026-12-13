@@ -7,15 +7,8 @@ impl Condensate<System3D2C> {
     /// Sets targets for the mean angular momentum during
     /// [`ground_state()`](#method.ground_state).
     ///
-    /// The constrained mean angular momentum is
-    ///
-    /// $$
-    /// \langle\mathbf{L}\rangle = \frac{N_1\langle\mathbf{L}\rangle_1 + N_2\langle\mathbf{L}\rangle_2}{N_1 + N_2},
-    /// $$
-    ///
-    /// where $\langle\mathbf{L}\rangle_j$ is defined by
-    /// [`ComponentObservables3D::angular_momentum_axes`](crate::ComponentObservables3D::angular_momentum_axes)
-    /// and $N_j$ by [`ComponentObservables3D::norm_sqr`](crate::ComponentObservables3D::norm_sqr).
+    /// The mean angular momentum is defined by
+    /// [`Observables3D2C::mean_angular_momentum_axes`](crate::Observables3D2C::mean_angular_momentum_axes).
     /// The constraint adjusts the effective angular velocity
     /// $\boldsymbol{\Omega}\_{\mathrm{eff}}$ in the term
     /// $-\boldsymbol{\Omega}\_{\mathrm{eff}}\cdot\mathbf{L}$ for both components

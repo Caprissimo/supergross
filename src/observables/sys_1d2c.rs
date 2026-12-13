@@ -188,6 +188,26 @@ pub struct Observables1D2C {
     /// $v(t)$ is set by [`set_moving_frame()`](crate::Condensate1D2C::set_moving_frame).
     /// Returns `None` if no moving frame is set.
     pub total_energy_moving: Option<f64>,
+    /// Mean position across both components:
+    ///
+    /// $$
+    /// \langle x\rangle = \frac{N_1\langle x\rangle_1 + N_2\langle x\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle x\rangle_j$ is defined by
+    /// [`position`](ComponentObservables1D::position) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables1D::norm_sqr).
+    pub mean_position: f64,
+    /// Mean momentum across both components:
+    ///
+    /// $$
+    /// \langle p\rangle = \frac{N_1\langle p\rangle_1 + N_2\langle p\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle p\rangle_j$ is defined by
+    /// [`momentum`](ComponentObservables1D::momentum) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables1D::norm_sqr).
+    pub mean_momentum: f64,
 }
 
 impl fmt::Display for Observables1D2C {
@@ -204,6 +224,8 @@ impl fmt::Display for Observables1D2C {
                 "Total energy moving:",
                 Value::OptionalScalar(self.total_energy_moving),
             ),
+            ("Mean position:", Value::Scalar(self.mean_position)),
+            ("Mean momentum:", Value::Scalar(self.mean_momentum)),
         ];
         let columns =
             DisplayColumns::new(f, &[&component1, &component2, &entries]);
@@ -281,6 +303,24 @@ impl Condensate<System1D2C> {
             return self.total_energy_moving_gpu(time);
         }
         Ok(self.total_energy_moving_cpu(time))
+    }
+
+    /// Returns the mean position defined by [`Observables1D2C::mean_position`].
+    pub fn mean_position(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_position_gpu();
+        }
+        Ok(self.mean_position_cpu())
+    }
+
+    /// Returns the mean momentum defined by [`Observables1D2C::mean_momentum`].
+    pub fn mean_momentum(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_momentum_gpu();
+        }
+        Ok(self.mean_momentum_cpu())
     }
 
     /// Returns the selected component's chemical potential defined by

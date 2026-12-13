@@ -226,6 +226,36 @@ pub struct Observables2D2C {
     /// [`set_rotating_frame()`](crate::Condensate2D2C::set_rotating_frame).
     /// Returns `None` if no rotating frame is set.
     pub total_energy_rotating: Option<f64>,
+    /// Mean angular momentum across both components:
+    ///
+    /// $$
+    /// \langle L_z\rangle = \frac{N_1\langle L_z\rangle_1 + N_2\langle L_z\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle L_z\rangle_j$ is defined by
+    /// [`angular_momentum`](ComponentObservables2D::angular_momentum) and
+    /// $N_j$ by [`norm_sqr`](ComponentObservables2D::norm_sqr).
+    pub mean_angular_momentum: f64,
+    /// Mean position across both components, in $(x, y)$ order:
+    ///
+    /// $$
+    /// \langle\mathbf{r}\rangle = \frac{N_1\langle\mathbf{r}\rangle_1 + N_2\langle\mathbf{r}\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle\mathbf{r}\rangle_j$ is defined by
+    /// [`position_axes`](ComponentObservables2D::position_axes) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables2D::norm_sqr).
+    pub mean_position_axes: (f64, f64),
+    /// Mean momentum across both components, in $(p_x, p_y)$ order:
+    ///
+    /// $$
+    /// \langle\mathbf{p}\rangle = \frac{N_1\langle\mathbf{p}\rangle_1 + N_2\langle\mathbf{p}\rangle_2}{N_1 + N_2},
+    /// $$
+    ///
+    /// where $\langle\mathbf{p}\rangle_j$ is defined by
+    /// [`momentum_axes`](ComponentObservables2D::momentum_axes) and $N_j$ by
+    /// [`norm_sqr`](ComponentObservables2D::norm_sqr).
+    pub mean_momentum_axes: (f64, f64),
 }
 
 impl fmt::Display for Observables2D2C {
@@ -242,6 +272,12 @@ impl fmt::Display for Observables2D2C {
                 "Total energy rotating:",
                 Value::OptionalScalar(self.total_energy_rotating),
             ),
+            (
+                "Mean angular momentum:",
+                Value::Scalar(self.mean_angular_momentum),
+            ),
+            ("Mean position axes:", Value::Pair(self.mean_position_axes)),
+            ("Mean momentum axes:", Value::Pair(self.mean_momentum_axes)),
         ];
         let columns =
             DisplayColumns::new(f, &[&component1, &component2, &entries]);
@@ -347,6 +383,34 @@ impl Condensate<System2D2C> {
             return self.total_energy_rotating_gpu(time);
         }
         Ok(self.total_energy_rotating_cpu(time))
+    }
+
+    /// Returns the mean angular momentum defined by
+    /// [`Observables2D2C::mean_angular_momentum`].
+    pub fn mean_angular_momentum(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_angular_momentum_gpu();
+        }
+        Ok(self.mean_angular_momentum_cpu())
+    }
+
+    /// Returns the mean position defined by [`Observables2D2C::mean_position_axes`].
+    pub fn mean_position_axes(&mut self) -> Result<(f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_position_axes_gpu();
+        }
+        Ok(self.mean_position_axes_cpu())
+    }
+
+    /// Returns the mean momentum defined by [`Observables2D2C::mean_momentum_axes`].
+    pub fn mean_momentum_axes(&mut self) -> Result<(f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_momentum_axes_gpu();
+        }
+        Ok(self.mean_momentum_axes_cpu())
     }
 
     /// Returns the selected component's mean angular momentum defined by
