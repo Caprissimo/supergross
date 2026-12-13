@@ -9,7 +9,38 @@ mod sys_3d1c;
 mod sys_3d2c;
 
 use crate::condensate::Condensate;
+use crate::error::{Result, SuperGrossError};
 use crate::system::System;
+use crate::validation::positive_finite;
+
+fn validate_gaussian_modes(
+    widths: &[(&'static str, f64)],
+    coefficients: &[f64],
+) -> Result<()> {
+    for &(name, omega) in widths {
+        positive_finite(name, omega)?;
+    }
+    if coefficients.iter().any(|c| !c.is_finite())
+        || !coefficients.iter().any(|&c| c != 0.0)
+    {
+        return Err(SuperGrossError::InvalidArgument {
+            name: "coefficients",
+            reason: "must be finite with at least one nonzero entry",
+        });
+    }
+
+    Ok(())
+}
+
+fn azimuthal_mode_weight_ratios(
+    (omega_x, omega_y): (f64, f64),
+    coefficient_count: usize,
+) -> Vec<f64> {
+    let root_mean = omega_x.midpoint(omega_y).sqrt();
+    std::iter::once(1.0)
+        .chain((1..coefficient_count).map(|n| root_mean / (n as f64).sqrt()))
+        .collect()
+}
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 /// Selects where subsequent order-parameter initialization runs.
@@ -28,7 +59,7 @@ pub enum InitializationBackend {
 }
 
 impl<S: System> Condensate<S> {
-    /// Selects the backend for subsequent `initialize_psi` calls.
+    /// Selects the backend for subsequent order-parameter initialization.
     ///
     /// The default is [`InitializationBackend::Auto`]. In builds without the
     /// [`cuda`](crate#features) feature, initialization always runs on the CPU.

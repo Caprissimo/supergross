@@ -1,7 +1,10 @@
+use std::f64::consts::TAU;
+
 use ndarray::{Array1, Array2, Array3, Zip};
 use num_complex::Complex;
 
 use crate::error::Result;
+use crate::initialization::azimuthal_mode_weight_ratios;
 use crate::numerics::normalize_component_cpu;
 
 pub(super) fn initialize_psi_1d<F, R>(
@@ -59,4 +62,53 @@ where
     });
 
     normalize_component_cpu(psi, dxdydz, normalization)
+}
+
+pub(super) fn gaussian_modes_1d(
+    length: f64,
+    omega: f64,
+    coefficients: &[f64],
+) -> impl Fn(f64) -> Complex<f64> + Sync {
+    move |x| {
+        let phase = TAU * (x / length);
+        let modes: Complex<f64> = coefficients
+            .iter()
+            .enumerate()
+            .map(|(n, &c)| Complex::from_polar(c, n as f64 * phase))
+            .sum();
+
+        modes * (-0.5 * omega * x * x).exp()
+    }
+}
+
+pub(super) fn gaussian_modes_2d(
+    omega: (f64, f64),
+    coefficients: &[f64],
+) -> impl Fn((f64, f64)) -> Complex<f64> + Sync {
+    let (&constant, higher_modes) = coefficients.split_first().unwrap();
+    let weight_ratios = azimuthal_mode_weight_ratios(omega, coefficients.len());
+    let (omega_x, omega_y) = omega;
+
+    move |(x, y)| {
+        let position = Complex::new(x, y);
+        let mut term = Complex::new(1.0, 0.0);
+        let mut modes = Complex::new(constant, 0.0);
+        for (&coefficient, &ratio) in
+            higher_modes.iter().zip(&weight_ratios[1..])
+        {
+            term *= position * ratio;
+            modes += term * coefficient;
+        }
+
+        modes * (-0.5 * (omega_x * x * x + omega_y * y * y)).exp()
+    }
+}
+
+pub(super) fn gaussian_modes_3d(
+    (omega_x, omega_y, omega_z): (f64, f64, f64),
+    coefficients: &[f64],
+) -> impl Fn((f64, f64, f64)) -> Complex<f64> + Sync {
+    let transverse = gaussian_modes_2d((omega_x, omega_y), coefficients);
+
+    move |(x, y, z)| transverse((x, y)) * (-0.5 * omega_z * z * z).exp()
 }

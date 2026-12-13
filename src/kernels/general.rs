@@ -40,6 +40,18 @@ const INITIALIZATION_3D_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/initialization/three_dimensions.cu"
 ));
+const GAUSSIAN_MODES_1D_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/initialization/gaussian_modes_1d.cu"
+));
+const GAUSSIAN_MODES_2D_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/initialization/gaussian_modes_2d.cu"
+));
+const GAUSSIAN_MODES_3D_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/initialization/gaussian_modes_3d.cu"
+));
 
 pub(crate) struct GeneralKernels {
     pub(crate) reduce_sums: CudaFunction,
@@ -216,4 +228,25 @@ pub(crate) fn compile_initialization_3d<F>(
     init: &Closure<F>,
 ) -> Result<CudaFunction> {
     compile_initialization(context, INITIALIZATION_3D_SOURCE, init)
+}
+
+pub(crate) fn compile_gaussian_modes_1d(
+    context: &Arc<CudaContext>,
+) -> Result<CudaFunction> {
+    let module = compile(GAUSSIAN_MODES_1D_SOURCE, context)?;
+    Ok(module.load_function("initialize_psi_gaussian_modes")?)
+}
+
+pub(crate) fn compile_gaussian_modes_2d(
+    context: &Arc<CudaContext>,
+) -> Result<CudaFunction> {
+    let module = compile(GAUSSIAN_MODES_2D_SOURCE, context)?;
+    Ok(module.load_function("initialize_psi_gaussian_modes")?)
+}
+
+pub(crate) fn compile_gaussian_modes_3d(
+    context: &Arc<CudaContext>,
+) -> Result<CudaFunction> {
+    let module = compile(GAUSSIAN_MODES_3D_SOURCE, context)?;
+    Ok(module.load_function("initialize_psi_gaussian_modes")?)
 }

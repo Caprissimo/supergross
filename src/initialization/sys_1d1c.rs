@@ -1,5 +1,6 @@
 use num_complex::Complex;
 
+use super::validate_gaussian_modes;
 #[cfg(feature = "cuda")]
 use crate::closure::Closure;
 use crate::condensate::Condensate;
@@ -17,7 +18,8 @@ impl Condensate<System1D1C> {
     /// [`set_initialization_backend()`](#method.set_initialization_backend).
     ///
     /// Returns an error if the sampled order parameter cannot be normalized or
-    /// initialization fails.
+    /// initialization fails. On error, reinitialize the order parameter
+    /// before using it again.
     ///
     /// # Examples
     ///
@@ -85,5 +87,55 @@ impl Condensate<System1D1C> {
         };
 
         self.initialize_psi_cpu(init)
+    }
+
+    /// Replaces the order parameter with
+    ///
+    /// $$
+    /// \psi(x) \propto e^{-\omega x^2/2}
+    /// \sum_{n=0}^{m-1} c_n e^{2\pi i n x/L}.
+    /// $$
+    ///
+    /// Here $L$ is the domain length, $m$ is the number of coefficients, and
+    /// $c_n$ is `coefficients[n]`. The order parameter is normalized to the
+    /// target `normalization` set at construction.
+    /// Use [`set_initialization_backend()`](#method.set_initialization_backend)
+    /// to select the initialization backend.
+    ///
+    /// Returns an error if `omega` is nonfinite or nonpositive, if any
+    /// coefficient is nonfinite, or if there is no nonzero coefficient.
+    /// If initialization or normalization fails after validation, reinitialize
+    /// the order parameter before using it again.
+    ///
+    /// # Example
+    ///
+    /// Initialize with equal coefficients for modes $n = 0$ and $n = 1$.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {
+    /// #     grid_points_log2: 6,
+    /// #     length: 16.0,
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.initialize_psi_gaussian_modes(1.0, &[1.0, 1.0])?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn initialize_psi_gaussian_modes(
+        &mut self,
+        omega: f64,
+        coefficients: &[f64],
+    ) -> Result<()> {
+        validate_gaussian_modes(&[("omega", omega)], coefficients)?;
+
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_initialization(false)? {
+            return self.initialize_psi_gaussian_modes_gpu(omega, coefficients);
+        }
+
+        self.initialize_psi_gaussian_modes_cpu(omega, coefficients)
     }
 }

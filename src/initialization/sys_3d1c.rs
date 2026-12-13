@@ -1,5 +1,6 @@
 use num_complex::Complex;
 
+use super::validate_gaussian_modes;
 #[cfg(feature = "cuda")]
 use crate::closure::Closure;
 use crate::condensate::Condensate;
@@ -17,7 +18,8 @@ impl Condensate<System3D1C> {
     /// [`set_initialization_backend()`](#method.set_initialization_backend).
     ///
     /// Returns an error if the sampled order parameter cannot be normalized or
-    /// initialization fails.
+    /// initialization fails. On error, reinitialize the order parameter
+    /// before using it again.
     ///
     /// # Examples
     ///
@@ -83,5 +85,68 @@ impl Condensate<System3D1C> {
         };
 
         self.initialize_psi_cpu(init)
+    }
+
+    /// Replaces the order parameter with
+    ///
+    /// $$
+    /// \psi(x,y,z) \propto
+    /// e^{-\frac{1}{2}(\omega_x x^2 + \omega_y y^2 + \omega_z z^2)}
+    /// \sum_{n=0}^{m-1} c_n
+    /// \sqrt{\frac{\bar{\omega}^{n}}{n!}} \rho^n e^{i n \theta},
+    /// \qquad \bar{\omega} = \frac{\omega_x + \omega_y}{2}.
+    /// $$
+    ///
+    /// Here `omega` is $(\omega_x, \omega_y, \omega_z)$, $(\rho, \theta)$
+    /// are polar coordinates in the $xy$ plane about the $z$ axis, $m$ is
+    /// the number of coefficients, and $c_n$ is `coefficients[n]`.
+    /// The axial Gaussian multiplies all modes equally. The order parameter
+    /// is normalized to the target `normalization` set at construction.
+    /// Use [`set_initialization_backend()`](#method.set_initialization_backend)
+    /// to select the initialization backend.
+    ///
+    /// Returns an error if any width is nonfinite or nonpositive, if any
+    /// coefficient is nonfinite, or if there is no nonzero coefficient.
+    /// If initialization or normalization fails after validation, reinitialize
+    /// the order parameter before using it again.
+    ///
+    /// # Example
+    ///
+    /// Initialize with equal coefficients for modes $n = 0$ and $n = 1$
+    /// and a narrower Gaussian along $z$.
+    ///
+    /// ```no_run
+    /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};
+    /// # fn main() -> Result<(), supergross::SuperGrossError> {
+    /// # let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
+    /// #     grid_points_log2: (6, 6, 6),
+    /// #     lengths: (16.0, 16.0, 16.0),
+    /// #     normalization: 1.0,
+    /// #     mass: 1.0,
+    /// # })?;
+    /// condensate.initialize_psi_gaussian_modes((1.0, 1.0, 2.0), &[1.0, 1.0])?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn initialize_psi_gaussian_modes(
+        &mut self,
+        omega: (f64, f64, f64),
+        coefficients: &[f64],
+    ) -> Result<()> {
+        validate_gaussian_modes(
+            &[
+                ("omega_x", omega.0),
+                ("omega_y", omega.1),
+                ("omega_z", omega.2),
+            ],
+            coefficients,
+        )?;
+
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_initialization(false)? {
+            return self.initialize_psi_gaussian_modes_gpu(omega, coefficients);
+        }
+
+        self.initialize_psi_gaussian_modes_cpu(omega, coefficients)
     }
 }

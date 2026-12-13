@@ -1,6 +1,6 @@
 use num_complex::Complex;
 
-use super::helpers::initialize_psi_2d;
+use super::helpers::{gaussian_modes_2d, initialize_psi_2d};
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::system::System2D1C;
@@ -19,5 +19,13 @@ impl Condensate<System2D1C> {
             self.comps.c1.normalization,
             init,
         )
+    }
+
+    pub(crate) fn initialize_psi_gaussian_modes_cpu(
+        &mut self,
+        omega: (f64, f64),
+        coefficients: &[f64],
+    ) -> Result<()> {
+        self.initialize_psi_cpu(gaussian_modes_2d(omega, coefficients))
     }
 }

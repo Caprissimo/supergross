@@ -1,6 +1,6 @@
 use num_complex::Complex;
 
-use super::helpers::initialize_psi_1d;
+use super::helpers::{initialize_psi_1d, initialize_psi_gaussian_modes_1d};
 use crate::closure::Closure;
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -21,6 +21,23 @@ impl Condensate<System1D1C> {
             self.comps.c1.target_unweighted_norm,
             &mut self.gpu.state,
             &init,
+            &self.gpu.kernels.general,
+        )
+    }
+
+    pub(crate) fn initialize_psi_gaussian_modes_gpu(
+        &mut self,
+        omega: f64,
+        coefficients: &[f64],
+    ) -> Result<()> {
+        initialize_psi_gaussian_modes_1d(
+            &mut self.gpu.comps.c1.psi,
+            &self.gpu.grid,
+            self.grid.x.length,
+            self.comps.c1.target_unweighted_norm,
+            &mut self.gpu.state,
+            omega,
+            coefficients,
             &self.gpu.kernels.general,
         )
     }
