@@ -8,13 +8,14 @@ use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
     /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap in
-    /// the selected `slice` and saves the result as a PNG file at `path`.
+    /// the selected `slice` and saves the result as a PNG or SVG file at
+    /// `path`.
     ///
     /// Uses the sampled coordinate nearest to the requested slice position.
     ///
     /// Returns an error if the slice position is not finite or lies outside
-    /// the sampled grid, if `path` does not have a `.png` extension, or if
-    /// plotting fails.
+    /// the sampled grid, if `path` does not have a `.png` or `.svg`
+    /// extension, or if plotting fails.
     pub fn plot_density_slice(
         &mut self,
         path: impl AsRef<Path>,
@@ -33,13 +34,13 @@ impl Condensate<System3D1C> {
     }
 
     /// Plots the phase $\arg\psi(\mathbf{r})$ as a heatmap in the selected
-    /// `slice` and saves the result as a PNG file at `path`.
+    /// `slice` and saves the result as a PNG or SVG file at `path`.
     ///
     /// Uses the sampled coordinate nearest to the requested slice position.
     ///
     /// Returns an error if the slice position is not finite or lies outside
-    /// the sampled grid, if `path` does not have a `.png` extension, or if
-    /// plotting fails.
+    /// the sampled grid, if `path` does not have a `.png` or `.svg`
+    /// extension, or if plotting fails.
     pub fn plot_phase_slice(
         &mut self,
         path: impl AsRef<Path>,
@@ -59,13 +60,13 @@ impl Condensate<System3D1C> {
 
     /// Plots density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ and phase
     /// $\arg\psi(\mathbf{r})$ as heatmaps in the selected `slice` and saves the
-    /// result as a PNG file at `path`.
+    /// result as a PNG or SVG file at `path`.
     ///
     /// Uses the sampled coordinate nearest to the requested slice position.
     ///
     /// Returns an error if the slice position is not finite or lies outside
-    /// the sampled grid, if `path` does not have a `.png` extension, or if
-    /// plotting fails.
+    /// the sampled grid, if `path` does not have a `.png` or `.svg`
+    /// extension, or if plotting fails.
     pub fn plot_density_and_phase_slice(
         &mut self,
         path: impl AsRef<Path>,

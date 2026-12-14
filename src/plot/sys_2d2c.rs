@@ -8,10 +8,10 @@ use crate::system::System2D2C;
 impl Condensate<System2D2C> {
     /// Plots each component's density
     /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ as a heatmap, with one panel
-    /// per component, and saves the result as a PNG file at `path`.
+    /// per component, and saves the result as a PNG or SVG file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_density(&mut self, path: impl AsRef<Path>) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
@@ -24,11 +24,11 @@ impl Condensate<System2D2C> {
     }
 
     /// Plots each component's phase $\arg\psi_j(\mathbf{r})$ as a heatmap,
-    /// with one panel per component, and saves the result as a PNG file at
-    /// `path`.
+    /// with one panel per component, and saves the result as a PNG or SVG
+    /// file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_phase(&mut self, path: impl AsRef<Path>) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
@@ -43,10 +43,10 @@ impl Condensate<System2D2C> {
     /// Plots each component's density
     /// $n_j(\mathbf{r}) = |\psi_j(\mathbf{r})|^2$ and phase
     /// $\arg\psi_j(\mathbf{r})$ as heatmaps, with one row per component, and
-    /// saves the result as a PNG file at `path`.
+    /// saves the result as a PNG or SVG file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_density_and_phase(
         &mut self,
         path: impl AsRef<Path>,

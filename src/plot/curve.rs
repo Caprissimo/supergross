@@ -7,8 +7,8 @@ use plotters::coord::Shift;
 use plotters::prelude::*;
 
 use super::helpers::{
-    FixedAxis, density_plot_maximum, draw_frame, phase_tick_label, plot_error,
-    tick_label, validate_png_path,
+    FixedAxis, PlotFormat, density_plot_maximum, draw_frame, phase_tick_label,
+    plot_error, plot_format, tick_label,
 };
 use super::{fonts, style};
 use crate::error::Result;
@@ -196,7 +196,7 @@ pub(super) fn plot_curve<
     panels: [[CurvePanel<'_, X, Y>; COLS]; ROWS],
     layout_scale: f64,
 ) -> Result<()> {
-    validate_png_path(path)?;
+    let format = plot_format(path)?;
     let labels = panels.iter().flatten().flat_map(|panel| {
         let formatter = panel.y.tick_formatter.unwrap_or(tick_label);
         panel
@@ -207,9 +207,19 @@ pub(super) fn plot_curve<
             .map(move |value| formatter(&value, panel.y.digits))
     });
     let layout = curve_layout::<ROWS, COLS>(layout_scale, labels)?;
-    let root = BitMapBackend::new(path, layout.size).into_drawing_area();
-    draw_curve_panels(&root, panels, &layout)?;
-    root.present().map_err(plot_error)
+    match format {
+        PlotFormat::Png => {
+            let root =
+                BitMapBackend::new(path, layout.size).into_drawing_area();
+            draw_curve_panels(&root, panels, &layout)?;
+            root.present().map_err(plot_error)
+        }
+        PlotFormat::Svg => {
+            let root = SVGBackend::new(path, layout.size).into_drawing_area();
+            draw_curve_panels(&root, panels, &layout)?;
+            root.present().map_err(plot_error)
+        }
+    }
 }
 
 pub(super) fn curve_layout<const ROWS: usize, const COLS: usize>(

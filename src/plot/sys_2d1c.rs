@@ -7,10 +7,10 @@ use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
     /// Plots the density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ as a heatmap
-    /// and saves the result as a PNG file at `path`.
+    /// and saves the result as a PNG or SVG file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_density(&mut self, path: impl AsRef<Path>) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
@@ -23,10 +23,10 @@ impl Condensate<System2D1C> {
     }
 
     /// Plots the phase $\arg\psi(\mathbf{r})$ as a heatmap and saves the
-    /// result as a PNG file at `path`.
+    /// result as a PNG or SVG file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_phase(&mut self, path: impl AsRef<Path>) -> Result<()> {
         #[cfg(feature = "cuda")]
         self.sync_cpu()?;
@@ -39,11 +39,11 @@ impl Condensate<System2D1C> {
     }
 
     /// Plots density $n(\mathbf{r}) = |\psi(\mathbf{r})|^2$ and phase
-    /// $\arg\psi(\mathbf{r})$ as heatmaps and saves the result as a PNG file
-    /// at `path`.
+    /// $\arg\psi(\mathbf{r})$ as heatmaps and saves the result as a PNG or
+    /// SVG file at `path`.
     ///
-    /// Returns an error if `path` does not have a `.png` extension or plotting
-    /// fails.
+    /// Returns an error if `path` does not have a `.png` or `.svg` extension
+    /// or plotting fails.
     pub fn plot_density_and_phase(
         &mut self,
         path: impl AsRef<Path>,

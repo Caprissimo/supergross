@@ -23,7 +23,7 @@ pub enum AxisScale {
 
 impl<S: System> Condensate<S> {
     /// Plots the current ground-state monitor records and saves the result as
-    /// a PNG file at `path`.
+    /// a PNG or SVG file at `path`.
     ///
     /// Each axis specifies a label, a function selecting a value from a record,
     /// and a scale. This uses records stored through
@@ -31,8 +31,8 @@ impl<S: System> Condensate<S> {
     /// and does not compute the observables.
     ///
     /// Returns an error if there are no records, if `path` does not have a
-    /// `.png` extension, if selected values are non-finite or invalid for a
-    /// logarithmic axis, or if plotting fails.
+    /// `.png` or `.svg` extension, if selected values are non-finite or
+    /// invalid for a logarithmic axis, or if plotting fails.
     ///
     /// # Example
     ///
@@ -74,7 +74,7 @@ impl<S: System> Condensate<S> {
     }
 
     /// Plots the current evolution monitor records and saves the result as a
-    /// PNG file at `path`.
+    /// PNG or SVG file at `path`.
     ///
     /// Each axis specifies a label, a function selecting a value from a record,
     /// and a scale. This uses records stored through
@@ -82,8 +82,8 @@ impl<S: System> Condensate<S> {
     /// and does not compute the observables.
     ///
     /// Returns an error if there are no records, if `path` does not have a
-    /// `.png` extension, if selected values are non-finite or invalid for a
-    /// logarithmic axis, or if plotting fails.
+    /// `.png` or `.svg` extension, if selected values are non-finite or
+    /// invalid for a logarithmic axis, or if plotting fails.
     ///
     /// # Example
     ///

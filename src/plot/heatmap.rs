@@ -9,8 +9,8 @@ use plotters::prelude::*;
 use plotters::style::colors::colormaps::{ColorMap, DerivedColorMap};
 
 use super::helpers::{
-    FixedAxis, density_maximum, density_plot_maximum, draw_frame,
-    phase_tick_label, plot_error, tick_label, validate_png_path,
+    FixedAxis, PlotFormat, density_maximum, density_plot_maximum, draw_frame,
+    phase_tick_label, plot_error, plot_format, tick_label,
 };
 use super::{fonts, style};
 use crate::error::Result;
@@ -117,7 +117,7 @@ pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
     axes: [(&str, ArrayView1<'_, f64>); 2],
     panels: [[HeatmapPanel<'_>; COLS]; ROWS],
 ) -> Result<()> {
-    validate_png_path(path)?;
+    let format = plot_format(path)?;
     let labels = panels.iter().flatten().flat_map(|panel| {
         panel
             .tick_fractions
@@ -125,9 +125,19 @@ pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
             .map(|&fraction| panel.tick_label(fraction))
     });
     let layout = heatmap_layout::<ROWS, COLS>(axes, labels)?;
-    let root = BitMapBackend::new(path, layout.size).into_drawing_area();
-    draw_heatmap_panels(&root, axes, panels, &layout)?;
-    root.present().map_err(plot_error)
+    match format {
+        PlotFormat::Png => {
+            let root =
+                BitMapBackend::new(path, layout.size).into_drawing_area();
+            draw_heatmap_panels(&root, axes, panels, &layout)?;
+            root.present().map_err(plot_error)
+        }
+        PlotFormat::Svg => {
+            let root = SVGBackend::new(path, layout.size).into_drawing_area();
+            draw_heatmap_panels(&root, axes, panels, &layout)?;
+            root.present().map_err(plot_error)
+        }
+    }
 }
 
 pub(super) fn heatmap_layout<const ROWS: usize, const COLS: usize>(

@@ -1,7 +1,7 @@
 use plotters::style::{BLACK, FontStyle, RGBColor, WHITE};
 
 pub(super) const REFERENCE_PLOT_SIZE: f64 = 720.0;
-pub(super) const FONT_FAMILY: &str = "CMU Serif";
+pub(super) const FONT_FAMILY: &str = "CMU Serif, serif";
 pub(super) const TICK_FONT_SIZE: f64 = 32.0;
 pub(super) const TITLE_FONT_SIZE: f64 = 40.0;
 pub(super) const SPATIAL_TITLE_STYLE: FontStyle = FontStyle::Italic;

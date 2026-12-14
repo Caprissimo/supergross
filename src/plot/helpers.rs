@@ -14,15 +14,20 @@ pub(super) fn plot_error(error: impl std::fmt::Display) -> SuperGrossError {
     SuperGrossError::Plot(error.to_string())
 }
 
-pub(super) fn validate_png_path(path: &Path) -> Result<()> {
-    if path.extension().and_then(|ext| ext.to_str()) != Some("png") {
-        return Err(SuperGrossError::InvalidArgument {
-            name: "path",
-            reason: "must have a .png extension",
-        });
-    }
+pub(super) enum PlotFormat {
+    Png,
+    Svg,
+}
 
-    Ok(())
+pub(super) fn plot_format(path: &Path) -> Result<PlotFormat> {
+    match path.extension().and_then(|ext| ext.to_str()) {
+        Some("png") => Ok(PlotFormat::Png),
+        Some("svg") => Ok(PlotFormat::Svg),
+        _ => Err(SuperGrossError::InvalidArgument {
+            name: "path",
+            reason: "must have a .png or .svg extension",
+        }),
+    }
 }
 
 pub(super) fn density_maximum<D: Dimension>(
