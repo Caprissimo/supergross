@@ -1,6 +1,5 @@
 use std::time::{Duration, Instant};
 
-use num_complex::Complex;
 use supergross::{
     AdaptiveResidualConvergence, Condensate2D1C, CondensateConfig2D1C,
     EvolveMethod, GroundStateMethod, MonitorConfig, MonitorInterval, closure,
@@ -26,14 +25,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         0.5 * n * n * ((n + 1.0e-300).ln() - 0.5)
     }));
 
-    condensate.initialize_psi(closure!(move |(x, y)| {
-        let gaussian = (-0.5 * omega * (x * x + y * y)).exp();
-        let weight = omega.powf(1.5) / 6.0_f64.sqrt();
-        let re = x.powf(3.0) - 3.0 * x * y.powf(2.0);
-        let im = 3.0 * x.powf(2.0) * y - y.powf(3.0);
-
-        Complex::new(gaussian * (1.0 + weight * re), gaussian * weight * im)
-    }))?;
+    condensate
+        .initialize_psi_gaussian_modes((omega, omega), &[1.0, 0.0, 0.0, 1.0])?;
 
     let mut ground_state_monitor = MonitorConfig::default();
     ground_state_monitor.print_custom = MonitorInterval::EveryNIterations(1000);

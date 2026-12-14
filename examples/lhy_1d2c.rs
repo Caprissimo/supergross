@@ -66,19 +66,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .residual_constraint
             .unwrap()
             .max(observables.component2.residual_constraint.unwrap());
-        let n1 = observables.component1.norm_sqr;
-        let n2 = observables.component2.norm_sqr;
-        let mean_momentum = (observables.component1.momentum * n1
-            + observables.component2.momentum * n2)
-            / (n1 + n2);
         format!(
             "iteration {progress:<width$}  residual = {:.6e}  \
             p = {:.6e}  dt = {:.2e}",
-            residual, mean_momentum, info.dt
+            residual, observables.mean_momentum, info.dt
         )
     })?;
 
-    let dt = 4.0e-4;
+    let dt = 2.0e-4;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-6,
         check_interval: 10.0 * dt,
@@ -89,7 +84,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let ground_state_method = GroundStateMethod::SplitStepFourier2Cpu {
         dt,
-        max_iter: 50000,
+        max_iter: 75000,
         convergence,
     };
     condensate.set_ground_state_method(ground_state_method)?;
@@ -102,7 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     condensate.set_evolve_monitor(evolve_monitor)?;
 
     let evolve_method = EvolveMethod::SplitStepFourier2Cpu {
-        dt: 4.0e-4,
+        dt: 2.0e-4,
         num_iter: 10000,
     };
     condensate.set_evolve_method(evolve_method)?;
@@ -111,7 +106,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("{}", condensate.observables(0.0)?);
 
-    condensate.plot_density_and_phase("density_and_phase.png")?;
+    condensate.plot_density_and_phase("density_and_phase.svg")?;
 
     println!("Time: {:?}", start.elapsed());
 

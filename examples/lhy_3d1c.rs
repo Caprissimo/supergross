@@ -11,30 +11,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
 
     let dy_mass_kg = 164.0 * ATOMIC_MASS_CONSTANT;
-    let omega = 2.0 * PI * 1000.0;
-    let oscillator_length = (HBAR / (dy_mass_kg * omega)).sqrt();
-    let radius = 1.0e-6 / oscillator_length;
+    let length_unit = 130.8 * BOHR_RADIUS;
+    let time_unit = dy_mass_kg * length_unit * length_unit / HBAR;
+    let omega = 2.0 * PI * 1000.0 * time_unit;
+    let radius = 1.0e-6 / length_unit;
     let lambda = 1.7;
 
     let epsilon_dd = 2.01;
-    let a_dd = 130.8 * BOHR_RADIUS / oscillator_length;
-    let a = a_dd / epsilon_dd;
+    let a = 1.0 / epsilon_dd;
     let g = 4.0 * PI * a;
-    let g_dd = 4.0 * PI * a_dd;
+    let g_dd = 4.0 * PI;
     let gamma = (128.0 * PI.sqrt() / 3.0)
         * a.powf(2.5)
         * (1.0 + 1.5 * epsilon_dd * epsilon_dd);
 
     let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
         grid_points_log2: (7, 7, 6),
-        lengths: (20.0, 20.0, 20.0),
+        lengths: (800.0, 800.0, 800.0),
         normalization: 10000.0,
         mass: 1.0,
     })?;
 
     condensate.set_trap(closure!(move |(x, y, z), _t| {
         let rho = (x * x + y * y).sqrt();
-        0.5 * ((rho - radius) * (rho - radius) + lambda * lambda * z * z)
+        0.5 * omega
+            * omega
+            * ((rho - radius) * (rho - radius) + lambda * lambda * z * z)
     }));
 
     condensate.set_interaction_gp(closure!(
@@ -47,7 +49,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     condensate.initialize_psi(closure!(move |(x, y, z)| {
         let rho = (x * x + y * y).sqrt();
-        (-0.5 * ((rho - radius) * (rho - radius) + lambda * z * z)).exp()
+        (-0.5 * omega * ((rho - radius) * (rho - radius) + lambda * z * z))
+            .exp()
     }))?;
 
     let mut ground_state_monitor = MonitorConfig::default();
@@ -64,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
     })?;
 
-    let dt = 1.0e-2;
+    let dt = 1.0e1;
     let convergence = Some(AdaptiveResidualConvergence {
         tolerance: 1.0e-6,
         check_interval: 10.0 * dt,
@@ -75,7 +78,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let method = GroundStateMethod::SplitStepFourier2Gpu {
         dt,
-        max_iter: 10000,
+        max_iter: 15000,
         convergence,
     };
     condensate.set_ground_state_method(method)?;
@@ -84,10 +87,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("{}", condensate.observables(0.0)?);
 
-    condensate.plot_density_slice("density.png", Slice::Xy { z: 0.0 })?;
+    condensate.plot_density_slice("density.svg", Slice::Xy { z: 0.0 })?;
 
     condensate.plot_ground_state_records(
-        "residual.png",
+        "residual.svg",
         ("Iteration", |info, _| info.iter as f64, AxisScale::Linear),
         (
             "Residual",
