@@ -345,66 +345,6 @@ impl Condensate<System3D2C> {
         Ok(self.trap_energy_cpu(component, time))
     }
 
-    /// Returns the interaction energy defined by
-    /// [`Observables3D2C::interaction_energy`] at `time`.
-    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.interaction_energy_gpu(time);
-        }
-        Ok(self.interaction_energy_cpu(time))
-    }
-
-    /// Returns the total energy defined by [`Observables3D2C::total_energy`]
-    /// at `time`.
-    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.total_energy_gpu(time);
-        }
-        Ok(self.total_energy_cpu(time))
-    }
-
-    /// Returns the total energy in the rotating frame defined by
-    /// [`Observables3D2C::total_energy_rotating`] at `time`.
-    pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.total_energy_rotating_gpu(time);
-        }
-        Ok(self.total_energy_rotating_cpu(time))
-    }
-
-    /// Returns the mean angular momentum defined by
-    /// [`Observables3D2C::mean_angular_momentum_axes`].
-    pub fn mean_angular_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.mean_angular_momentum_axes_gpu();
-        }
-        Ok(self.mean_angular_momentum_axes_cpu())
-    }
-
-    /// Returns the mean position defined by
-    /// [`Observables3D2C::mean_position_axes`].
-    pub fn mean_position_axes(&mut self) -> Result<(f64, f64, f64)> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.mean_position_axes_gpu();
-        }
-        Ok(self.mean_position_axes_cpu())
-    }
-
-    /// Returns the mean momentum defined by
-    /// [`Observables3D2C::mean_momentum_axes`].
-    pub fn mean_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.mean_momentum_axes_gpu();
-        }
-        Ok(self.mean_momentum_axes_cpu())
-    }
-
     /// Returns the selected component's chemical potential defined by
     /// [`ComponentObservables3D::chemical_potential`] at `time`.
     pub fn chemical_potential(
@@ -555,5 +495,65 @@ impl Condensate<System3D2C> {
             return self.residual_constraint_gpu(component, time);
         }
         self.residual_constraint_cpu(component, time)
+    }
+
+    /// Returns the interaction energy defined by
+    /// [`Observables3D2C::interaction_energy`] at `time`.
+    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_energy_gpu(time);
+        }
+        Ok(self.interaction_energy_cpu(time))
+    }
+
+    /// Returns the total energy defined by [`Observables3D2C::total_energy`]
+    /// at `time`.
+    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_gpu(time);
+        }
+        Ok(self.total_energy_cpu(time))
+    }
+
+    /// Returns the total energy in the rotating frame defined by
+    /// [`Observables3D2C::total_energy_rotating`] at `time`.
+    pub fn total_energy_rotating(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_rotating_gpu(time);
+        }
+        Ok(self.total_energy_rotating_cpu(time))
+    }
+
+    /// Returns the mean angular momentum defined by
+    /// [`Observables3D2C::mean_angular_momentum_axes`].
+    pub fn mean_angular_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_angular_momentum_axes_gpu();
+        }
+        Ok(self.mean_angular_momentum_axes_cpu())
+    }
+
+    /// Returns the mean position defined by
+    /// [`Observables3D2C::mean_position_axes`].
+    pub fn mean_position_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_position_axes_gpu();
+        }
+        Ok(self.mean_position_axes_cpu())
+    }
+
+    /// Returns the mean momentum defined by
+    /// [`Observables3D2C::mean_momentum_axes`].
+    pub fn mean_momentum_axes(&mut self) -> Result<(f64, f64, f64)> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_momentum_axes_gpu();
+        }
+        Ok(self.mean_momentum_axes_cpu())
     }
 }

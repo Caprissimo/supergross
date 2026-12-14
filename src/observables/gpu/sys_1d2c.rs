@@ -118,6 +118,9 @@ impl Condensate<System1D2C> {
             + component2.trap_energy
             + position.interaction_energy;
         Ok(Observables1D2C {
+            component1,
+            component2,
+            interaction_energy: position.interaction_energy,
             total_energy,
             total_energy_moving: frame_velocity.map(|v| {
                 total_energy
@@ -126,9 +129,6 @@ impl Condensate<System1D2C> {
             }),
             mean_position: position.mean_position(),
             mean_momentum: mean_momentum(momentum1, momentum2),
-            interaction_energy: position.interaction_energy,
-            component1,
-            component2,
         })
     }
 
@@ -152,48 +152,6 @@ impl Condensate<System1D2C> {
         Ok(self
             .component_position_quantities_gpu(component, time)?
             .trap)
-    }
-
-    pub(crate) fn interaction_energy_gpu(&mut self, time: f64) -> Result<f64> {
-        Ok(self.position_quantities_gpu(time)?.interaction_energy)
-    }
-
-    pub(crate) fn total_energy_gpu(&mut self, time: f64) -> Result<f64> {
-        self.compute_total_energy_gpu(time, None)
-    }
-
-    pub(crate) fn total_energy_moving_gpu(
-        &mut self,
-        time: f64,
-    ) -> Result<Option<f64>> {
-        let Some(frame) = &self.frame else {
-            return Ok(None);
-        };
-        let velocity = (frame.velocity)(time);
-        Ok(Some(self.compute_total_energy_gpu(time, Some(velocity))?))
-    }
-
-    fn compute_total_energy_gpu(
-        &mut self,
-        time: f64,
-        velocity: Option<f64>,
-    ) -> Result<f64> {
-        let position = self.position_quantities_gpu(time)?;
-        let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
-        let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
-        Ok(
-            0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
-                + 0.5
-                    * self.comps.c2.mass_inv
-                    * momentum2.momentum_sqr_integral
-                + position.component1.trap
-                + position.component2.trap
-                + position.interaction_energy
-                - velocity.map_or(0.0, |v| {
-                    v * (momentum1.momentum_integral
-                        + momentum2.momentum_integral)
-                }),
-        )
     }
 
     pub(crate) fn chemical_potential_gpu(
@@ -258,23 +216,12 @@ impl Condensate<System1D2C> {
         Ok(position.x_sqr / position.norm_sqr)
     }
 
-    pub(crate) fn mean_position_gpu(&mut self) -> Result<f64> {
-        let position = self.position_quantities_gpu(0.0)?;
-        Ok(position.mean_position())
-    }
-
     pub(crate) fn momentum_gpu(
         &mut self,
         component: ComponentId,
     ) -> Result<f64> {
         let momentum = self.momentum_quantities_gpu(component)?;
         Ok(momentum.momentum_integral / momentum.norm_sqr)
-    }
-
-    pub(crate) fn mean_momentum_gpu(&mut self) -> Result<f64> {
-        let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
-        let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
-        Ok(mean_momentum(momentum1, momentum2))
     }
 
     pub(crate) fn momentum_sqr_gpu(
@@ -329,6 +276,59 @@ impl Condensate<System1D2C> {
         self.ground_state_effective_velocity()
             .map(|velocity| self.residual_gpu(component, time, velocity))
             .transpose()
+    }
+
+    pub(crate) fn interaction_energy_gpu(&mut self, time: f64) -> Result<f64> {
+        Ok(self.position_quantities_gpu(time)?.interaction_energy)
+    }
+
+    pub(crate) fn total_energy_gpu(&mut self, time: f64) -> Result<f64> {
+        self.compute_total_energy_gpu(time, None)
+    }
+
+    pub(crate) fn total_energy_moving_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        let Some(frame) = &self.frame else {
+            return Ok(None);
+        };
+        let velocity = (frame.velocity)(time);
+        Ok(Some(self.compute_total_energy_gpu(time, Some(velocity))?))
+    }
+
+    fn compute_total_energy_gpu(
+        &mut self,
+        time: f64,
+        velocity: Option<f64>,
+    ) -> Result<f64> {
+        let position = self.position_quantities_gpu(time)?;
+        let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
+        let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
+        Ok(
+            0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
+                + 0.5
+                    * self.comps.c2.mass_inv
+                    * momentum2.momentum_sqr_integral
+                + position.component1.trap
+                + position.component2.trap
+                + position.interaction_energy
+                - velocity.map_or(0.0, |v| {
+                    v * (momentum1.momentum_integral
+                        + momentum2.momentum_integral)
+                }),
+        )
+    }
+
+    pub(crate) fn mean_position_gpu(&mut self) -> Result<f64> {
+        let position = self.position_quantities_gpu(0.0)?;
+        Ok(position.mean_position())
+    }
+
+    pub(crate) fn mean_momentum_gpu(&mut self) -> Result<f64> {
+        let momentum1 = self.momentum_quantities_gpu(ComponentId::First)?;
+        let momentum2 = self.momentum_quantities_gpu(ComponentId::Second)?;
+        Ok(mean_momentum(momentum1, momentum2))
     }
 
     fn position_quantities_gpu(

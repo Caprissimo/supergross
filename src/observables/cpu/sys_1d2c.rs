@@ -125,6 +125,9 @@ impl Condensate<System1D2C> {
             + component2.trap_energy
             + position.interaction_energy;
         Ok(Observables1D2C {
+            component1,
+            component2,
+            interaction_energy: position.interaction_energy,
             total_energy,
             total_energy_moving: frame_velocity.map(|v| {
                 total_energy
@@ -136,9 +139,6 @@ impl Condensate<System1D2C> {
                 position.component2.moments,
             ),
             mean_momentum: mean_momentum(momentum1, momentum2),
-            interaction_energy: position.interaction_energy,
-            component1,
-            component2,
         })
     }
 
@@ -163,44 +163,6 @@ impl Condensate<System1D2C> {
         integrate_map(&selected.psi, self.grid.x.spacing, |i, psi_i| {
             (selected.v_ext)(self.grid.x.pos[i], time) * psi_i.norm_sqr()
         })
-    }
-
-    pub(crate) fn interaction_energy_cpu(&self, time: f64) -> f64 {
-        integrate_map2(
-            &self.comps.c1.psi,
-            &self.comps.c2.psi,
-            self.grid.x.spacing,
-            |_, psi1_i, psi2_i| {
-                (self.comps.e_int)((psi1_i.norm_sqr(), psi2_i.norm_sqr()), time)
-            },
-        )
-    }
-
-    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
-        self.compute_total_energy_cpu(time, None)
-    }
-
-    pub(crate) fn total_energy_moving_cpu(&mut self, time: f64) -> Option<f64> {
-        let velocity = (self.frame.as_ref()?.velocity)(time);
-        Some(self.compute_total_energy_cpu(time, Some(velocity)))
-    }
-
-    fn compute_total_energy_cpu(
-        &mut self,
-        time: f64,
-        velocity: Option<f64>,
-    ) -> f64 {
-        let position = self.position_quantities(time);
-        let momentum1 = self.momentum_quantities(ComponentId::First);
-        let momentum2 = self.momentum_quantities(ComponentId::Second);
-        0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
-            + 0.5 * self.comps.c2.mass_inv * momentum2.momentum_sqr_integral
-            + position.component1.energy.trap
-            + position.component2.energy.trap
-            + position.interaction_energy
-            - velocity.map_or(0.0, |v| {
-                v * (momentum1.momentum_integral + momentum2.momentum_integral)
-            })
     }
 
     pub(crate) fn chemical_potential_cpu(
@@ -262,23 +224,9 @@ impl Condensate<System1D2C> {
         moments.x_sqr / moments.norm_sqr
     }
 
-    pub(crate) fn mean_position_cpu(&self) -> f64 {
-        let position1 =
-            one_dimension::position_moments(&self.comps.c1.psi, &self.grid);
-        let position2 =
-            one_dimension::position_moments(&self.comps.c2.psi, &self.grid);
-        mean_position(position1, position2)
-    }
-
     pub(crate) fn momentum_cpu(&mut self, component: ComponentId) -> f64 {
         let momentum = self.momentum_quantities(component);
         momentum.momentum_integral / momentum.norm_sqr
-    }
-
-    pub(crate) fn mean_momentum_cpu(&mut self) -> f64 {
-        let momentum1 = self.momentum_quantities(ComponentId::First);
-        let momentum2 = self.momentum_quantities(ComponentId::Second);
-        mean_momentum(momentum1, momentum2)
     }
 
     pub(crate) fn momentum_sqr_cpu(&mut self, component: ComponentId) -> f64 {
@@ -317,6 +265,58 @@ impl Condensate<System1D2C> {
         self.ground_state_effective_velocity()
             .map(|velocity| self.residual_cpu(component, time, velocity))
             .transpose()
+    }
+
+    pub(crate) fn interaction_energy_cpu(&self, time: f64) -> f64 {
+        integrate_map2(
+            &self.comps.c1.psi,
+            &self.comps.c2.psi,
+            self.grid.x.spacing,
+            |_, psi1_i, psi2_i| {
+                (self.comps.e_int)((psi1_i.norm_sqr(), psi2_i.norm_sqr()), time)
+            },
+        )
+    }
+
+    pub(crate) fn total_energy_cpu(&mut self, time: f64) -> f64 {
+        self.compute_total_energy_cpu(time, None)
+    }
+
+    pub(crate) fn total_energy_moving_cpu(&mut self, time: f64) -> Option<f64> {
+        let velocity = (self.frame.as_ref()?.velocity)(time);
+        Some(self.compute_total_energy_cpu(time, Some(velocity)))
+    }
+
+    fn compute_total_energy_cpu(
+        &mut self,
+        time: f64,
+        velocity: Option<f64>,
+    ) -> f64 {
+        let position = self.position_quantities(time);
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        0.5 * self.comps.c1.mass_inv * momentum1.momentum_sqr_integral
+            + 0.5 * self.comps.c2.mass_inv * momentum2.momentum_sqr_integral
+            + position.component1.energy.trap
+            + position.component2.energy.trap
+            + position.interaction_energy
+            - velocity.map_or(0.0, |v| {
+                v * (momentum1.momentum_integral + momentum2.momentum_integral)
+            })
+    }
+
+    pub(crate) fn mean_position_cpu(&self) -> f64 {
+        let position1 =
+            one_dimension::position_moments(&self.comps.c1.psi, &self.grid);
+        let position2 =
+            one_dimension::position_moments(&self.comps.c2.psi, &self.grid);
+        mean_position(position1, position2)
+    }
+
+    pub(crate) fn mean_momentum_cpu(&mut self) -> f64 {
+        let momentum1 = self.momentum_quantities(ComponentId::First);
+        let momentum2 = self.momentum_quantities(ComponentId::Second);
+        mean_momentum(momentum1, momentum2)
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {

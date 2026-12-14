@@ -37,6 +37,13 @@ impl Condensate<System3D1C> {
             + position.component_energy.trap
             + position.interaction_energy
             + dipolar_energy.unwrap_or_default();
+        let rotation = omega.map(|omega| {
+            omega.0 * angular_momentum_axes.0
+                + omega.1 * angular_momentum_axes.1
+                + omega.2 * angular_momentum_axes.2
+        });
+        let total_energy_rotating =
+            rotation.map(|rotation| total_energy - rotation * position_norm);
         let chemical_potential = (kinetic_energy
             + position.component_energy.trap
             + position.component_energy.interaction_potential
@@ -49,13 +56,6 @@ impl Condensate<System3D1C> {
                         + omega.1 * angular_momentum_axes.1
                         + omega.2 * angular_momentum_axes.2)
             });
-        let rotation = omega.map(|omega| {
-            omega.0 * angular_momentum_axes.0
-                + omega.1 * angular_momentum_axes.1
-                + omega.2 * angular_momentum_axes.2
-        });
-        let total_energy_rotating =
-            rotation.map(|rotation| total_energy - rotation * position_norm);
         let residual_constraint = self.residual_constraint_cpu(time)?;
 
         Ok(Observables3D1C {

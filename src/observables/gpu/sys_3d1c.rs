@@ -45,6 +45,13 @@ impl Condensate<System3D1C> {
             + position.trap
             + position.interaction_energy
             + dipolar_energy.unwrap_or_default();
+        let rotation = omega.map(|omega| {
+            omega.0 * angular_momentum_axes.0
+                + omega.1 * angular_momentum_axes.1
+                + omega.2 * angular_momentum_axes.2
+        });
+        let total_energy_rotating = rotation
+            .map(|rotation| total_energy - rotation * position.norm_sqr);
         let chemical_potential = (kinetic_energy
             + position.trap
             + position.interaction_potential
@@ -57,13 +64,6 @@ impl Condensate<System3D1C> {
                         + omega.1 * angular_momentum_axes.1
                         + omega.2 * angular_momentum_axes.2)
             });
-        let rotation = omega.map(|omega| {
-            omega.0 * angular_momentum_axes.0
-                + omega.1 * angular_momentum_axes.1
-                + omega.2 * angular_momentum_axes.2
-        });
-        let total_energy_rotating = rotation
-            .map(|rotation| total_energy - rotation * position.norm_sqr);
         let residual_constraint = self
             .ground_state_effective_omega()
             .map(|omega| self.residual_gpu(time, Some(omega)))
@@ -123,6 +123,43 @@ impl Condensate<System3D1C> {
 
     pub(crate) fn interaction_energy_gpu(&mut self, time: f64) -> Result<f64> {
         Ok(self.position_quantities_gpu(time)?.interaction_energy)
+    }
+
+    pub(crate) fn dipolar_energy_gpu(
+        &mut self,
+        time: f64,
+    ) -> Result<Option<f64>> {
+        self.update_dipolar_potential_gpu(time)?;
+        self.dipolar_energy_with_potential_gpu()
+    }
+
+    fn dipolar_energy_with_potential_gpu(&mut self) -> Result<Option<f64>> {
+        if self.dipolar_interaction.is_none() {
+            return Ok(None);
+        }
+
+        let state = &mut self.gpu.state;
+        let kernel = &self.gpu.kernels.dipolar.as_ref().unwrap().dipolar_energy;
+        let reduce_sums = &self.gpu.kernels.general.reduce_sums;
+        let grid_size = self.grid.grid_size as u32;
+        let stream = &state.stream;
+        let workspace = &mut state.reduction_workspace;
+        let config = workspace.launch_config;
+        let mut partials = workspace.partials_mut(1);
+        unsafe {
+            stream
+                .launch_builder(kernel)
+                .arg(&self.gpu.comps.c1.psi)
+                .arg(&self.workspace.gpu2)
+                .arg(&mut partials)
+                .arg(&grid_size)
+                .launch(config)?;
+        }
+
+        let [energy] =
+            workspace.reduce::<1>(reduce_sums, self.grid.dxdydz, stream)?;
+
+        Ok(Some(energy))
     }
 
     pub(crate) fn total_energy_gpu(&mut self, time: f64) -> Result<f64> {
@@ -198,43 +235,6 @@ impl Condensate<System3D1C> {
         } else {
             Ok(chemical_potential)
         }
-    }
-
-    pub(crate) fn dipolar_energy_gpu(
-        &mut self,
-        time: f64,
-    ) -> Result<Option<f64>> {
-        self.update_dipolar_potential_gpu(time)?;
-        self.dipolar_energy_with_potential_gpu()
-    }
-
-    fn dipolar_energy_with_potential_gpu(&mut self) -> Result<Option<f64>> {
-        if self.dipolar_interaction.is_none() {
-            return Ok(None);
-        }
-
-        let state = &mut self.gpu.state;
-        let kernel = &self.gpu.kernels.dipolar.as_ref().unwrap().dipolar_energy;
-        let reduce_sums = &self.gpu.kernels.general.reduce_sums;
-        let grid_size = self.grid.grid_size as u32;
-        let stream = &state.stream;
-        let workspace = &mut state.reduction_workspace;
-        let config = workspace.launch_config;
-        let mut partials = workspace.partials_mut(1);
-        unsafe {
-            stream
-                .launch_builder(kernel)
-                .arg(&self.gpu.comps.c1.psi)
-                .arg(&self.workspace.gpu2)
-                .arg(&mut partials)
-                .arg(&grid_size)
-                .launch(config)?;
-        }
-
-        let [energy] =
-            workspace.reduce::<1>(reduce_sums, self.grid.dxdydz, stream)?;
-
-        Ok(Some(energy))
     }
 
     pub(crate) fn angular_momentum_axes_gpu(

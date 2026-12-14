@@ -275,54 +275,6 @@ impl Condensate<System1D2C> {
         Ok(self.trap_energy_cpu(component, time))
     }
 
-    /// Returns the interaction energy defined by
-    /// [`Observables1D2C::interaction_energy`] at `time`.
-    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.interaction_energy_gpu(time);
-        }
-        Ok(self.interaction_energy_cpu(time))
-    }
-
-    /// Returns the total energy defined by [`Observables1D2C::total_energy`]
-    /// at `time`.
-    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.total_energy_gpu(time);
-        }
-        Ok(self.total_energy_cpu(time))
-    }
-
-    /// Returns the total energy in the moving frame defined by
-    /// [`Observables1D2C::total_energy_moving`] at `time`.
-    pub fn total_energy_moving(&mut self, time: f64) -> Result<Option<f64>> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.total_energy_moving_gpu(time);
-        }
-        Ok(self.total_energy_moving_cpu(time))
-    }
-
-    /// Returns the mean position defined by [`Observables1D2C::mean_position`].
-    pub fn mean_position(&mut self) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.mean_position_gpu();
-        }
-        Ok(self.mean_position_cpu())
-    }
-
-    /// Returns the mean momentum defined by [`Observables1D2C::mean_momentum`].
-    pub fn mean_momentum(&mut self) -> Result<f64> {
-        #[cfg(feature = "cuda")]
-        if self.use_gpu_for_observables()? {
-            return self.mean_momentum_gpu();
-        }
-        Ok(self.mean_momentum_cpu())
-    }
-
     /// Returns the selected component's chemical potential defined by
     /// [`ComponentObservables1D::chemical_potential`] at `time`.
     pub fn chemical_potential(
@@ -431,5 +383,53 @@ impl Condensate<System1D2C> {
             return self.residual_constraint_gpu(component, time);
         }
         self.residual_constraint_cpu(component, time)
+    }
+
+    /// Returns the interaction energy defined by
+    /// [`Observables1D2C::interaction_energy`] at `time`.
+    pub fn interaction_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.interaction_energy_gpu(time);
+        }
+        Ok(self.interaction_energy_cpu(time))
+    }
+
+    /// Returns the total energy defined by [`Observables1D2C::total_energy`]
+    /// at `time`.
+    pub fn total_energy(&mut self, time: f64) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_gpu(time);
+        }
+        Ok(self.total_energy_cpu(time))
+    }
+
+    /// Returns the total energy in the moving frame defined by
+    /// [`Observables1D2C::total_energy_moving`] at `time`.
+    pub fn total_energy_moving(&mut self, time: f64) -> Result<Option<f64>> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.total_energy_moving_gpu(time);
+        }
+        Ok(self.total_energy_moving_cpu(time))
+    }
+
+    /// Returns the mean position defined by [`Observables1D2C::mean_position`].
+    pub fn mean_position(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_position_gpu();
+        }
+        Ok(self.mean_position_cpu())
+    }
+
+    /// Returns the mean momentum defined by [`Observables1D2C::mean_momentum`].
+    pub fn mean_momentum(&mut self) -> Result<f64> {
+        #[cfg(feature = "cuda")]
+        if self.use_gpu_for_observables()? {
+            return self.mean_momentum_gpu();
+        }
+        Ok(self.mean_momentum_cpu())
     }
 }

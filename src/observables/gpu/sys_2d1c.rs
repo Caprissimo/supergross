@@ -40,14 +40,14 @@ impl Condensate<System2D1C> {
             .frame
             .as_ref()
             .map(|frame| (frame.omega)(time) * angular_momentum);
+        let total_energy_rotating = rotation
+            .map(|rotation| total_energy - rotation * position.norm_sqr);
         let chemical_potential =
             (kinetic_energy + position.trap + position.interaction_potential)
                 / position.norm_sqr;
         let chemical_potential_constraint = self
             .ground_state_effective_omega()
             .map(|omega| chemical_potential - omega * angular_momentum);
-        let total_energy_rotating = rotation
-            .map(|rotation| total_energy - rotation * position.norm_sqr);
         let omega = self.frame.as_ref().map(|frame| (frame.omega)(time));
         let residual = self.residual_gpu(time, omega)?;
         let residual_constraint = self.residual_constraint_gpu(time)?;
