@@ -20,13 +20,13 @@ const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_2d2c.cu"
 ));
-const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/ground_state/sys_2d2c.cu"
-));
 const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/evolve/sys_2d2c.cu"
+));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/ground_state/sys_2d2c.cu"
 ));
 const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -134,21 +134,6 @@ impl Condensate<System2D2C> {
         Ok(())
     }
 
-    pub(crate) fn ensure_position_quantities_kernel(&mut self) -> Result<()> {
-        if self.gpu.kernels.position_quantities.is_none() {
-            let source =
-                self.gpu.comps.kernel_source(POSITION_QUANTITIES_SOURCE);
-            let module = compile(
-                format!("{GENERAL_SOURCE}\n{source}"),
-                &self.gpu.state.context,
-            )?;
-            self.gpu.kernels.position_quantities =
-                Some(module.load_function("position_quantities")?);
-        }
-
-        Ok(())
-    }
-
     pub(crate) fn ensure_rotation_kernels(&mut self) -> Result<()> {
         if self.gpu.kernels.rotation.is_none() {
             self.gpu.kernels.rotation = Some(RotationKernels2D::compile(
@@ -167,6 +152,21 @@ impl Condensate<System2D2C> {
                     &self.gpu.state.context,
                     ROTATING_STEP_COMPLEX_SOURCE,
                 )?);
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn ensure_position_quantities_kernel(&mut self) -> Result<()> {
+        if self.gpu.kernels.position_quantities.is_none() {
+            let source =
+                self.gpu.comps.kernel_source(POSITION_QUANTITIES_SOURCE);
+            let module = compile(
+                format!("{GENERAL_SOURCE}\n{source}"),
+                &self.gpu.state.context,
+            )?;
+            self.gpu.kernels.position_quantities =
+                Some(module.load_function("position_quantities")?);
         }
 
         Ok(())

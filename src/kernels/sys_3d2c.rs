@@ -23,13 +23,13 @@ const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_3d2c.cu"
 ));
-const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/ground_state/sys_3d2c.cu"
-));
 const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/evolve/sys_3d2c.cu"
+));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/ground_state/sys_3d2c.cu"
 ));
 const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

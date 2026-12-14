@@ -24,17 +24,21 @@ const SPLIT_STEP_FOURIER_2_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/ground_state/sys_3d1c.cu"
 ));
-const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/ground_state/sys_3d1c.cu"
-));
 const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/evolve/sys_3d1c.cu"
 ));
+const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/ground_state/sys_3d1c.cu"
+));
 const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/frame/evolve/sys_3d1c.cu"
+));
+const DIPOLAR_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/dipolar/sys_3d1c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -43,10 +47,6 @@ const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
 const MOMENTUM_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/observables/momentum/sys_3d1c.cu"
-));
-const DIPOLAR_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/dipolar/sys_3d1c.cu"
 ));
 
 pub struct Kernels3D1C {
@@ -105,6 +105,45 @@ impl Kernels3D1C {
 
     pub(crate) fn invalidate_position_quantities(&mut self) {
         self.position_quantities = None;
+    }
+
+    pub(crate) fn ensure_dipolar(
+        &mut self,
+        context: &Arc<CudaContext>,
+    ) -> Result<()> {
+        if self.dipolar.is_none() {
+            self.dipolar = Some(DipolarKernels3D1C::compile(context)?);
+        }
+
+        Ok(())
+    }
+}
+
+pub(crate) struct DipolarKernels3D1C {
+    pub(crate) density_into_complex: CudaFunction,
+    pub(crate) apply_dipolar_kernel: CudaFunction,
+    pub(crate) dipolar_energy: CudaFunction,
+}
+
+impl DipolarKernels3D1C {
+    pub(crate) fn compile(context: &Arc<CudaContext>) -> Result<Self> {
+        let source = format!(
+            "{}\n{}",
+            GENERAL_SOURCE,
+            DIPOLAR_SOURCE.replace(
+                "__THRESHOLD_VALUE__",
+                &format!("{CUTOFF_EXPANSION_THRESHOLD:.17e}"),
+            ),
+        );
+        let module = compile(source, context)?;
+
+        Ok(Self {
+            density_into_complex: module
+                .load_function("density_into_complex")?,
+            apply_dipolar_kernel: module
+                .load_function("apply_dipolar_kernel")?,
+            dipolar_energy: module.load_function("dipolar_energy")?,
+        })
     }
 }
 
@@ -177,47 +216,6 @@ impl Condensate<System3D1C> {
             )?;
             self.gpu.kernels.position_quantities =
                 Some(module.load_function("position_quantities")?);
-        }
-
-        Ok(())
-    }
-}
-
-pub(crate) struct DipolarKernels3D1C {
-    pub(crate) density_into_complex: CudaFunction,
-    pub(crate) apply_dipolar_kernel: CudaFunction,
-    pub(crate) dipolar_energy: CudaFunction,
-}
-
-impl DipolarKernels3D1C {
-    pub(crate) fn compile(context: &Arc<CudaContext>) -> Result<Self> {
-        let source = format!(
-            "{}\n{}",
-            GENERAL_SOURCE,
-            DIPOLAR_SOURCE.replace(
-                "__THRESHOLD_VALUE__",
-                &format!("{CUTOFF_EXPANSION_THRESHOLD:.17e}"),
-            ),
-        );
-        let module = compile(source, context)?;
-
-        Ok(Self {
-            density_into_complex: module
-                .load_function("density_into_complex")?,
-            apply_dipolar_kernel: module
-                .load_function("apply_dipolar_kernel")?,
-            dipolar_energy: module.load_function("dipolar_energy")?,
-        })
-    }
-}
-
-impl Kernels3D1C {
-    pub(crate) fn ensure_dipolar(
-        &mut self,
-        context: &Arc<CudaContext>,
-    ) -> Result<()> {
-        if self.dipolar.is_none() {
-            self.dipolar = Some(DipolarKernels3D1C::compile(context)?);
         }
 
         Ok(())
