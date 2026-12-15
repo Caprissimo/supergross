@@ -106,7 +106,7 @@ impl Condensate<System2D2C> {
     /// $$
     ///
     /// Here `omega` is $(\omega_x, \omega_y)$, $(\rho, \theta)$ are polar
-    /// coordinates in the $xy$ plane, $m$ is the number of coefficients, and
+    /// coordinates in the $xy$-plane, $m$ is the number of coefficients, and
     /// $c_n$ is `coefficients[n]`. The order parameter is normalized to the
     /// selected component's target in `normalization` set at construction.
     /// The other component is unchanged.

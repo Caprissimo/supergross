@@ -8,19 +8,19 @@ use crate::grid::Grid3D;
 /// Uses the sampled coordinate nearest to the requested position.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Slice {
-    /// A slice parallel to the $xy$ plane.
+    /// A slice parallel to the $xy$-plane.
     Xy {
-        /// Requested $z$ coordinate.
+        /// Requested $z$-coordinate.
         z: f64,
     },
-    /// A slice parallel to the $xz$ plane.
+    /// A slice parallel to the $xz$-plane.
     Xz {
-        /// Requested $y$ coordinate.
+        /// Requested $y$-coordinate.
         y: f64,
     },
-    /// A slice parallel to the $yz$ plane.
+    /// A slice parallel to the $yz$-plane.
     Yz {
-        /// Requested $x$ coordinate.
+        /// Requested $x$-coordinate.
         x: f64,
     },
 }

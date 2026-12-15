@@ -126,13 +126,13 @@ pub struct ComponentObservables3D {
     /// N_j = \int d\mathbf{r}\\,|\psi_j(\mathbf{r})|^2.
     /// $$
     pub norm_sqr: f64,
-    /// Relative Gross–Pitaevskii residual:
+    /// Relative Gross-Pitaevskii residual:
     ///
     /// $$
     /// r_j(t) = \frac{\lVert H_j(t)\psi_j - \mu_j(t)\psi_j\rVert}{\lVert H_j(t)\psi_j\rVert},
     /// $$
     ///
-    /// where $H_j(t)$ is the Gross–Pitaevskii operator for this component,
+    /// where $H_j(t)$ is the Gross-Pitaevskii operator for this component,
     /// including the rotating-frame term if set, and $\mu_j(t)$ is defined by
     /// [`chemical_potential`](Self::chemical_potential).
     /// Returns zero if $\lVert H_j(t)\psi_j\rVert$ is zero.

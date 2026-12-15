@@ -55,7 +55,7 @@ impl Condensate<System2D1C> {
     }
 
     /// Sets the local interaction potential $V_{\mathrm{int}}(n,t)$ in the
-    /// Gross–Pitaevskii equation.
+    /// Gross-Pitaevskii equation.
     ///
     /// The closure takes density $n = |\psi(\mathbf{r},t)|^2$ and time $t$. The
     /// potential defaults to zero. Calling this again replaces the previous
@@ -105,7 +105,7 @@ impl Condensate<System2D1C> {
     /// $$
     ///
     /// The closure takes density $n = |\psi(\mathbf{r},t)|^2$ and time $t$. This
-    /// is configured independently of the Gross–Pitaevskii interaction
+    /// is configured independently of the Gross-Pitaevskii interaction
     /// potential set by [`set_interaction_gp()`](#method.set_interaction_gp).
     /// The energy density defaults to zero. Calling this again replaces the
     /// previous energy density. When the `cuda` feature is enabled, wrap the

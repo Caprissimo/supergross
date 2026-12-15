@@ -4,7 +4,7 @@ use crate::error::Result;
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
-    /// Sets a target for the mean angular momentum about $z$ during
+    /// Sets a target for the mean angular momentum about the $z$-axis during
     /// [`ground_state()`](#method.ground_state).
     ///
     /// The mean angular momentum is defined by

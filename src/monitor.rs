@@ -79,7 +79,7 @@ pub struct MonitorConfig {
     ///
     /// For 3D systems, monitors record the full volume by default.
     /// Call `set_slice` on the condensate to reduce the recorded data to
-    /// a select a plane. Call `clear_slice` to restore full-volume recording.
+    /// a single plane. Call `clear_slice` to restore full-volume recording.
     ///
     /// Snapshots use the [binary order parameter format](crate::Condensate1D1C::write_order_parameter).
     /// Iteration `N` is

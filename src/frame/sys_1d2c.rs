@@ -9,7 +9,7 @@ impl Condensate<System1D2C> {
     /// Sets the moving-frame velocity $v(t)$ along $x$ for both components.
     ///
     /// `velocity` takes time $t$ and returns $v(t)$. The frame adds the term
-    /// $-v(t)(-i\partial_x)$ to each Gross–Pitaevskii operator. Calling this
+    /// $-v(t)(-i\partial_x)$ to each Gross-Pitaevskii operator. Calling this
     /// again replaces the previous moving frame.
     ///
     /// [`ground_state()`](#method.ground_state) returns an error if a
@@ -17,7 +17,7 @@ impl Condensate<System1D2C> {
     ///
     /// # Example
     ///
-    /// Set a frame moving along the x-axis at a constant velocity.
+    /// Set a frame moving along the $x$-axis at a constant velocity.
     ///
     /// ```no_run
     /// # use supergross::{Condensate1D2C, CondensateConfig1D2C};

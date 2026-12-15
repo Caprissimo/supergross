@@ -1,11 +1,11 @@
 #[derive(Debug, Clone, Copy)]
 /// Settings for residual convergence checks and adaptive imaginary-time steps.
 ///
-/// Each check applies the Gross–Pitaevskii operator and computes a residual,
+/// Each check applies the Gross-Pitaevskii operator and computes a residual,
 /// adding work to the ground-state iteration. Less frequent checks reduce this
 /// cost, but may delay convergence detection and step-size reductions.
 pub struct AdaptiveResidualConvergence {
-    /// Threshold for the relative Gross–Pitaevskii residual:
+    /// Threshold for the relative Gross-Pitaevskii residual:
     ///
     /// $$
     /// r = \frac{\lVert H\psi - \mu\psi\rVert}{\lVert H\psi\rVert},
@@ -14,7 +14,7 @@ pub struct AdaptiveResidualConvergence {
     /// {\langle\psi|\psi\rangle}.
     /// $$
     ///
-    /// Here $H$ is the active Gross–Pitaevskii operator, including any
+    /// Here $H$ is the active Gross-Pitaevskii operator, including any
     /// frame or ground-state constraint. For two-component systems, the larger
     /// component residual is compared with this threshold. A zero denominator
     /// gives a residual of zero. The threshold must be finite and positive.

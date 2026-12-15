@@ -97,7 +97,7 @@ impl Condensate<System2D1C> {
     /// $$
     ///
     /// Here `omega` is $(\omega_x, \omega_y)$, $(\rho, \theta)$ are polar
-    /// coordinates in the $xy$ plane, $m$ is the number of coefficients, and
+    /// coordinates in the $xy$-plane, $m$ is the number of coefficients, and
     /// $c_n$ is `coefficients[n]`. The order parameter is normalized to the
     /// target `normalization` set at construction.
     /// Use [`set_initialization_backend()`](#method.set_initialization_backend)

@@ -11,7 +11,7 @@ impl Condensate<System3D2C> {
     ///
     /// `omega` takes time $t$ and returns the angular-velocity components
     /// $(\Omega_x, \Omega_y, \Omega_z)$. The frame adds the term
-    /// $-\boldsymbol{\Omega}(t)\cdot\mathbf{L}$ to each Gross–Pitaevskii
+    /// $-\boldsymbol{\Omega}(t)\cdot\mathbf{L}$ to each Gross-Pitaevskii
     /// operator. Calling this again replaces the previous rotating frame.
     ///
     /// [`ground_state()`](#method.ground_state) returns an error if a
@@ -21,7 +21,7 @@ impl Condensate<System3D2C> {
     ///
     /// # Example
     ///
-    /// Set a frame rotating about the z-axis at a constant angular frequency.
+    /// Set a frame rotating about the $z$-axis at a constant angular frequency.
     ///
     /// ```no_run
     /// # use supergross::{Condensate3D2C, CondensateConfig3D2C};

@@ -25,8 +25,8 @@ impl Condensate<System3D1C> {
     ///
     /// # Example
     ///
-    /// Constrain the y and z components of the mean angular momentum during
-    /// ground-state computation, leaving the x component unconstrained.
+    /// Constrain the $y$- and $z$-components of the mean angular momentum during
+    /// ground-state computation, leaving the $x$-component unconstrained.
     ///
     /// ```no_run
     /// use supergross::ConstraintVector3Config;

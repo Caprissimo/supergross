@@ -1,7 +1,7 @@
 # SuperGross
 
 SuperGross is a library for studying physical phenomena such as superfluidity or
-supersolidity in cold-atom systems with the Gross–Pitaevskii equation. It
+supersolidity in cold-atom systems with the Gross-Pitaevskii equation. It
 currently has functionality for computing ground states as well as real-time
 evolution for one- and two-component condensates in one, two, and three
 dimensions.
@@ -16,7 +16,7 @@ dimensions.
 <p align="center">
   <img src="docs/figures/stacks.png" width="180" height="180" alt="Antidipolar disk stack">
   <img src="docs/figures/spiral.png" width="180" height="180" alt="Spiral interference fringes">
-  <img src="docs/figures/mushroom.png" width="180" height="180" alt="Rayleigh–Taylor mushroom">
+  <img src="docs/figures/mushroom.png" width="180" height="180" alt="Rayleigh-Taylor mushroom">
   <img src="docs/figures/star.png" width="180" height="180" alt="Fivefold surface mode">
 </p>
 

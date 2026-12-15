@@ -65,7 +65,7 @@ impl Condensate<System2D2C> {
     }
 
     /// Sets the local interaction potential $V_{\mathrm{int},j}(n_1,n_2,t)$ for
-    /// the selected component in the Gross–Pitaevskii equations.
+    /// the selected component in the Gross-Pitaevskii equations.
     ///
     /// The closure takes densities $(n_1,n_2)$ as a tuple and time $t$, where
     /// $n_j = |\psi_j(\mathbf{r},t)|^2$. The potential defaults to zero for each
@@ -135,7 +135,7 @@ impl Condensate<System2D2C> {
     ///
     /// The closure takes densities $(n_1,n_2)$ as a tuple and time $t$, where
     /// $n_j = |\psi_j(\mathbf{r},t)|^2$. This is configured independently of the
-    /// Gross–Pitaevskii interaction potentials set by
+    /// Gross-Pitaevskii interaction potentials set by
     /// [`set_interaction_gp()`](#method.set_interaction_gp).
     /// The energy density defaults to zero. Calling this again replaces the
     /// previous energy density. When the `cuda` feature is enabled, wrap the

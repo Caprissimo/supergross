@@ -45,7 +45,7 @@ impl Condensate<System3D1C> {
     /// # Example
     ///
     /// Set a time-independent dipolar interaction with dipoles aligned along
-    /// the z-axis.
+    /// the $z$-axis.
     ///
     /// ```no_run
     /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};

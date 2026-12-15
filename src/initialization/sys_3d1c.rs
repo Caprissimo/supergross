@@ -97,7 +97,7 @@ impl Condensate<System3D1C> {
     /// $$
     ///
     /// Here `omega` is $(\omega_x, \omega_y, \omega_z)$, $(\rho, \theta)$
-    /// are polar coordinates in the $xy$ plane about the $z$ axis, $m$ is
+    /// are polar coordinates in the $xy$-plane about the $z$-axis, $m$ is
     /// the number of coefficients, and $c_n$ is `coefficients[n]`.
     /// The axial Gaussian multiplies all modes equally. The order parameter
     /// is normalized to the target `normalization` set at construction.
@@ -112,7 +112,7 @@ impl Condensate<System3D1C> {
     /// # Example
     ///
     /// Initialize with equal coefficients for modes $n = 0$ and $n = 1$
-    /// and a narrower Gaussian along $z$.
+    /// and a narrower Gaussian along the $z$-axis.
     ///
     /// ```no_run
     /// # use supergross::{Condensate3D1C, CondensateConfig3D1C};

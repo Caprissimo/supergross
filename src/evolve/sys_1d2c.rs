@@ -52,7 +52,7 @@ impl Condensate<System1D2C> {
     }
 
     /// Propagates the current order parameters $\psi_j(x)$ in real time according
-    /// to the Gross–Pitaevskii equations, using the [`EvolveMethod`] selected with
+    /// to the Gross-Pitaevskii equations, using the [`EvolveMethod`] selected with
     /// [`set_evolve_method()`](#method.set_evolve_method).
     ///
     /// Starts at the current [`real_time()`](#method.real_time) and advances it

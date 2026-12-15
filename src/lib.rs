@@ -109,7 +109,7 @@ pub use system::{
 
 /// A one-dimensional, single-component condensate on a Cartesian grid.
 ///
-/// Its order parameter obeys the Gross–Pitaevskii equation (with ℏ = 1):
+/// Its order parameter obeys the Gross-Pitaevskii equation (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi(x,t) = \left[-\frac{1}{2m}\partial_x^2 + V_{\mathrm{trap}}(x,t) + V_{\mathrm{int}}(n,t) - v(t)(-i\partial_x)\right]\psi(x,t).
@@ -127,7 +127,7 @@ pub type Condensate1D1C = Condensate<System1D1C>;
 
 /// A one-dimensional, two-component condensate on a Cartesian grid.
 ///
-/// Its order parameters obey the Gross–Pitaevskii equations (with ℏ = 1):
+/// Its order parameters obey the Gross-Pitaevskii equations (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi\_j(x,t) = \left[-\frac{1}{2m\_j}\partial_x^2 + V\_{\mathrm{trap},j}(x,t) + V\_{\mathrm{int},j}(n\_1,n\_2,t) - v(t)(-i\partial_x)\right]\psi\_j(x,t), \qquad j=1,2.
@@ -147,7 +147,7 @@ pub type Condensate1D2C = Condensate<System1D2C>;
 
 /// A two-dimensional, single-component condensate on a Cartesian grid.
 ///
-/// Its order parameter obeys the Gross–Pitaevskii equation (with ℏ = 1):
+/// Its order parameter obeys the Gross-Pitaevskii equation (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi(\mathbf{r},t) = \left[-\frac{1}{2m}\nabla^2 + V_{\mathrm{trap}}(\mathbf{r},t) + V_{\mathrm{int}}(n,t) - \Omega(t)L_z\right]\psi(\mathbf{r},t).
@@ -168,7 +168,7 @@ pub type Condensate2D1C = Condensate<System2D1C>;
 
 /// A two-dimensional, two-component condensate on a Cartesian grid.
 ///
-/// Its order parameters obey the Gross–Pitaevskii equations (with ℏ = 1):
+/// Its order parameters obey the Gross-Pitaevskii equations (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi\_j(\mathbf{r},t) = \left[-\frac{1}{2m\_j}\nabla^2 + V\_{\mathrm{trap},j}(\mathbf{r},t) + V\_{\mathrm{int},j}(n\_1,n\_2,t) - \Omega(t)L_z\right]\psi\_j(\mathbf{r},t), \qquad j=1,2.
@@ -190,7 +190,7 @@ pub type Condensate2D2C = Condensate<System2D2C>;
 
 /// A three-dimensional, single-component condensate on a Cartesian grid.
 ///
-/// Its order parameter obeys the Gross–Pitaevskii equation (with ℏ = 1):
+/// Its order parameter obeys the Gross-Pitaevskii equation (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi(\mathbf{r},t) = \left[-\frac{1}{2m}\nabla^2 + V_{\mathrm{trap}}(\mathbf{r},t) + V_{\mathrm{int}}(n,t) + V_{\mathrm{dd}}(\mathbf{r},t) - \boldsymbol{\Omega}(t)\cdot\mathbf{L}\right]\psi(\mathbf{r},t).
@@ -224,7 +224,7 @@ pub type Condensate3D1C = Condensate<System3D1C>;
 
 /// A three-dimensional, two-component condensate on a Cartesian grid.
 ///
-/// Its order parameters obey the Gross–Pitaevskii equations (with ℏ = 1):
+/// Its order parameters obey the Gross-Pitaevskii equations (with $\hbar = 1$):
 ///
 /// $$
 /// i\partial_t\psi\_j(\mathbf{r},t) = \left[-\frac{1}{2m\_j}\nabla^2 + V\_{\mathrm{trap},j}(\mathbf{r},t) + V\_{\mathrm{int},j}(n\_1,n\_2,t) - \boldsymbol{\Omega}(t)\cdot\mathbf{L}\right]\psi\_j(\mathbf{r},t), \qquad j=1,2.

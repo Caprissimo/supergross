@@ -65,7 +65,7 @@ impl Condensate<System3D2C> {
         Ok(())
     }
 
-    /// Attempts to find the ground state of the Gross–Pitaevskii equations from
+    /// Attempts to find the ground state of the Gross-Pitaevskii equations from
     /// the current order parameters using the [`GroundStateMethod`] selected with
     /// [`set_ground_state_method()`](#method.set_ground_state_method).
     ///

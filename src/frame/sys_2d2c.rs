@@ -6,11 +6,11 @@ use crate::frame::RotatingFrame2D;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
-    /// Sets the rotating-frame angular velocity $\Omega(t)$ about the $z$ axis
+    /// Sets the rotating-frame angular velocity $\Omega(t)$ about the $z$-axis
     /// for both components.
     ///
     /// `omega` takes time $t$ and returns $\Omega(t)$. The frame adds the term
-    /// $-\Omega(t)L_z$ to each Gross–Pitaevskii operator. Calling this again
+    /// $-\Omega(t)L_z$ to each Gross-Pitaevskii operator. Calling this again
     /// replaces the previous rotating frame.
     ///
     /// [`ground_state()`](#method.ground_state) returns an error if a
@@ -20,7 +20,7 @@ impl Condensate<System2D2C> {
     ///
     /// # Example
     ///
-    /// Set a frame rotating about the z-axis at a constant angular frequency.
+    /// Set a frame rotating about the $z$-axis at a constant angular frequency.
     ///
     /// ```no_run
     /// # use supergross::{Condensate2D2C, CondensateConfig2D2C};

@@ -150,13 +150,13 @@ pub struct Observables2D1C {
     /// N = \int d\mathbf{r}\\,|\psi(\mathbf{r})|^2.
     /// $$
     pub norm_sqr: f64,
-    /// Relative Gross–Pitaevskii residual:
+    /// Relative Gross-Pitaevskii residual:
     ///
     /// $$
     /// r(t) = \frac{\lVert H(t)\psi - \mu(t)\psi\rVert}{\lVert H(t)\psi\rVert},
     /// $$
     ///
-    /// where $H(t)$ is the Gross–Pitaevskii operator for this system, including
+    /// where $H(t)$ is the Gross-Pitaevskii operator for this system, including
     /// the rotating-frame term if set, and $\mu(t)$ is defined by
     /// [`chemical_potential`](Observables2D1C::chemical_potential).
     /// Returns zero if $\lVert H(t)\psi\rVert$ is zero.
