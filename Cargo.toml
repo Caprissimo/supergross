@@ -1,6 +1,6 @@
 [package]
 name = "supergross"
-description = "Fast numerical solvers for studying cold-atom systems"
+description = "Fast and general numerical solvers for studying cold-atom systems"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"

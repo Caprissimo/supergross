@@ -3,6 +3,7 @@
 tags
 *.vim
 *.png
+!/docs/figures/*.png
 *.svg
 *.txt
 !src/plot/fonts/OFL.txt
