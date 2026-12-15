@@ -6,6 +6,8 @@ edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Caprissimo/supergross"
+keywords = ["gross-pitaevskii", "bose-einstein", "gpe", "bec", "cold-atoms"]
+categories = ["science::materials", "simulation", "mathematics"]
 
 [package.metadata.docs.rs]
 all-features = true
