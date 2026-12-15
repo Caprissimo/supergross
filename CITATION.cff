@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use SuperGross in your research, you can cite it as below."
+type: software
+title: SuperGross
+version: 0.1.0
+authors:
+  - name: Caprissimo
+license: GPL-3.0-or-later
+repository-code: "https://github.com/Caprissimo/supergross"
+url: "https://github.com/Caprissimo/supergross"
+abstract: >-
+  SuperGross is a Rust library for studying cold-atom physics numerically.
+keywords:
+  - Gross-Pitaevskii equation
+  - Bose-Einstein condensates
+  - Cold atoms
+  - Superfluidity
+  - Supersolidity
+  - Computational physics
