@@ -12,7 +12,7 @@ impl Condensate<System1D1C> {
     /// normalizes it to the target `normalization` set at construction.
     ///
     /// The closure takes position $x$ and returns a value convertible to
-    /// `num_complex::Complex<f64>`. When the `cuda` feature is enabled, wrap the
+    /// `supergross::Complex<f64>`. When the `cuda` feature is enabled, wrap the
     /// Rust closure with [`closure!`](crate::closure!). The initialization backend
     /// can be selected with
     /// [`set_initialization_backend()`](#method.set_initialization_backend).
@@ -50,8 +50,7 @@ impl Condensate<System1D1C> {
     /// $$
     ///
     /// ```no_run
-    /// use num_complex::Complex;
-    /// use supergross::closure;
+    /// use supergross::{Complex, closure};
     /// # use supergross::{Condensate1D1C, CondensateConfig1D1C};
     /// # fn main() -> Result<(), supergross::SuperGrossError> {
     /// # let mut condensate = Condensate1D1C::new(CondensateConfig1D1C {

@@ -1,10 +1,10 @@
 use approx::assert_relative_eq;
-use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, ComponentId, Condensate, CondensateConfig2D2C,
-    ConvergenceStatus, EvolveMethod, GroundStateMethod, System2D2C, closure,
+    AdaptiveResidualConvergence, Complex, ComponentId, Condensate,
+    CondensateConfig2D2C, ConvergenceStatus, EvolveMethod, GroundStateMethod,
+    System2D2C, closure,
 };
 
 #[test]

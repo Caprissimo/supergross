@@ -6,7 +6,7 @@ use approx::assert_relative_eq;
 use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaContext, LaunchConfig, PushKernelArg};
 use cudarc::nvrtc::compile_ptx;
-use num_complex::Complex;
+use supergross::Complex;
 use supergross::closure::{Closure, closure};
 
 const INPUTS: [f64; 16] = [

@@ -1,8 +1,7 @@
 use approx::{assert_abs_diff_eq, assert_relative_eq};
-use num_complex::Complex;
 
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, CondensateConfig2D1C,
+    AdaptiveResidualConvergence, Complex, Condensate, CondensateConfig2D1C,
     ConstraintScalarConfig, ConvergenceStatus, GroundStateMethod, System2D1C,
     closure,
 };

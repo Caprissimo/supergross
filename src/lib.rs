@@ -94,6 +94,8 @@ pub use initialization::InitializationBackend;
 pub use monitor::{
     EvolveInfo, GroundStateInfo, MonitorConfig, MonitorInterval, Record,
 };
+pub use ndarray::{Array1, Array2, Array3, ArrayView1, ArrayView2, ArrayView3};
+pub use num_complex::Complex;
 pub use observables::{
     ComponentObservables1D, ComponentObservables2D, ComponentObservables3D,
     Observables, Observables1D1C, Observables1D2C, Observables2D1C,

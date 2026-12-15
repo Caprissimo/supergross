@@ -1,5 +1,5 @@
 use ndarray::{ArrayView, Dimension};
-use num_complex::Complex;
+use supergross::Complex;
 
 pub(super) fn relative_l2_error<D: Dimension>(
     actual: ArrayView<'_, Complex<f64>, D>,

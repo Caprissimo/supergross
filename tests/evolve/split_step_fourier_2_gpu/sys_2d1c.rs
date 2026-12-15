@@ -1,9 +1,8 @@
 use approx::assert_relative_eq;
-use num_complex::Complex;
 
 use super::super::helpers::relative_l2_error;
 use supergross::{
-    AdaptiveResidualConvergence, Condensate, CondensateConfig2D1C,
+    AdaptiveResidualConvergence, Complex, Condensate, CondensateConfig2D1C,
     ConvergenceStatus, EvolveMethod, GroundStateMethod, System2D1C, closure,
 };
 
