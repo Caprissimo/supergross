@@ -8,6 +8,7 @@ use crate::error::Result;
 use crate::system::System1D2C;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 /// Observables for one component of a one-dimensional, two-component condensate.
 ///
 /// Here $j$ denotes the selected component. Time-dependent quantities are
@@ -145,6 +146,7 @@ impl fmt::Display for ComponentObservables1D {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 /// Observables for a one-dimensional, two-component condensate.
 ///
 /// Time-dependent quantities are evaluated at the time passed to

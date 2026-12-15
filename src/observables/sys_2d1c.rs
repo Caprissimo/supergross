@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::system::System2D1C;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 /// Observables for a two-dimensional, single-component condensate.
 ///
 /// Time-dependent quantities are evaluated at the time

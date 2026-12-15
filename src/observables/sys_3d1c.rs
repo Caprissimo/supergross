@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::system::System3D1C;
 
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 /// Observables for a three-dimensional, single-component condensate.
 ///
 /// Time-dependent quantities are evaluated at the time
