@@ -24,6 +24,21 @@ dimensions.
   <em>An assortment of physics of the super variety, courtesy of SuperGross.</em>
 </p>
 
+## Installation
+
+SuperGross requires Rust 1.88 or later. Run one of the following commands
+from your project's directory.
+
+```sh
+cargo add supergross                        # CPU only
+cargo add supergross --features cuda        # CUDA GPU functionality
+cargo add supergross --features plot        # Plotting and animation
+cargo add supergross --features cuda,plot   # Both features
+```
+
+For best performance, in particular for simulations on the CPU, always run in
+release mode with `cargo run --release`.
+
 ## Quick start
 
 This example finds the ground state of a one-dimensional condensate in a
