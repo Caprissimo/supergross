@@ -67,13 +67,13 @@ impl Condensate<System3D2C> {
             .ok_or(SuperGrossError::EvolveMethodNotSet)?;
 
         #[allow(unreachable_patterns)]
-        match method {
+        match *method {
             EvolveMethod::SplitStepFourier2Cpu { dt, num_iter } => {
-                self.evolve_ssf2cpu(*dt, *num_iter)
+                rayon::scope(|_| self.evolve_ssf2cpu(dt, num_iter))
             }
             #[cfg(feature = "cuda")]
             EvolveMethod::SplitStepFourier2Gpu { dt, num_iter } => {
-                self.evolve_ssf2gpu(*dt, *num_iter)
+                self.evolve_ssf2gpu(dt, num_iter)
             }
             _ => {
                 unreachable!("unsupported evolve method stored for System3D2C")

@@ -85,18 +85,20 @@ impl Condensate<System2D2C> {
             .ok_or(SuperGrossError::GroundStateMethodNotSet)?;
 
         #[allow(unreachable_patterns)]
-        match method {
+        match *method {
             GroundStateMethod::SplitStepFourier2Cpu {
                 dt,
                 max_iter,
                 convergence,
-            } => self.ground_state_ssf2cpu(*dt, *max_iter, *convergence),
+            } => rayon::scope(|_| {
+                self.ground_state_ssf2cpu(dt, max_iter, convergence)
+            }),
             #[cfg(feature = "cuda")]
             GroundStateMethod::SplitStepFourier2Gpu {
                 dt,
                 max_iter,
                 convergence,
-            } => self.ground_state_ssf2gpu(*dt, *max_iter, *convergence),
+            } => self.ground_state_ssf2gpu(dt, max_iter, convergence),
             _ => unreachable!(
                 "unsupported ground-state method stored for System2D2C"
             ),
