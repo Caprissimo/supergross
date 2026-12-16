@@ -1,3 +1,4 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
@@ -8,6 +9,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
+use crate::numerics::MIN_PAR_LEN;
 use crate::operators::cpu::apply_position_step_2c;
 use crate::system::System1D2C;
 
@@ -22,8 +24,13 @@ impl Condensate<System1D2C> {
         let v_int1 = &self.comps.c1.v_int;
         let v_int2 = &self.comps.c2.v_int;
 
-        Zip::from(psi1).and(psi2).and(op).and(x).par_for_each(
-            |psi1_i, psi2_i, op_i, &x_i| {
+        Zip::from(psi1)
+            .and(psi2)
+            .and(op)
+            .and(x)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi1_i, psi2_i, op_i, &x_i)| {
                 let n1 = psi1_i.norm_sqr();
                 let n2 = psi2_i.norm_sqr();
 
@@ -34,8 +41,7 @@ impl Condensate<System1D2C> {
                 op_i.im = (-step * v2).exp();
                 *psi1_i *= op_i.re;
                 *psi2_i *= op_i.im;
-            },
-        );
+            });
     }
 
     fn apply_position_step_ssf2cpu(&mut self) {
@@ -62,7 +68,9 @@ impl Condensate<System1D2C> {
             .and(psi2.view_mut())
             .and(op1)
             .and(op2)
-            .par_for_each(|psi1_i, psi2_i, &op1, &op2| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi1_i, psi2_i, &op1, &op2)| {
                 *psi1_i *= op1;
                 *psi2_i *= op2;
             });

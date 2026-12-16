@@ -2,6 +2,8 @@ use ndarray::parallel::prelude::*;
 use ndarray::{Array, Dimension};
 use num_complex::Complex;
 
+use super::MIN_PAR_LEN;
+
 use crate::error::{Result, SuperGrossError};
 
 pub(crate) fn component_norm_sqr_cpu<D>(
@@ -11,7 +13,12 @@ pub(crate) fn component_norm_sqr_cpu<D>(
 where
     D: Dimension,
 {
-    measure * psi.par_iter().map(|psi_i| psi_i.norm_sqr()).sum::<f64>()
+    measure
+        * psi
+            .par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .map(|psi_i| psi_i.norm_sqr())
+            .sum::<f64>()
 }
 
 pub(crate) fn normalize_component_cpu<D>(
@@ -35,7 +42,9 @@ where
         });
     }
 
-    psi.par_iter_mut().for_each(|psi_i| *psi_i *= factor);
+    psi.par_iter_mut()
+        .with_min_len(MIN_PAR_LEN)
+        .for_each(|psi_i| *psi_i *= factor);
 
     Ok(())
 }

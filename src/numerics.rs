@@ -4,7 +4,7 @@ mod gpu;
 mod vector3;
 
 pub(crate) use cpu::{
-    component_norm_sqr_cpu, integrate_map, integrate_map2,
+    MIN_PAR_LEN, component_norm_sqr_cpu, integrate_map, integrate_map2,
     normalize_component_cpu,
 };
 #[cfg(feature = "cuda")]

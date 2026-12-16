@@ -1,9 +1,11 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -17,20 +19,25 @@ impl Condensate<System3D1C> {
 
         if self.dipolar_interaction.is_some() {
             let phi = self.workspace.cpu2.as_ref().unwrap();
-            Zip::indexed(psi).and(phi).par_for_each(
-                |(i, j, k), psi_ijk, phi_ijk| {
+            Zip::indexed(psi)
+                .and(phi)
+                .into_par_iter()
+                .with_min_len(MIN_PAR_LEN)
+                .for_each(|((i, j, k), psi_ijk, phi_ijk)| {
                     let v = v_ext((x[i], y[j], z[k]), time)
                         + v_int(psi_ijk.norm_sqr(), time)
                         + phi_ijk.re;
                     *psi_ijk *= Complex::from_polar(1.0, -step * v);
-                },
-            );
+                });
         } else {
-            Zip::indexed(psi).par_for_each(|(i, j, k), psi_ijk| {
-                let v = v_ext((x[i], y[j], z[k]), time)
-                    + v_int(psi_ijk.norm_sqr(), time);
-                *psi_ijk *= Complex::from_polar(1.0, -step * v);
-            });
+            Zip::indexed(psi)
+                .into_par_iter()
+                .with_min_len(MIN_PAR_LEN)
+                .for_each(|((i, j, k), psi_ijk)| {
+                    let v = v_ext((x[i], y[j], z[k]), time)
+                        + v_int(psi_ijk.norm_sqr(), time);
+                    *psi_ijk *= Complex::from_polar(1.0, -step * v);
+                });
         }
     }
 
@@ -49,9 +56,12 @@ impl Condensate<System3D1C> {
         ndfft_inplace_par(psi, fft_y, 1);
         ndfft_inplace_par(psi, fft_x, 0);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
-            *psi_ijk *= op_x[i] * op_y[j] * op_z[k];
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi_ijk)| {
+                *psi_ijk *= op_x[i] * op_y[j] * op_z[k];
+            });
 
         ndifft_inplace_par(psi, fft_x, 0);
         ndifft_inplace_par(psi, fft_y, 1);
@@ -86,12 +96,15 @@ impl Condensate<System3D1C> {
 
         ndfft_inplace_par(psi, &grid.x.fft, 0);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
-            let px = grid.x.mom[i];
-            let a = 0.5 * mass_inv * px * px
-                + (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
-            *psi_ijk *= Complex::from_polar(1.0, -step * a);
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi_ijk)| {
+                let px = grid.x.mom[i];
+                let a = 0.5 * mass_inv * px * px
+                    + (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
+                *psi_ijk *= Complex::from_polar(1.0, -step * a);
+            });
 
         ndifft_inplace_par(psi, &grid.x.fft, 0);
     }
@@ -107,12 +120,15 @@ impl Condensate<System3D1C> {
 
         ndfft_inplace_par(psi, &grid.y.fft, 1);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
-            let py = grid.y.mom[j];
-            let b = 0.5 * mass_inv * py * py
-                + (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
-            *psi_ijk *= Complex::from_polar(1.0, -step * b);
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi_ijk)| {
+                let py = grid.y.mom[j];
+                let b = 0.5 * mass_inv * py * py
+                    + (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
+                *psi_ijk *= Complex::from_polar(1.0, -step * b);
+            });
 
         ndifft_inplace_par(psi, &grid.y.fft, 1);
     }
@@ -128,12 +144,15 @@ impl Condensate<System3D1C> {
 
         ndfft_inplace_par(psi, &grid.z.fft, 2);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j, k), psi_ijk| {
-            let pz = grid.z.mom[k];
-            let c = 0.5 * mass_inv * pz * pz
-                + (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
-            *psi_ijk *= Complex::from_polar(1.0, -step * c);
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi_ijk)| {
+                let pz = grid.z.mom[k];
+                let c = 0.5 * mass_inv * pz * pz
+                    + (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
+                *psi_ijk *= Complex::from_polar(1.0, -step * c);
+            });
 
         ndifft_inplace_par(psi, &grid.z.fft, 2);
     }

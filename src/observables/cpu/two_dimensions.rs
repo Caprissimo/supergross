@@ -1,9 +1,10 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array2, Zip};
 use ndrustfft::{ndfft_inplace_par, ndfft_par};
 use num_complex::Complex;
 
 use crate::grid::Grid2D;
-use crate::numerics::integrate_map;
+use crate::numerics::{MIN_PAR_LEN, integrate_map};
 
 pub(super) fn angular_momentum(
     psi: &Array2<Complex<f64>>,
@@ -67,17 +68,17 @@ pub(super) fn position_moments(
     psi: &Array2<Complex<f64>>,
     grid: &Grid2D,
 ) -> PositionMoments {
-    let mut moments = Zip::indexed(psi).par_fold(
-        PositionMoments::default,
-        |mut moments, (i, j), psi_ij| {
+    let mut moments = Zip::indexed(psi)
+        .into_par_iter()
+        .with_min_len(MIN_PAR_LEN)
+        .fold(PositionMoments::default, |mut moments, ((i, j), psi_ij)| {
             moments.add(grid.x.pos[i], grid.y.pos[j], psi_ij.norm_sqr());
             moments
-        },
-        |mut left, right| {
+        })
+        .reduce(PositionMoments::default, |mut left, right| {
             left.merge(right);
             left
-        },
-    );
+        });
     moments.scale(grid.dxdy);
 
     moments
@@ -100,21 +101,25 @@ pub(super) fn momentum_quantities(
     ndfft_par(psi, workspace, &grid.y.fft, 1);
     ndfft_inplace_par(workspace, &grid.x.fft, 0);
 
-    let mut quantities = Zip::indexed(&*workspace).par_fold(
-        MomentumQuantities::default,
-        |mut quantities, (i, j), psi_p_ij| {
-            let px = grid.x.mom[i];
-            let py = grid.y.mom[j];
-            let density = psi_p_ij.norm_sqr();
-            quantities.px += px * density;
-            quantities.py += py * density;
-            quantities.px_sqr += px * px * density;
-            quantities.py_sqr += py * py * density;
-            quantities.norm_sqr += density;
+    let mut quantities = Zip::indexed(&*workspace)
+        .into_par_iter()
+        .with_min_len(MIN_PAR_LEN)
+        .fold(
+            MomentumQuantities::default,
+            |mut quantities, ((i, j), psi_p_ij)| {
+                let px = grid.x.mom[i];
+                let py = grid.y.mom[j];
+                let density = psi_p_ij.norm_sqr();
+                quantities.px += px * density;
+                quantities.py += py * density;
+                quantities.px_sqr += px * px * density;
+                quantities.py_sqr += py * py * density;
+                quantities.norm_sqr += density;
 
-            quantities
-        },
-        |mut left, right| {
+                quantities
+            },
+        )
+        .reduce(MomentumQuantities::default, |mut left, right| {
             left.px += right.px;
             left.py += right.py;
             left.px_sqr += right.px_sqr;
@@ -122,8 +127,7 @@ pub(super) fn momentum_quantities(
             left.norm_sqr += right.norm_sqr;
 
             left
-        },
-    );
+        });
 
     let weight = grid.dxdy / (grid.x.size * grid.y.size) as f64;
     quantities.px *= weight;

@@ -1,11 +1,12 @@
 use ndarray::Zip;
+use ndarray::parallel::prelude::*;
 
 use super::super::Observables3D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{component_norm_sqr_cpu, integrate_map};
+use crate::numerics::{MIN_PAR_LEN, component_norm_sqr_cpu, integrate_map};
 use crate::system::System3D1C;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -323,37 +324,40 @@ impl Condensate<System3D1C> {
     }
 
     fn position_quantities(&self, time: f64) -> PositionQuantities {
-        let mut quantities = Zip::indexed(&self.comps.c1.psi).par_fold(
-            PositionQuantities::default,
-            |mut quantities, (i, j, k), psi_ijk| {
-                let density = psi_ijk.norm_sqr();
-                let x = self.grid.x.pos[i];
-                let y = self.grid.y.pos[j];
-                let z = self.grid.z.pos[k];
-                let trap_potential = (self.comps.c1.v_ext)((x, y, z), time);
-                let interaction_energy_density =
-                    (self.comps.e_int)(density, time);
-                let interaction_potential =
-                    (self.comps.c1.v_int)(density, time);
+        let mut quantities = Zip::indexed(&self.comps.c1.psi)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .fold(
+                PositionQuantities::default,
+                |mut quantities, ((i, j, k), psi_ijk)| {
+                    let density = psi_ijk.norm_sqr();
+                    let x = self.grid.x.pos[i];
+                    let y = self.grid.y.pos[j];
+                    let z = self.grid.z.pos[k];
+                    let trap_potential = (self.comps.c1.v_ext)((x, y, z), time);
+                    let interaction_energy_density =
+                        (self.comps.e_int)(density, time);
+                    let interaction_potential =
+                        (self.comps.c1.v_int)(density, time);
 
-                quantities.component_energy.add(
-                    trap_potential,
-                    interaction_potential,
-                    density,
-                );
-                quantities.interaction_energy += interaction_energy_density;
-                quantities.moments.add(x, y, z, density);
+                    quantities.component_energy.add(
+                        trap_potential,
+                        interaction_potential,
+                        density,
+                    );
+                    quantities.interaction_energy += interaction_energy_density;
+                    quantities.moments.add(x, y, z, density);
 
-                quantities
-            },
-            |mut left, right| {
+                    quantities
+                },
+            )
+            .reduce(PositionQuantities::default, |mut left, right| {
                 left.component_energy.merge(right.component_energy);
                 left.interaction_energy += right.interaction_energy;
                 left.moments.merge(right.moments);
 
                 left
-            },
-        );
+            });
 
         quantities.component_energy.scale(self.grid.dxdydz);
         quantities.interaction_energy *= self.grid.dxdydz;

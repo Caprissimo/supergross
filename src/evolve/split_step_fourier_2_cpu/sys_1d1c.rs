@@ -1,9 +1,11 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -13,10 +15,14 @@ impl Condensate<System1D1C> {
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        Zip::from(psi).and(x).par_for_each(|psi_i, &x_i| {
-            let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
-            *psi_i *= Complex::from_polar(1.0, -step * v);
-        });
+        Zip::from(psi)
+            .and(x)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi_i, &x_i)| {
+                let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
+                *psi_i *= Complex::from_polar(1.0, -step * v);
+            });
     }
 
     fn apply_momentum_step_complex_ssf2cpu(
@@ -30,7 +36,9 @@ impl Condensate<System1D1C> {
 
         Zip::from(psi.view_mut())
             .and(op)
-            .par_for_each(|psi_i, &op| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi_i, &op)| {
                 *psi_i *= op;
             });
 

@@ -1,11 +1,13 @@
 use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
+use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
 use num_complex::Complex;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
@@ -81,7 +83,9 @@ impl Condensate<System2D2C> {
         Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&selected.psi)
             .and(&other.psi)
-            .par_for_each(|(i, j), h_psi_ij, &psi_ij, other_ij| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), h_psi_ij, &psi_ij, other_ij)| {
                 let selected_density = psi_ij.norm_sqr();
                 let other_density = other_ij.norm_sqr();
                 let densities = match component {

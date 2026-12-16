@@ -1,11 +1,12 @@
 use ndarray::Zip;
+use ndarray::parallel::prelude::*;
 
 use super::super::Observables1D1C;
 use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
 use super::one_dimension::{self, MomentumQuantities, PositionMoments};
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{component_norm_sqr_cpu, integrate_map};
+use crate::numerics::{MIN_PAR_LEN, component_norm_sqr_cpu, integrate_map};
 use crate::system::System1D1C;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -176,9 +177,11 @@ impl Condensate<System1D1C> {
     fn position_quantities(&self, time: f64) -> PositionQuantities {
         let mut quantities = Zip::from(&self.comps.c1.psi)
             .and(&self.grid.x.pos)
-            .par_fold(
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .fold(
                 PositionQuantities::default,
-                |mut quantities, psi_i, &x| {
+                |mut quantities, (psi_i, &x)| {
                     let density = psi_i.norm_sqr();
                     let trap_potential = (self.comps.c1.v_ext)(x, time);
                     let interaction_energy_density =
@@ -196,14 +199,14 @@ impl Condensate<System1D1C> {
 
                     quantities
                 },
-                |mut left, right| {
-                    left.component_energy.merge(right.component_energy);
-                    left.interaction_energy += right.interaction_energy;
-                    left.moments.merge(right.moments);
+            )
+            .reduce(PositionQuantities::default, |mut left, right| {
+                left.component_energy.merge(right.component_energy);
+                left.interaction_energy += right.interaction_energy;
+                left.moments.merge(right.moments);
 
-                    left
-                },
-            );
+                left
+            });
 
         quantities.component_energy.scale(self.grid.x.spacing);
         quantities.interaction_energy *= self.grid.x.spacing;

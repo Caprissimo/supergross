@@ -1,3 +1,4 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
@@ -8,6 +9,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
+use crate::numerics::MIN_PAR_LEN;
 use crate::operators::cpu::apply_position_step_2c;
 use crate::system::System3D2C;
 
@@ -24,8 +26,12 @@ impl Condensate<System3D2C> {
         let v_int1 = &self.comps.c1.v_int;
         let v_int2 = &self.comps.c2.v_int;
 
-        Zip::indexed(psi1).and(psi2).and(op).par_for_each(
-            |(i, j, k), psi1_i, psi2_i, op_i| {
+        Zip::indexed(psi1)
+            .and(psi2)
+            .and(op)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi1_i, psi2_i, op_i)| {
                 let n1 = psi1_i.norm_sqr();
                 let n2 = psi2_i.norm_sqr();
 
@@ -38,8 +44,7 @@ impl Condensate<System3D2C> {
                 op_i.im = (-step * v2).exp();
                 *psi1_i *= op_i.re;
                 *psi2_i *= op_i.im;
-            },
-        );
+            });
     }
 
     fn apply_position_step_ssf2cpu(&mut self) {
@@ -74,7 +79,9 @@ impl Condensate<System3D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j, k), psi1_ijk, psi2_ijk| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
                 *psi1_ijk *= op1_x[i] * op1_y[j] * op1_z[k];
                 *psi2_ijk *= op2_x[i] * op2_y[j] * op2_z[k];
             });
@@ -120,7 +127,9 @@ impl Condensate<System3D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j, k), psi1_ijk, psi2_ijk| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
                 let px = grid.x.mom[i];
                 let rotation =
                     (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
@@ -150,7 +159,9 @@ impl Condensate<System3D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j, k), psi1_ijk, psi2_ijk| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
                 let py = grid.y.mom[j];
                 let rotation =
                     (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
@@ -180,7 +191,9 @@ impl Condensate<System3D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j, k), psi1_ijk, psi2_ijk| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
                 let pz = grid.z.mom[k];
                 let rotation =
                     (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;

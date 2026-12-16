@@ -1,6 +1,8 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array, Dimension, Zip};
 
+use super::MIN_PAR_LEN;
+
 pub(crate) fn integrate_map<A, D, F>(
     values: &Array<A, D>,
     weight: f64,
@@ -15,6 +17,7 @@ where
     weight
         * Zip::indexed(values)
             .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
             .map(|(idx, val)| integrand(idx, val))
             .sum::<f64>()
 }
@@ -36,6 +39,7 @@ where
         * Zip::indexed(values1)
             .and(values2)
             .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
             .map(|(idx, values1, values2)| integrand(idx, values1, values2))
             .sum::<f64>()
 }

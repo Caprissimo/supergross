@@ -1,4 +1,5 @@
 use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
+use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
@@ -6,6 +7,7 @@ use num_complex::Complex;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
@@ -72,7 +74,9 @@ impl Condensate<System1D2C> {
 
         Zip::from(self.workspace.cpu1.view_mut())
             .and(&self.grid.x.mom)
-            .par_for_each(|h_psi_i, &px| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(h_psi_i, &px)| {
                 *h_psi_i *= 0.5 * selected.mass_inv * px * px - velocity * px;
             });
 
@@ -82,7 +86,9 @@ impl Condensate<System1D2C> {
             .and(&selected.psi)
             .and(&other.psi)
             .and(&self.grid.x.pos)
-            .par_for_each(|h_psi_i, &psi_i, other_i, &x| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(h_psi_i, &psi_i, other_i, &x)| {
                 let selected_density = psi_i.norm_sqr();
                 let other_density = other_i.norm_sqr();
                 let densities = match component {

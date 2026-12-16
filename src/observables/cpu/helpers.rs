@@ -1,8 +1,9 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array, Dimension, NdIndex, Zip};
 use num_complex::Complex;
 
 use crate::error::{Result, SuperGrossError};
-use crate::numerics::{component_norm_sqr_cpu, integrate_map};
+use crate::numerics::{MIN_PAR_LEN, component_norm_sqr_cpu, integrate_map};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct ComponentPositionEnergy {
@@ -50,7 +51,9 @@ where
 
     Zip::from(h_psi.view_mut())
         .and(psi)
-        .par_for_each(|h_psi_i, &psi_i| {
+        .into_par_iter()
+        .with_min_len(MIN_PAR_LEN)
+        .for_each(|(h_psi_i, &psi_i)| {
             *h_psi_i -= chemical_potential * psi_i;
         });
 

@@ -2,11 +2,13 @@ use super::three_dimensions::{
     apply_kinetic_operator, apply_rotating_operator,
 };
 use super::{build_kinetic_operator_3d, build_kinetic_operator_complex_3d};
+use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -67,7 +69,9 @@ impl Condensate<System3D1C> {
             Zip::indexed(self.workspace.cpu1.view_mut())
                 .and(&self.comps.c1.psi)
                 .and(phi)
-                .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk, phi_ijk| {
+                .into_par_iter()
+                .with_min_len(MIN_PAR_LEN)
+                .for_each(|((i, j, k), h_psi_ijk, &psi_ijk, phi_ijk)| {
                     let density = psi_ijk.norm_sqr();
                     let potential = (self.comps.c1.v_ext)(
                         (
@@ -84,7 +88,9 @@ impl Condensate<System3D1C> {
         } else {
             Zip::indexed(self.workspace.cpu1.view_mut())
                 .and(&self.comps.c1.psi)
-                .par_for_each(|(i, j, k), h_psi_ijk, &psi_ijk| {
+                .into_par_iter()
+                .with_min_len(MIN_PAR_LEN)
+                .for_each(|((i, j, k), h_psi_ijk, &psi_ijk)| {
                     let density = psi_ijk.norm_sqr();
                     let potential = (self.comps.c1.v_ext)(
                         (

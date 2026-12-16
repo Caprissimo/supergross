@@ -1,4 +1,5 @@
 use ndarray::Zip;
+use ndarray::parallel::prelude::*;
 
 use super::super::{ComponentObservables3D, Observables3D2C};
 use super::helpers::{ComponentPositionEnergy, compute_residual_cpu};
@@ -6,7 +7,9 @@ use super::three_dimensions::{self, MomentumQuantities, PositionMoments};
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{component_norm_sqr_cpu, integrate_map, integrate_map2};
+use crate::numerics::{
+    MIN_PAR_LEN, component_norm_sqr_cpu, integrate_map, integrate_map2,
+};
 use crate::system::System3D2C;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -502,9 +505,11 @@ impl Condensate<System3D2C> {
     fn position_quantities(&self, time: f64) -> PositionQuantities {
         let mut quantities = Zip::indexed(&self.comps.c1.psi)
             .and(&self.comps.c2.psi)
-            .par_fold(
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .fold(
                 PositionQuantities::default,
-                |mut quantities, (i, j, k), psi1_i, psi2_i| {
+                |mut quantities, ((i, j, k), psi1_i, psi2_i)| {
                     let x = self.grid.x.pos[i];
                     let y = self.grid.y.pos[j];
                     let z = self.grid.z.pos[k];
@@ -529,13 +534,13 @@ impl Condensate<System3D2C> {
 
                     quantities
                 },
-                |mut left, right| {
-                    left.component1.merge(right.component1);
-                    left.component2.merge(right.component2);
-                    left.interaction_energy += right.interaction_energy;
-                    left
-                },
-            );
+            )
+            .reduce(PositionQuantities::default, |mut left, right| {
+                left.component1.merge(right.component1);
+                left.component2.merge(right.component2);
+                left.interaction_energy += right.interaction_energy;
+                left
+            });
         quantities.component1.scale(self.grid.dxdydz);
         quantities.component2.scale(self.grid.dxdydz);
         quantities.interaction_energy *= self.grid.dxdydz;
@@ -552,10 +557,13 @@ impl Condensate<System3D2C> {
             ComponentId::First => (&self.comps.c1, &self.comps.c2),
             ComponentId::Second => (&self.comps.c2, &self.comps.c1),
         };
-        let mut quantities =
-            Zip::indexed(&selected.psi).and(&other.psi).par_fold(
+        let mut quantities = Zip::indexed(&selected.psi)
+            .and(&other.psi)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .fold(
                 ComponentPositionQuantities::default,
-                |mut quantities, (i, j, k), selected_i, other_i| {
+                |mut quantities, ((i, j, k), selected_i, other_i)| {
                     let x = self.grid.x.pos[i];
                     let y = self.grid.y.pos[j];
                     let z = self.grid.z.pos[k];
@@ -575,11 +583,11 @@ impl Condensate<System3D2C> {
                     quantities.moments.add(x, y, z, selected_density);
                     quantities
                 },
-                |mut left, right| {
-                    left.merge(right);
-                    left
-                },
-            );
+            )
+            .reduce(ComponentPositionQuantities::default, |mut left, right| {
+                left.merge(right);
+                left
+            });
         quantities.scale(self.grid.dxdydz);
 
         quantities

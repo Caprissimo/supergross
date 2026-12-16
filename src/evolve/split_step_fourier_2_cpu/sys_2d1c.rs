@@ -1,9 +1,11 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
@@ -14,10 +16,14 @@ impl Condensate<System2D1C> {
         let v_ext = &self.comps.c1.v_ext;
         let v_int = &self.comps.c1.v_int;
 
-        Zip::indexed(psi).par_for_each(|(i, j), psi_ij| {
-            let v = v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time);
-            *psi_ij *= Complex::from_polar(1.0, -step * v);
-        });
+        Zip::indexed(psi)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi_ij)| {
+                let v =
+                    v_ext((x[i], y[j]), time) + v_int(psi_ij.norm_sqr(), time);
+                *psi_ij *= Complex::from_polar(1.0, -step * v);
+            });
     }
 
     fn apply_momentum_step_complex_ssf2cpu(
@@ -32,9 +38,12 @@ impl Condensate<System2D1C> {
         ndfft_inplace_par(psi, fft_y, 1);
         ndfft_inplace_par(psi, fft_x, 0);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
-            *psi_ij *= op_x[i] * op_y[j];
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi_ij)| {
+                *psi_ij *= op_x[i] * op_y[j];
+            });
 
         ndifft_inplace_par(psi, fft_x, 0);
         ndifft_inplace_par(psi, fft_y, 1);
@@ -62,11 +71,14 @@ impl Condensate<System2D1C> {
 
         ndfft_inplace_par(psi, &grid.x.fft, 0);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
-            let px = grid.x.mom[i];
-            let a = 0.5 * mass_inv * px * px + omega * grid.y.pos[j] * px;
-            *psi_ij *= Complex::from_polar(1.0, -step * a);
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi_ij)| {
+                let px = grid.x.mom[i];
+                let a = 0.5 * mass_inv * px * px + omega * grid.y.pos[j] * px;
+                *psi_ij *= Complex::from_polar(1.0, -step * a);
+            });
 
         ndifft_inplace_par(psi, &grid.x.fft, 0);
     }
@@ -78,11 +90,14 @@ impl Condensate<System2D1C> {
 
         ndfft_inplace_par(psi, &grid.y.fft, 1);
 
-        Zip::indexed(psi.view_mut()).par_for_each(|(i, j), psi_ij| {
-            let py = grid.y.mom[j];
-            let b = 0.5 * mass_inv * py * py - omega * grid.x.pos[i] * py;
-            *psi_ij *= Complex::from_polar(1.0, -step * b);
-        });
+        Zip::indexed(psi.view_mut())
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi_ij)| {
+                let py = grid.y.mom[j];
+                let b = 0.5 * mass_inv * py * py - omega * grid.x.pos[i] * py;
+                *psi_ij *= Complex::from_polar(1.0, -step * b);
+            });
 
         ndifft_inplace_par(psi, &grid.y.fft, 1);
     }

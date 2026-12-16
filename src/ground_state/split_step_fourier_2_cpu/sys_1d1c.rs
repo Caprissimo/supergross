@@ -1,3 +1,4 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
@@ -7,6 +8,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
+use crate::numerics::MIN_PAR_LEN;
 use crate::operators::cpu::apply_position_step_1c;
 use crate::system::System1D1C;
 
@@ -21,7 +23,9 @@ impl Condensate<System1D1C> {
         Zip::from(psi)
             .and(op)
             .and(x)
-            .par_for_each(|psi_i, op_i, &x_i| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi_i, op_i, &x_i)| {
                 let v = v_ext(x_i, time) + v_int(psi_i.norm_sqr(), time);
                 op_i.re = (-step * v).exp();
                 *psi_i *= op_i.re;
@@ -40,7 +44,9 @@ impl Condensate<System1D1C> {
 
         Zip::from(psi.view_mut())
             .and(op)
-            .par_for_each(|psi_i, &op| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(psi_i, &op)| {
                 *psi_i *= op;
             });
 

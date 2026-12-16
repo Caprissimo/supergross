@@ -1,10 +1,12 @@
 use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
+use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -46,7 +48,9 @@ impl Condensate<System1D1C> {
 
         Zip::from(h_psi.view_mut())
             .and(&self.grid.x.mom)
-            .par_for_each(|h_psi_i, &px| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(h_psi_i, &px)| {
                 *h_psi_i *=
                     0.5 * self.comps.c1.mass_inv * px * px - velocity * px;
             });
@@ -56,7 +60,9 @@ impl Condensate<System1D1C> {
         Zip::from(h_psi.view_mut())
             .and(psi)
             .and(&self.grid.x.pos)
-            .par_for_each(|h_psi_i, &psi_i, &x| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|(h_psi_i, &psi_i, &x)| {
                 let density = psi_i.norm_sqr();
                 let potential = (self.comps.c1.v_ext)(x, time)
                     + (self.comps.c1.v_int)(density, time);

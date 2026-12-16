@@ -1,10 +1,12 @@
 use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
+use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
@@ -58,7 +60,9 @@ impl Condensate<System2D1C> {
 
         Zip::indexed(self.workspace.cpu1.view_mut())
             .and(&self.comps.c1.psi)
-            .par_for_each(|(i, j), h_psi_ij, &psi_ij| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), h_psi_ij, &psi_ij)| {
                 *h_psi_ij +=
                     ((self.comps.c1.v_ext)(
                         (self.grid.x.pos[i], self.grid.y.pos[j]),

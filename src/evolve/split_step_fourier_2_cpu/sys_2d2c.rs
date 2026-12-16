@@ -1,9 +1,11 @@
+use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
+use crate::numerics::MIN_PAR_LEN;
 use crate::system::System2D2C;
 
 impl Condensate<System2D2C> {
@@ -17,16 +19,18 @@ impl Condensate<System2D2C> {
         let v_int1 = &self.comps.c1.v_int;
         let v_int2 = &self.comps.c2.v_int;
 
-        Zip::indexed(psi1).and(psi2).par_for_each(
-            |(i, j), psi1_ij, psi2_ij| {
+        Zip::indexed(psi1)
+            .and(psi2)
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi1_ij, psi2_ij)| {
                 let densities = (psi1_ij.norm_sqr(), psi2_ij.norm_sqr());
                 let pos = (x[i], y[j]);
                 let v1 = v_ext1(pos, time) + v_int1(densities, time);
                 let v2 = v_ext2(pos, time) + v_int2(densities, time);
                 *psi1_ij *= Complex::from_polar(1.0, -step * v1);
                 *psi2_ij *= Complex::from_polar(1.0, -step * v2);
-            },
-        );
+            });
     }
 
     fn apply_momentum_step_complex_ssf2cpu(
@@ -48,7 +52,9 @@ impl Condensate<System2D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j), psi1_ij, psi2_ij| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi1_ij, psi2_ij)| {
                 *psi1_ij *= op1_x[i] * op1_y[j];
                 *psi2_ij *= op2_x[i] * op2_y[j];
             });
@@ -86,7 +92,9 @@ impl Condensate<System2D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j), psi1_ij, psi2_ij| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi1_ij, psi2_ij)| {
                 let px = grid.x.mom[i];
                 let rotation = omega * grid.y.pos[j] * px;
                 let a1 = 0.5 * mass_inv1 * px * px + rotation;
@@ -111,7 +119,9 @@ impl Condensate<System2D2C> {
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
-            .par_for_each(|(i, j), psi1_ij, psi2_ij| {
+            .into_par_iter()
+            .with_min_len(MIN_PAR_LEN)
+            .for_each(|((i, j), psi1_ij, psi2_ij)| {
                 let py = grid.y.mom[j];
                 let rotation = omega * grid.x.pos[i] * py;
                 let b1 = 0.5 * mass_inv1 * py * py - rotation;
