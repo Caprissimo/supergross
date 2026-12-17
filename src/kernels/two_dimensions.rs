@@ -15,8 +15,10 @@ pub(super) const ANGULAR_MOMENTUM_2D_SOURCE: &str = include_str!(concat!(
 ));
 
 pub(crate) struct RotationKernels2D {
-    pub(crate) apply_rotating_step_x: CudaFunction,
-    pub(crate) apply_rotating_step_y: CudaFunction,
+    pub(crate) build_rotating_operator: CudaFunction,
+    pub(crate) build_rotating_operator_complex: CudaFunction,
+    pub(crate) apply_rotating_step: CudaFunction,
+    pub(crate) apply_rotating_step_complex: CudaFunction,
     pub(crate) apply_rotating_operator_x: CudaFunction,
     pub(crate) add_rotating_operator_y: CudaFunction,
 }
@@ -30,10 +32,13 @@ impl RotationKernels2D {
             compile(format!("{ROTATION_SOURCE}\n{step_source}"), context)?;
 
         Ok(Self {
-            apply_rotating_step_x: module
-                .load_function("apply_rotating_step_x")?,
-            apply_rotating_step_y: module
-                .load_function("apply_rotating_step_y")?,
+            build_rotating_operator: module
+                .load_function("build_rotating_operator")?,
+            build_rotating_operator_complex: module
+                .load_function("build_rotating_operator_complex")?,
+            apply_rotating_step: module.load_function("apply_rotating_step")?,
+            apply_rotating_step_complex: module
+                .load_function("apply_rotating_step_complex")?,
             apply_rotating_operator_x: module
                 .load_function("apply_rotating_operator_x")?,
             add_rotating_operator_y: module

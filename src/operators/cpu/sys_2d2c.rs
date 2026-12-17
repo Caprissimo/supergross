@@ -1,8 +1,11 @@
+use super::rotation::{
+    build_rotating_operator_2d, build_rotating_operator_complex_2d,
+};
 use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 use ndarray::parallel::prelude::*;
 
-use ndarray::{Array1, Zip};
+use ndarray::{Array1, Array2, Zip};
 use num_complex::Complex;
 
 use crate::components::ComponentId;
@@ -50,6 +53,54 @@ impl Condensate<System2D2C> {
             op2,
             step,
             self.comps.c2.mass_inv,
+        );
+    }
+
+    pub(crate) fn build_rotating_operator_cpu(
+        &self,
+        op1: (&mut Array2<f64>, &mut Array2<f64>),
+        op2: (&mut Array2<f64>, &mut Array2<f64>),
+        step: f64,
+        omega: f64,
+    ) {
+        build_rotating_operator_2d(
+            &self.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+        );
+
+        build_rotating_operator_2d(
+            &self.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+        );
+    }
+
+    pub(crate) fn build_rotating_operator_complex_cpu(
+        &self,
+        op1: (&mut Array2<Complex<f64>>, &mut Array2<Complex<f64>>),
+        op2: (&mut Array2<Complex<f64>>, &mut Array2<Complex<f64>>),
+        step: f64,
+        omega: f64,
+    ) {
+        build_rotating_operator_complex_2d(
+            &self.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+        );
+
+        build_rotating_operator_complex_2d(
+            &self.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
         );
     }
 

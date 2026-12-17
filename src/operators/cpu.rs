@@ -1,5 +1,6 @@
 mod kinetic;
 mod position;
+mod rotation;
 mod sys_1d1c;
 mod sys_1d2c;
 mod sys_2d1c;
@@ -15,3 +16,4 @@ pub(crate) use kinetic::{
     build_kinetic_operator_complex_2d, build_kinetic_operator_complex_3d,
 };
 pub(crate) use position::{apply_position_step_1c, apply_position_step_2c};
+pub(crate) use rotation::apply_rotating_step_2d;

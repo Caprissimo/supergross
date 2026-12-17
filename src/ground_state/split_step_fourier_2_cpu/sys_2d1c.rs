@@ -1,5 +1,5 @@
 use ndarray::parallel::prelude::*;
-use ndarray::{Array1, Zip};
+use ndarray::{Array1, Array2, Zip};
 use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
@@ -9,7 +9,7 @@ use crate::ground_state::{
     residual_satisfied,
 };
 use crate::numerics::MIN_PAR_LEN;
-use crate::operators::cpu::apply_position_step_1c;
+use crate::operators::cpu::{apply_position_step_1c, apply_rotating_step_2d};
 use crate::system::System2D1C;
 
 impl Condensate<System2D1C> {
@@ -60,59 +60,6 @@ impl Condensate<System2D1C> {
         ndifft_inplace_par(psi, fft_y, 1);
     }
 
-    fn apply_rotating_step_ssf2cpu(
-        &mut self,
-        step: f64,
-        omega: f64,
-        reverse: bool,
-    ) {
-        if reverse {
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-        } else {
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-        }
-    }
-
-    fn apply_rotating_step_x_ssf2cpu(&mut self, step: f64, omega: f64) {
-        let psi = &mut self.comps.c1.psi;
-        let grid = &self.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-
-        ndfft_inplace_par(psi, &grid.x.fft, 0);
-
-        Zip::indexed(psi.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j), psi_ij)| {
-                let px = grid.x.mom[i];
-                let a = 0.5 * mass_inv * px * px + omega * grid.y.pos[j] * px;
-                *psi_ij *= (-step * a).exp();
-            });
-
-        ndifft_inplace_par(psi, &grid.x.fft, 0);
-    }
-
-    fn apply_rotating_step_y_ssf2cpu(&mut self, step: f64, omega: f64) {
-        let psi = &mut self.comps.c1.psi;
-        let grid = &self.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-
-        ndfft_inplace_par(psi, &grid.y.fft, 1);
-
-        Zip::indexed(psi.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j), psi_ij)| {
-                let py = grid.y.mom[j];
-                let b = 0.5 * mass_inv * py * py - omega * grid.x.pos[i] * py;
-                *psi_ij *= (-step * b).exp();
-            });
-
-        ndifft_inplace_par(psi, &grid.y.fft, 1);
-    }
-
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -127,7 +74,7 @@ impl Condensate<System2D1C> {
 
         self.normalize_cpu()?;
 
-        let mut op =
+        let mut op_kinetic =
             if self.frame.is_none() && self.ground_state_constraint.is_none() {
                 let mut op_x = Array1::zeros(self.grid.x.mom.len());
                 let mut op_y = Array1::zeros(self.grid.y.mom.len());
@@ -137,8 +84,15 @@ impl Condensate<System2D1C> {
                 None
             };
 
-        let max_iter = max_iter
-            .saturating_add(usize::from(op.is_none() && (max_iter & 1) != 0));
+        let mut op_rotating = op_kinetic.is_none().then(|| {
+            let shape = self.comps.c1.psi.raw_dim();
+            (Array2::zeros(shape), Array2::zeros(shape))
+        });
+        let mut op_omega = None;
+
+        let max_iter = max_iter.saturating_add(usize::from(
+            op_kinetic.is_none() && (max_iter & 1) != 0,
+        ));
 
         let mut omega = 0.0;
         let mut angular_momentum = 0.0;
@@ -173,16 +127,27 @@ impl Condensate<System2D1C> {
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((op_x, op_y)) = &op {
+            if let Some((op_x, op_y)) = &op_kinetic {
                 self.apply_momentum_step_ssf2cpu(op_x, op_y);
-            } else {
+            } else if let Some((op_x, op_y)) = &mut op_rotating {
                 if let Some(frame) = &self.frame {
                     omega = (frame.omega)(midpoint);
                 } else if !cycle_complete {
                     omega = self.update_scalar_multiplier(angular_momentum);
                 }
 
-                self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
+                if op_omega != Some(omega) {
+                    self.build_rotating_operator_cpu((op_x, op_y), dt, omega);
+                    op_omega = Some(omega);
+                }
+
+                apply_rotating_step_2d(
+                    &mut self.comps.c1.psi,
+                    &self.grid,
+                    op_x,
+                    op_y,
+                    cycle_complete,
+                );
             }
 
             self.apply_position_step_ssf2cpu();
@@ -207,7 +172,7 @@ impl Condensate<System2D1C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: op.is_some() || cycle_complete,
+                cycle_complete: op_kinetic.is_some() || cycle_complete,
                 residual: {
                     let omega = self
                         .frame
@@ -216,13 +181,10 @@ impl Condensate<System2D1C> {
                         .or_else(|| self.ground_state_effective_omega());
                     self.residual_cpu(self.imaginary_time, omega)?
                 },
-                rebuild: if let Some((op_x, op_y)) =
-                    &mut op
-                {
-                    self.build_kinetic_operator_cpu(
-                        (op_x, op_y),
-                        dt,
-                    );
+                rebuild: if let Some((op_x, op_y)) = &mut op_kinetic {
+                    self.build_kinetic_operator_cpu((op_x, op_y), dt);
+                } else {
+                    op_omega = None;
                 }
             );
 

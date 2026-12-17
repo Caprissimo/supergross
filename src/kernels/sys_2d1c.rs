@@ -26,11 +26,7 @@ const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
 ));
 const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/ground_state/sys_2d1c.cu"
-));
-const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/evolve/sys_2d1c.cu"
+    "/kernels/frame/sys_2d1c.cu"
 ));
 const POSITION_QUANTITIES_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -50,7 +46,6 @@ pub struct Kernels2D1C {
     pub(crate) momentum_quantities: CudaFunction,
     pub(crate) angular_momentum: CudaFunction,
     pub(crate) rotation: Option<RotationKernels2D>,
-    pub(crate) rotation_complex: Option<RotationKernels2D>,
 }
 
 impl Kernels2D1C {
@@ -78,7 +73,6 @@ impl Kernels2D1C {
             angular_momentum: angular_module
                 .load_function("angular_momentum")?,
             rotation: None,
-            rotation_complex: None,
         })
     }
 
@@ -140,18 +134,6 @@ impl Condensate<System2D1C> {
                 &self.gpu.state.context,
                 ROTATING_STEP_SOURCE,
             )?);
-        }
-
-        Ok(())
-    }
-
-    pub(crate) fn ensure_rotation_complex_kernels(&mut self) -> Result<()> {
-        if self.gpu.kernels.rotation_complex.is_none() {
-            self.gpu.kernels.rotation_complex =
-                Some(RotationKernels2D::compile(
-                    &self.gpu.state.context,
-                    ROTATING_STEP_COMPLEX_SOURCE,
-                )?);
         }
 
         Ok(())

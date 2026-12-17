@@ -1,3 +1,4 @@
+use super::rotation::build_rotating_operator_2d;
 use super::two_dimensions::{apply_kinetic_operator, apply_rotating_operator};
 use super::{build_kinetic_operator_2d, build_kinetic_operator_complex_2d};
 
@@ -61,6 +62,70 @@ impl Condensate<System2D2C> {
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator_complex,
+        )
+    }
+
+    pub(crate) fn build_rotating_operator_gpu(
+        &self,
+        op1: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+        op2: (&mut CudaSlice<f64>, &mut CudaSlice<f64>),
+        step: f64,
+        omega: f64,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        build_rotating_operator_2d(
+            &self.grid,
+            &self.gpu.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator,
+        )?;
+
+        build_rotating_operator_2d(
+            &self.grid,
+            &self.gpu.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator,
+        )
+    }
+
+    pub(crate) fn build_rotating_operator_complex_gpu(
+        &self,
+        op1: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
+        op2: (&mut CudaSlice<double2>, &mut CudaSlice<double2>),
+        step: f64,
+        omega: f64,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        build_rotating_operator_2d(
+            &self.grid,
+            &self.gpu.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator_complex,
+        )?;
+
+        build_rotating_operator_2d(
+            &self.grid,
+            &self.gpu.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator_complex,
         )
     }
 
