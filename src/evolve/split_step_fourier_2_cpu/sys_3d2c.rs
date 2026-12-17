@@ -6,6 +6,7 @@ use num_complex::Complex;
 use crate::condensate::Condensate;
 use crate::error::Result;
 use crate::numerics::MIN_PAR_LEN;
+use crate::operators::cpu::{RotatingOperator3D, apply_rotating_step_3d};
 use crate::system::System3D2C;
 
 impl Condensate<System3D2C> {
@@ -73,119 +74,6 @@ impl Condensate<System3D2C> {
         ndifft_inplace_par(psi1, fft_z, 2);
     }
 
-    fn apply_rotating_step_complex_ssf2cpu(
-        &mut self,
-        step: f64,
-        omega: (f64, f64, f64),
-        reverse: bool,
-    ) {
-        if reverse {
-            self.apply_rotating_step_z_complex_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_complex_ssf2cpu(step, omega);
-            self.apply_rotating_step_x_complex_ssf2cpu(step, omega);
-        } else {
-            self.apply_rotating_step_x_complex_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_complex_ssf2cpu(step, omega);
-            self.apply_rotating_step_z_complex_ssf2cpu(step, omega);
-        }
-    }
-
-    fn apply_rotating_step_x_complex_ssf2cpu(
-        &mut self,
-        step: f64,
-        (_, omega_y, omega_z): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.x.fft, 0);
-        ndfft_inplace_par(psi2, &grid.x.fft, 0);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let px = grid.x.mom[i];
-                let rotation =
-                    (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
-                let a1 = 0.5 * mass_inv1 * px * px + rotation;
-                let a2 = 0.5 * mass_inv2 * px * px + rotation;
-                *psi1_ijk *= Complex::from_polar(1.0, -step * a1);
-                *psi2_ijk *= Complex::from_polar(1.0, -step * a2);
-            });
-
-        ndifft_inplace_par(psi2, &grid.x.fft, 0);
-        ndifft_inplace_par(psi1, &grid.x.fft, 0);
-    }
-
-    fn apply_rotating_step_y_complex_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, _, omega_z): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.y.fft, 1);
-        ndfft_inplace_par(psi2, &grid.y.fft, 1);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let py = grid.y.mom[j];
-                let rotation =
-                    (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
-                let b1 = 0.5 * mass_inv1 * py * py + rotation;
-                let b2 = 0.5 * mass_inv2 * py * py + rotation;
-                *psi1_ijk *= Complex::from_polar(1.0, -step * b1);
-                *psi2_ijk *= Complex::from_polar(1.0, -step * b2);
-            });
-
-        ndifft_inplace_par(psi2, &grid.y.fft, 1);
-        ndifft_inplace_par(psi1, &grid.y.fft, 1);
-    }
-
-    fn apply_rotating_step_z_complex_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, omega_y, _): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.z.fft, 2);
-        ndfft_inplace_par(psi2, &grid.z.fft, 2);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let pz = grid.z.mom[k];
-                let rotation =
-                    (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
-                let c1 = 0.5 * mass_inv1 * pz * pz + rotation;
-                let c2 = 0.5 * mass_inv2 * pz * pz + rotation;
-                *psi1_ijk *= Complex::from_polar(1.0, -step * c1);
-                *psi2_ijk *= Complex::from_polar(1.0, -step * c2);
-            });
-
-        ndifft_inplace_par(psi2, &grid.z.fft, 2);
-        ndifft_inplace_par(psi1, &grid.z.fft, 2);
-    }
-
     pub(crate) fn evolve_ssf2cpu(
         &mut self,
         dt: f64,
@@ -197,7 +85,7 @@ impl Condensate<System3D2C> {
             self.gpu.state.dirty_cpu();
         }
 
-        let op = if self.frame.is_none() {
+        let op_kinetic = if self.frame.is_none() {
             let mut op1_x = Array1::zeros(self.grid.x.mom.len());
             let mut op1_y = Array1::zeros(self.grid.y.mom.len());
             let mut op1_z = Array1::zeros(self.grid.z.mom.len());
@@ -214,8 +102,17 @@ impl Condensate<System3D2C> {
             None
         };
 
-        let num_iter = num_iter
-            .saturating_add(usize::from(op.is_none() && (num_iter & 1) != 0));
+        let mut op_rotating = op_kinetic.is_none().then(|| {
+            (
+                RotatingOperator3D::new(&self.grid),
+                RotatingOperator3D::new(&self.grid),
+            )
+        });
+        let mut op_omega = None;
+
+        let num_iter = num_iter.saturating_add(usize::from(
+            op_kinetic.is_none() && (num_iter & 1) != 0,
+        ));
 
         if let Some(monitor) = self.evolve_monitor.as_mut() {
             monitor.start_run()?;
@@ -233,15 +130,33 @@ impl Condensate<System3D2C> {
 
             self.apply_position_step_complex_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) = &op {
+            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) =
+                &op_kinetic
+            {
                 self.apply_momentum_step_complex_ssf2cpu(
                     op1_x, op1_y, op1_z, op2_x, op2_y, op2_z,
                 );
-            } else if let Some(frame) = &self.frame {
+            } else if let (Some(frame), Some((op1, op2))) =
+                (&self.frame, &mut op_rotating)
+            {
                 let omega = (frame.omega)(midpoint);
-                self.apply_rotating_step_complex_ssf2cpu(
-                    dt,
-                    omega,
+                if op_omega != Some(omega) {
+                    self.build_rotating_operator_complex_cpu(
+                        op1, op2, dt, omega, op_omega,
+                    );
+                    op_omega = Some(omega);
+                }
+
+                apply_rotating_step_3d(
+                    &mut self.comps.c1.psi,
+                    &self.grid,
+                    op1,
+                    cycle_complete,
+                );
+                apply_rotating_step_3d(
+                    &mut self.comps.c2.psi,
+                    &self.grid,
+                    op2,
                     cycle_complete,
                 );
             }

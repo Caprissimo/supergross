@@ -78,3 +78,38 @@ extern "C" __global__ void add_rotating_operator_z(
     psi[idx].x *= size_z_inv;
     psi[idx].y *= size_z_inv;
 }
+
+__device__ unsigned int outer_plane_index(
+    unsigned int idx,
+    unsigned int middle_pow,
+    unsigned int inner_pow
+) {
+    unsigned int outer = idx >> (middle_pow + inner_pow);
+    unsigned int inner = idx & ((1u << inner_pow) - 1u);
+    return (outer << inner_pow) | inner;
+}
+
+__device__ uint2 rotating_indices_x(
+    unsigned int idx, unsigned int size_y_pow, unsigned int size_z_pow
+) {
+    unsigned int xy = idx >> size_z_pow;
+    unsigned int xz = outer_plane_index(idx, size_y_pow, size_z_pow);
+    return make_uint2(xy, xz);
+}
+
+__device__ uint2 rotating_indices_y(
+    unsigned int idx, unsigned int size_y_pow, unsigned int size_z_pow
+) {
+    // In (x,py,z)-space the storage is xzy
+    unsigned int xy = outer_plane_index(idx, size_z_pow, size_y_pow);
+    unsigned int zy = idx & ((1u << (size_y_pow + size_z_pow)) - 1u);
+    return make_uint2(xy, zy);
+}
+
+__device__ uint2 rotating_indices_z(
+    unsigned int idx, unsigned int size_y_pow, unsigned int size_z_pow
+) {
+    unsigned int xz = outer_plane_index(idx, size_y_pow, size_z_pow);
+    unsigned int yz = idx & ((1u << (size_y_pow + size_z_pow)) - 1u);
+    return make_uint2(xz, yz);
+}

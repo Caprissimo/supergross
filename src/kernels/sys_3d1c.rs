@@ -30,11 +30,7 @@ const SPLIT_STEP_FOURIER_2_COMPLEX_SOURCE: &str = include_str!(concat!(
 ));
 const ROTATING_STEP_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/ground_state/sys_3d1c.cu"
-));
-const ROTATING_STEP_COMPLEX_SOURCE: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/kernels/frame/evolve/sys_3d1c.cu"
+    "/kernels/frame/sys_3d1c.cu"
 ));
 const DIPOLAR_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -59,7 +55,6 @@ pub struct Kernels3D1C {
     pub(crate) angular_momentum_axes: CudaFunction,
     pub(crate) transpose_yz: CudaFunction,
     pub(crate) rotation: Option<RotationKernels3D>,
-    pub(crate) rotation_complex: Option<RotationKernels3D>,
     pub(crate) dipolar: Option<DipolarKernels3D1C>,
 }
 
@@ -87,7 +82,6 @@ impl Kernels3D1C {
                 .load_function("angular_momentum_axes")?,
             transpose_yz: momentum_module.load_function("transpose_yz")?,
             rotation: None,
-            rotation_complex: None,
             dipolar: None,
         })
     }
@@ -189,18 +183,6 @@ impl Condensate<System3D1C> {
                 &self.gpu.state.context,
                 ROTATING_STEP_SOURCE,
             )?);
-        }
-
-        Ok(())
-    }
-
-    pub(crate) fn ensure_rotation_complex_kernels(&mut self) -> Result<()> {
-        if self.gpu.kernels.rotation_complex.is_none() {
-            self.gpu.kernels.rotation_complex =
-                Some(RotationKernels3D::compile(
-                    &self.gpu.state.context,
-                    ROTATING_STEP_COMPLEX_SOURCE,
-                )?);
         }
 
         Ok(())

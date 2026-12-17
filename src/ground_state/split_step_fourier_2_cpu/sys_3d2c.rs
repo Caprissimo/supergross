@@ -10,7 +10,9 @@ use crate::ground_state::{
     residual_satisfied,
 };
 use crate::numerics::MIN_PAR_LEN;
-use crate::operators::cpu::apply_position_step_2c;
+use crate::operators::cpu::{
+    RotatingOperator3D, apply_position_step_2c, apply_rotating_step_3d,
+};
 use crate::system::System3D2C;
 
 impl Condensate<System3D2C> {
@@ -94,119 +96,6 @@ impl Condensate<System3D2C> {
         ndifft_inplace_par(psi1, fft_z, 2);
     }
 
-    fn apply_rotating_step_ssf2cpu(
-        &mut self,
-        step: f64,
-        omega: (f64, f64, f64),
-        reverse: bool,
-    ) {
-        if reverse {
-            self.apply_rotating_step_z_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-        } else {
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-            self.apply_rotating_step_z_ssf2cpu(step, omega);
-        }
-    }
-
-    fn apply_rotating_step_x_ssf2cpu(
-        &mut self,
-        step: f64,
-        (_, omega_y, omega_z): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.x.fft, 0);
-        ndfft_inplace_par(psi2, &grid.x.fft, 0);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let px = grid.x.mom[i];
-                let rotation =
-                    (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
-                let a1 = 0.5 * mass_inv1 * px * px + rotation;
-                let a2 = 0.5 * mass_inv2 * px * px + rotation;
-                *psi1_ijk *= (-step * a1).exp();
-                *psi2_ijk *= (-step * a2).exp();
-            });
-
-        ndifft_inplace_par(psi2, &grid.x.fft, 0);
-        ndifft_inplace_par(psi1, &grid.x.fft, 0);
-    }
-
-    fn apply_rotating_step_y_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, _, omega_z): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.y.fft, 1);
-        ndfft_inplace_par(psi2, &grid.y.fft, 1);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let py = grid.y.mom[j];
-                let rotation =
-                    (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
-                let b1 = 0.5 * mass_inv1 * py * py + rotation;
-                let b2 = 0.5 * mass_inv2 * py * py + rotation;
-                *psi1_ijk *= (-step * b1).exp();
-                *psi2_ijk *= (-step * b2).exp();
-            });
-
-        ndifft_inplace_par(psi2, &grid.y.fft, 1);
-        ndifft_inplace_par(psi1, &grid.y.fft, 1);
-    }
-
-    fn apply_rotating_step_z_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, omega_y, _): (f64, f64, f64),
-    ) {
-        let psi1 = &mut self.comps.c1.psi;
-        let psi2 = &mut self.comps.c2.psi;
-        let grid = &self.grid;
-        let mass_inv1 = self.comps.c1.mass_inv;
-        let mass_inv2 = self.comps.c2.mass_inv;
-
-        ndfft_inplace_par(psi1, &grid.z.fft, 2);
-        ndfft_inplace_par(psi2, &grid.z.fft, 2);
-
-        Zip::indexed(psi1.view_mut())
-            .and(psi2.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi1_ijk, psi2_ijk)| {
-                let pz = grid.z.mom[k];
-                let rotation =
-                    (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
-                let c1 = 0.5 * mass_inv1 * pz * pz + rotation;
-                let c2 = 0.5 * mass_inv2 * pz * pz + rotation;
-                *psi1_ijk *= (-step * c1).exp();
-                *psi2_ijk *= (-step * c2).exp();
-            });
-
-        ndifft_inplace_par(psi2, &grid.z.fft, 2);
-        ndifft_inplace_par(psi1, &grid.z.fft, 2);
-    }
-
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -221,7 +110,7 @@ impl Condensate<System3D2C> {
 
         self.normalize_cpu()?;
 
-        let mut op =
+        let mut op_kinetic =
             if self.frame.is_none() && self.ground_state_constraint.is_none() {
                 let mut op1_x = Array1::zeros(self.grid.x.mom.len());
                 let mut op1_y = Array1::zeros(self.grid.y.mom.len());
@@ -239,8 +128,17 @@ impl Condensate<System3D2C> {
                 None
             };
 
-        let max_iter = max_iter
-            .saturating_add(usize::from(op.is_none() && (max_iter & 1) != 0));
+        let mut op_rotating = op_kinetic.is_none().then(|| {
+            (
+                RotatingOperator3D::new(&self.grid),
+                RotatingOperator3D::new(&self.grid),
+            )
+        });
+        let mut op_omega = None;
+
+        let max_iter = max_iter.saturating_add(usize::from(
+            op_kinetic.is_none() && (max_iter & 1) != 0,
+        ));
 
         let mut omega = (0.0, 0.0, 0.0);
         let mut angular_momentum = (0.0, 0.0, 0.0);
@@ -274,18 +172,38 @@ impl Condensate<System3D2C> {
 
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) = &op {
+            if let Some((op1_x, op1_y, op1_z, op2_x, op2_y, op2_z)) =
+                &op_kinetic
+            {
                 self.apply_momentum_step_ssf2cpu(
                     op1_x, op1_y, op1_z, op2_x, op2_y, op2_z,
                 );
-            } else {
+            } else if let Some((op1, op2)) = &mut op_rotating {
                 if let Some(frame) = &self.frame {
                     omega = (frame.omega)(midpoint);
                 } else if !cycle_complete {
                     omega = self.update_vector_multiplier(angular_momentum);
                 }
 
-                self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
+                if op_omega != Some(omega) {
+                    self.build_rotating_operator_cpu(
+                        op1, op2, dt, omega, op_omega,
+                    );
+                    op_omega = Some(omega);
+                }
+
+                apply_rotating_step_3d(
+                    &mut self.comps.c1.psi,
+                    &self.grid,
+                    op1,
+                    cycle_complete,
+                );
+                apply_rotating_step_3d(
+                    &mut self.comps.c2.psi,
+                    &self.grid,
+                    op2,
+                    cycle_complete,
+                );
             }
 
             self.apply_position_step_ssf2cpu();
@@ -309,7 +227,7 @@ impl Condensate<System3D2C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: op.is_some() || cycle_complete,
+                cycle_complete: op_kinetic.is_some() || cycle_complete,
                 residual: {
                     let omega = self
                         .frame
@@ -325,12 +243,14 @@ impl Condensate<System3D2C> {
                 rebuild: if let Some((
                     op1_x, op1_y, op1_z,
                     op2_x, op2_y, op2_z
-                )) = &mut op {
+                )) = &mut op_kinetic {
                     self.build_kinetic_operator_cpu(
                         (op1_x, op1_y, op1_z),
                         (op2_x, op2_y, op2_z),
                         dt,
                     );
+                } else {
+                    op_omega = None;
                 }
             );
 

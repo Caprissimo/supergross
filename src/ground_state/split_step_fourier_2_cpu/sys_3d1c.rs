@@ -9,7 +9,9 @@ use crate::ground_state::{
     residual_satisfied,
 };
 use crate::numerics::MIN_PAR_LEN;
-use crate::operators::cpu::apply_position_step_1c;
+use crate::operators::cpu::{
+    RotatingOperator3D, apply_position_step_1c, apply_rotating_step_3d,
+};
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -81,95 +83,6 @@ impl Condensate<System3D1C> {
         ndifft_inplace_par(psi, fft_z, 2);
     }
 
-    fn apply_rotating_step_ssf2cpu(
-        &mut self,
-        step: f64,
-        omega: (f64, f64, f64),
-        reverse: bool,
-    ) {
-        if reverse {
-            self.apply_rotating_step_z_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-        } else {
-            self.apply_rotating_step_x_ssf2cpu(step, omega);
-            self.apply_rotating_step_y_ssf2cpu(step, omega);
-            self.apply_rotating_step_z_ssf2cpu(step, omega);
-        }
-    }
-
-    fn apply_rotating_step_x_ssf2cpu(
-        &mut self,
-        step: f64,
-        (_, omega_y, omega_z): (f64, f64, f64),
-    ) {
-        let psi = &mut self.comps.c1.psi;
-        let grid = &self.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-
-        ndfft_inplace_par(psi, &grid.x.fft, 0);
-
-        Zip::indexed(psi.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi_ijk)| {
-                let px = grid.x.mom[i];
-                let a = 0.5 * mass_inv * px * px
-                    + (omega_z * grid.y.pos[j] - omega_y * grid.z.pos[k]) * px;
-                *psi_ijk *= (-step * a).exp();
-            });
-
-        ndifft_inplace_par(psi, &grid.x.fft, 0);
-    }
-
-    fn apply_rotating_step_y_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, _, omega_z): (f64, f64, f64),
-    ) {
-        let psi = &mut self.comps.c1.psi;
-        let grid = &self.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-
-        ndfft_inplace_par(psi, &grid.y.fft, 1);
-
-        Zip::indexed(psi.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi_ijk)| {
-                let py = grid.y.mom[j];
-                let b = 0.5 * mass_inv * py * py
-                    + (omega_x * grid.z.pos[k] - omega_z * grid.x.pos[i]) * py;
-                *psi_ijk *= (-step * b).exp();
-            });
-
-        ndifft_inplace_par(psi, &grid.y.fft, 1);
-    }
-
-    fn apply_rotating_step_z_ssf2cpu(
-        &mut self,
-        step: f64,
-        (omega_x, omega_y, _): (f64, f64, f64),
-    ) {
-        let psi = &mut self.comps.c1.psi;
-        let grid = &self.grid;
-        let mass_inv = self.comps.c1.mass_inv;
-
-        ndfft_inplace_par(psi, &grid.z.fft, 2);
-
-        Zip::indexed(psi.view_mut())
-            .into_par_iter()
-            .with_min_len(MIN_PAR_LEN)
-            .for_each(|((i, j, k), psi_ijk)| {
-                let pz = grid.z.mom[k];
-                let c = 0.5 * mass_inv * pz * pz
-                    + (omega_y * grid.x.pos[i] - omega_x * grid.y.pos[j]) * pz;
-                *psi_ijk *= (-step * c).exp();
-            });
-
-        ndifft_inplace_par(psi, &grid.z.fft, 2);
-    }
-
     pub(crate) fn ground_state_ssf2cpu(
         &mut self,
         mut dt: f64,
@@ -184,7 +97,7 @@ impl Condensate<System3D1C> {
 
         self.normalize_cpu()?;
 
-        let mut op =
+        let mut op_kinetic =
             if self.frame.is_none() && self.ground_state_constraint.is_none() {
                 let mut op_x = Array1::zeros(self.grid.x.mom.len());
                 let mut op_y = Array1::zeros(self.grid.y.mom.len());
@@ -198,8 +111,14 @@ impl Condensate<System3D1C> {
                 None
             };
 
-        let max_iter = max_iter
-            .saturating_add(usize::from(op.is_none() && (max_iter & 1) != 0));
+        let mut op_rotating = op_kinetic
+            .is_none()
+            .then(|| RotatingOperator3D::new(&self.grid));
+        let mut op_omega = None;
+
+        let max_iter = max_iter.saturating_add(usize::from(
+            op_kinetic.is_none() && (max_iter & 1) != 0,
+        ));
 
         let mut omega = (0.0, 0.0, 0.0);
         let mut angular_momentum = (0.0, 0.0, 0.0);
@@ -236,16 +155,26 @@ impl Condensate<System3D1C> {
             self.update_dipolar_potential_cpu(midpoint)?;
             self.build_and_apply_position_step_ssf2cpu(0.5 * dt, midpoint);
 
-            if let Some((op_x, op_y, op_z)) = &op {
+            if let Some((op_x, op_y, op_z)) = &op_kinetic {
                 self.apply_momentum_step_ssf2cpu(op_x, op_y, op_z);
-            } else {
+            } else if let Some(op) = &mut op_rotating {
                 if let Some(frame) = &self.frame {
                     omega = (frame.omega)(midpoint);
                 } else if !cycle_complete {
                     omega = self.update_vector_multiplier(angular_momentum);
                 }
 
-                self.apply_rotating_step_ssf2cpu(dt, omega, cycle_complete);
+                if op_omega != Some(omega) {
+                    self.build_rotating_operator_cpu(op, dt, omega, op_omega);
+                    op_omega = Some(omega);
+                }
+
+                apply_rotating_step_3d(
+                    &mut self.comps.c1.psi,
+                    &self.grid,
+                    op,
+                    cycle_complete,
+                );
             }
 
             self.apply_position_step_ssf2cpu();
@@ -270,7 +199,7 @@ impl Condensate<System3D1C> {
 
             let residual_satisfied = residual_satisfied!(
                 residual_controller, dt, iter == max_iter,
-                cycle_complete: op.is_some() || cycle_complete,
+                cycle_complete: op_kinetic.is_some() || cycle_complete,
                 residual: {
                     let omega = self
                         .frame
@@ -279,13 +208,10 @@ impl Condensate<System3D1C> {
                         .or_else(|| self.ground_state_effective_omega());
                     self.residual_cpu(self.imaginary_time, omega)?
                 },
-                rebuild: if let Some((op_x, op_y, op_z)) =
-                    &mut op
-                {
-                    self.build_kinetic_operator_cpu(
-                        (op_x, op_y, op_z),
-                        dt,
-                    );
+                rebuild: if let Some((op_x, op_y, op_z)) = &mut op_kinetic {
+                    self.build_kinetic_operator_cpu((op_x, op_y, op_z), dt);
+                } else {
+                    op_omega = None;
                 }
             );
 

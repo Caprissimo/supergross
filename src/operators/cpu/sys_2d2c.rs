@@ -64,7 +64,7 @@ impl Condensate<System2D2C> {
         omega: f64,
     ) {
         build_rotating_operator_2d(
-            &self.grid,
+            (&self.grid.x, &self.grid.y),
             op1,
             step,
             self.comps.c1.mass_inv,
@@ -72,7 +72,7 @@ impl Condensate<System2D2C> {
         );
 
         build_rotating_operator_2d(
-            &self.grid,
+            (&self.grid.x, &self.grid.y),
             op2,
             step,
             self.comps.c2.mass_inv,
@@ -88,7 +88,7 @@ impl Condensate<System2D2C> {
         omega: f64,
     ) {
         build_rotating_operator_complex_2d(
-            &self.grid,
+            (&self.grid.x, &self.grid.y),
             op1,
             step,
             self.comps.c1.mass_inv,
@@ -96,7 +96,7 @@ impl Condensate<System2D2C> {
         );
 
         build_rotating_operator_complex_2d(
-            &self.grid,
+            (&self.grid.x, &self.grid.y),
             op2,
             step,
             self.comps.c2.mass_inv,

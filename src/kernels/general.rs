@@ -8,6 +8,10 @@ use crate::error::Result;
 
 pub(super) const GENERAL_SOURCE: &str =
     include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/kernels/general.cu"));
+pub(super) const PLANE_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/kernels/frame/plane.cu"
+));
 pub(super) const OPERATOR_1D_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/kernels/operators/one_dimension.cu"

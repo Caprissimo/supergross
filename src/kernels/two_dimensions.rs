@@ -3,6 +3,7 @@ use std::sync::Arc;
 use cudarc::driver::{CudaContext, CudaFunction};
 
 use super::compile;
+use super::general::PLANE_SOURCE;
 use crate::error::Result;
 
 const ROTATION_SOURCE: &str = include_str!(concat!(
@@ -28,8 +29,10 @@ impl RotationKernels2D {
         context: &Arc<CudaContext>,
         step_source: &str,
     ) -> Result<Self> {
-        let module =
-            compile(format!("{ROTATION_SOURCE}\n{step_source}"), context)?;
+        let module = compile(
+            format!("{ROTATION_SOURCE}\n{PLANE_SOURCE}\n{step_source}"),
+            context,
+        )?;
 
         Ok(Self {
             build_rotating_operator: module

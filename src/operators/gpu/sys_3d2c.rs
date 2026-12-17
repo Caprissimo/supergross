@@ -1,7 +1,11 @@
+use super::rotation::build_rotating_operator_3d;
 use super::three_dimensions::{
     apply_kinetic_operator, apply_rotating_operator,
 };
-use super::{build_kinetic_operator_3d, build_kinetic_operator_complex_3d};
+use super::{
+    RotatingOperator3D, build_kinetic_operator_3d,
+    build_kinetic_operator_complex_3d,
+};
 
 use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaSlice, PushKernelArg};
@@ -95,6 +99,76 @@ impl Condensate<System3D2C> {
             self.grid.grid_size_inv,
             &self.gpu.state.stream,
             &self.gpu.kernels.general.build_kinetic_operator_complex,
+        )
+    }
+
+    pub(crate) fn build_rotating_operator_gpu(
+        &self,
+        op1: &mut RotatingOperator3D<f64>,
+        op2: &mut RotatingOperator3D<f64>,
+        step: f64,
+        omega: (f64, f64, f64),
+        op_omega: Option<(f64, f64, f64)>,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        build_rotating_operator_3d(
+            &self.grid,
+            &self.gpu.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            op_omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator,
+        )?;
+
+        build_rotating_operator_3d(
+            &self.grid,
+            &self.gpu.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            op_omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator,
+        )
+    }
+
+    pub(crate) fn build_rotating_operator_complex_gpu(
+        &self,
+        op1: &mut RotatingOperator3D<double2>,
+        op2: &mut RotatingOperator3D<double2>,
+        step: f64,
+        omega: (f64, f64, f64),
+        op_omega: Option<(f64, f64, f64)>,
+    ) -> Result<()> {
+        let kernels = self.gpu.kernels.rotation.as_ref().unwrap();
+
+        build_rotating_operator_3d(
+            &self.grid,
+            &self.gpu.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            op_omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator_complex,
+        )?;
+
+        build_rotating_operator_3d(
+            &self.grid,
+            &self.gpu.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            op_omega,
+            &self.gpu.state,
+            &kernels.build_rotating_operator_complex,
         )
     }
 

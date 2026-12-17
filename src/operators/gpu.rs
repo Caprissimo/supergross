@@ -14,4 +14,6 @@ pub(crate) use kinetic::{
     build_kinetic_operator_3d, build_kinetic_operator_complex_1d,
     build_kinetic_operator_complex_2d, build_kinetic_operator_complex_3d,
 };
-pub(crate) use rotation::apply_rotating_step_2d;
+pub(crate) use rotation::{
+    RotatingOperator3D, apply_rotating_step_2d, apply_rotating_step_3d,
+};

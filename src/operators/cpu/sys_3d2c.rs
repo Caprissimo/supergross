@@ -1,7 +1,14 @@
+use super::rotation::{
+    build_rotating_operator_2d, build_rotating_operator_3d,
+    build_rotating_operator_complex_2d,
+};
 use super::three_dimensions::{
     apply_kinetic_operator, apply_rotating_operator,
 };
-use super::{build_kinetic_operator_3d, build_kinetic_operator_complex_3d};
+use super::{
+    RotatingOperator3D, build_kinetic_operator_3d,
+    build_kinetic_operator_complex_3d,
+};
 use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
@@ -60,6 +67,64 @@ impl Condensate<System3D2C> {
             op2,
             step,
             self.comps.c2.mass_inv,
+        );
+    }
+
+    pub(crate) fn build_rotating_operator_cpu(
+        &self,
+        op1: &mut RotatingOperator3D<f64>,
+        op2: &mut RotatingOperator3D<f64>,
+        step: f64,
+        omega: (f64, f64, f64),
+        op_omega: Option<(f64, f64, f64)>,
+    ) {
+        build_rotating_operator_3d(
+            &self.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            op_omega,
+            build_rotating_operator_2d,
+        );
+
+        build_rotating_operator_3d(
+            &self.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            op_omega,
+            build_rotating_operator_2d,
+        );
+    }
+
+    pub(crate) fn build_rotating_operator_complex_cpu(
+        &self,
+        op1: &mut RotatingOperator3D<Complex<f64>>,
+        op2: &mut RotatingOperator3D<Complex<f64>>,
+        step: f64,
+        omega: (f64, f64, f64),
+        op_omega: Option<(f64, f64, f64)>,
+    ) {
+        build_rotating_operator_3d(
+            &self.grid,
+            op1,
+            step,
+            self.comps.c1.mass_inv,
+            omega,
+            op_omega,
+            build_rotating_operator_complex_2d,
+        );
+
+        build_rotating_operator_3d(
+            &self.grid,
+            op2,
+            step,
+            self.comps.c2.mass_inv,
+            omega,
+            op_omega,
+            build_rotating_operator_complex_2d,
         );
     }
 

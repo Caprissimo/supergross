@@ -1,4 +1,4 @@
-mod axis;
+pub(super) mod axis;
 mod grid_1d;
 mod grid_2d;
 mod grid_3d;
