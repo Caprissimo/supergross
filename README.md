@@ -10,14 +10,19 @@ dimensions.
   <img src="docs/figures/lattice.png" width="180" height="180" alt="Vortex lattice">
   <img src="docs/figures/droplet.png" width="180" height="180" alt="Vortex droplet">
   <img src="docs/figures/ring.png" width="180" height="180" alt="Supersolid ring">
-  <img src="docs/figures/sheets.png" width="180" height="180" alt="Vortex sheets">
 </p>
 
 <p align="center">
+  <img src="docs/figures/sheets.png" width="180" height="180" alt="Vortex sheets">
   <img src="docs/figures/stacks.png" width="180" height="180" alt="Antidipolar disk stack">
   <img src="docs/figures/spiral.png" width="180" height="180" alt="Spiral interference fringes">
+</p>
+
+<p align="center">
   <img src="docs/figures/mushroom.png" width="180" height="180" alt="Rayleigh-Taylor mushroom">
   <img src="docs/figures/star.png" width="180" height="180" alt="Fivefold surface mode">
+  <img src="docs/figures/melting.png" width="180" height="180" alt="Lattice
+melting">
 </p>
 
 <p align="center">
