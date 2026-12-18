@@ -21,8 +21,7 @@ dimensions.
 <p align="center">
   <img src="docs/figures/mushroom.png" width="180" height="180" alt="Rayleigh-Taylor mushroom">
   <img src="docs/figures/star.png" width="180" height="180" alt="Fivefold surface mode">
-  <img src="docs/figures/melting.png" width="180" height="180" alt="Lattice
-melting">
+  <img src="docs/figures/melting.png" width="180" height="180" alt="Lattice melting">
 </p>
 
 <p align="center">
