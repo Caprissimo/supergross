@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use SuperGross in your research, you can cite it as below."
 type: software
 title: SuperGross
-version: 1.0.0
+version: 1.0.1
 authors:
   - name: Caprissimo
 license: GPL-3.0-or-later
