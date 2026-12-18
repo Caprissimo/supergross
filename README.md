@@ -75,6 +75,14 @@ This example runs a fixed number of imaginary-time steps and does not check for
 convergence. See the [documentation](https://docs.rs/supergross) for more
 information.
 
+## CUDA requirements
+
+CPU-only builds have no CUDA dependencies. To use the optional `cuda` feature,
+make sure that you have a CUDA-capable GPU with a compatible CUDA toolkit
+version installed (specifically, ensure NVRTC and cuFFT are available). The
+version of [cudarc](https://crates.io/crates/cudarc) used when building
+determines which CUDA toolkit versions are compatible.
+
 ## Methods
 
 CPU methods are available by default, and the optional `cuda` feature enables
