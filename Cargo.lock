@@ -502,7 +502,7 @@ checksum = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82"
 
 [[package]]
 name = "supergross"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "approx",
  "cudarc",
@@ -517,7 +517,7 @@ dependencies = [
 
 [[package]]
 name = "supergross-macros"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -1,7 +1,7 @@
 [package]
 name = "supergross"
 description = "Fast and general numerical solvers for studying cold-atom systems"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-or-later"
@@ -23,7 +23,7 @@ cuda = ["dep:cudarc"]
 plot = ["dep:plotters"]
 
 [dependencies]
-supergross-macros = { path = "supergross-macros", version = "=0.1.0" }
+supergross-macros = { path = "supergross-macros", version = "=1.0.0" }
 ndarray = { version = "0.17", features = ["rayon"] }
 ndrustfft = "0.6"
 num-complex = "0.4"
