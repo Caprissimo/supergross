@@ -78,19 +78,19 @@ fn normalize_component_invalid_target() {
 
 #[test]
 fn fft_1d_basic() {
-    let points = 32;
-    let grid = Grid1D::new(points, 1.0);
-    let input = Array1::from_shape_fn(points, |i| {
-        Complex::from_polar(1.0, TAU * i as f64 / points as f64)
+    let nx = 32;
+    let grid = Grid1D::new(nx, 1.0);
+    let input = Array1::from_shape_fn(nx, |i| {
+        Complex::from_polar(1.0, TAU * i as f64 / nx as f64)
     });
     let mut inplace = input.clone();
-    let mut output = Array1::zeros(points);
+    let mut output = Array1::zeros(nx);
 
     fft_into_cpu(&input, &mut output, &grid.x);
     assert_eq!(input, inplace);
     fft_inplace_cpu(&mut inplace, &grid.x);
     for (i, &value) in output.iter().enumerate() {
-        let expected = if i == 1 { points as f64 } else { 0.0 };
+        let expected = if i == 1 { nx as f64 } else { 0.0 };
         assert!((value - expected).norm() < 1e-12);
         assert!((inplace[i] - value).norm() < 1e-12);
     }

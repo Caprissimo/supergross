@@ -1,5 +1,7 @@
 mod fft;
 mod normalization;
+#[cfg(test)]
+mod tests;
 mod transpose;
 
 pub(crate) use fft::{
