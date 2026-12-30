@@ -1,4 +1,4 @@
-use cudarc::cufft::{FftDirection, sys::double2};
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaFunction, CudaSlice, PushKernelArg};
 
 use crate::condensate::gpu::StateGpu;
@@ -6,8 +6,8 @@ use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::RotationKernels3D;
 use crate::numerics::{
-    fft_y_forward_into, fft_y_inverse_transposed_into, fft_z2z_in_place,
-    fft_z2z_into,
+    fft_3dy_into_gpu, fft_inplace_gpu, fft_into_gpu, ifft_3dy_into_gpu,
+    ifft_inplace_gpu,
 };
 
 pub(super) fn apply_kinetic_operator(
@@ -19,13 +19,7 @@ pub(super) fn apply_kinetic_operator(
     kernel: &CudaFunction,
     mass_inv: f64,
 ) -> Result<()> {
-    fft_z2z_into(
-        psi,
-        workspace,
-        &state.stream,
-        &grid_gpu.fft,
-        FftDirection::Forward,
-    )?;
+    fft_into_gpu(psi, workspace, &state.stream, &grid_gpu.fft)?;
 
     unsafe {
         state
@@ -42,12 +36,7 @@ pub(super) fn apply_kinetic_operator(
             .launch(state.launch_config)?;
     }
 
-    fft_z2z_in_place(
-        workspace,
-        &state.stream,
-        &grid_gpu.fft,
-        FftDirection::Inverse,
-    )?;
+    ifft_inplace_gpu(workspace, &state.stream, &grid_gpu.fft)?;
 
     Ok(())
 }
@@ -64,13 +53,7 @@ pub(super) fn apply_rotating_operator(
     mass_inv: f64,
     (omega_x, omega_y, omega_z): (f64, f64, f64),
 ) -> Result<()> {
-    fft_z2z_into(
-        psi,
-        workspace,
-        &state.stream,
-        &grid_gpu.fft_x,
-        FftDirection::Forward,
-    )?;
+    fft_into_gpu(psi, workspace, &state.stream, &grid_gpu.fft_x)?;
 
     unsafe {
         state
@@ -89,20 +72,15 @@ pub(super) fn apply_rotating_operator(
             .launch(state.launch_config)?;
     }
 
-    fft_z2z_in_place(
-        workspace,
-        &state.stream,
-        &grid_gpu.fft_x,
-        FftDirection::Inverse,
-    )?;
-    fft_y_forward_into(
+    ifft_inplace_gpu(workspace, &state.stream, &grid_gpu.fft_x)?;
+    fft_3dy_into_gpu(
         workspace,
         workspace_2,
         &state.stream,
         grid_gpu,
         transpose_yz,
     )?;
-    fft_y_forward_into(psi, workspace, &state.stream, grid_gpu, transpose_yz)?;
+    fft_3dy_into_gpu(psi, workspace, &state.stream, grid_gpu, transpose_yz)?;
 
     unsafe {
         state
@@ -122,32 +100,16 @@ pub(super) fn apply_rotating_operator(
             .launch(state.launch_config)?;
     }
 
-    fft_y_inverse_transposed_into(
-        workspace,
-        psi,
-        &state.stream,
-        grid_gpu,
-        transpose_yz,
-    )?;
-    fft_y_inverse_transposed_into(
+    ifft_3dy_into_gpu(workspace, psi, &state.stream, grid_gpu, transpose_yz)?;
+    ifft_3dy_into_gpu(
         workspace_2,
         workspace,
         &state.stream,
         grid_gpu,
         transpose_yz,
     )?;
-    fft_z2z_in_place(
-        workspace,
-        &state.stream,
-        &grid_gpu.fft_z,
-        FftDirection::Forward,
-    )?;
-    fft_z2z_in_place(
-        psi,
-        &state.stream,
-        &grid_gpu.fft_z,
-        FftDirection::Forward,
-    )?;
+    fft_inplace_gpu(workspace, &state.stream, &grid_gpu.fft_z)?;
+    fft_inplace_gpu(psi, &state.stream, &grid_gpu.fft_z)?;
 
     unsafe {
         state
@@ -167,18 +129,8 @@ pub(super) fn apply_rotating_operator(
             .launch(state.launch_config)?;
     }
 
-    fft_z2z_in_place(
-        workspace,
-        &state.stream,
-        &grid_gpu.fft_z,
-        FftDirection::Inverse,
-    )?;
-    fft_z2z_in_place(
-        psi,
-        &state.stream,
-        &grid_gpu.fft_z,
-        FftDirection::Inverse,
-    )?;
+    ifft_inplace_gpu(workspace, &state.stream, &grid_gpu.fft_z)?;
+    ifft_inplace_gpu(psi, &state.stream, &grid_gpu.fft_z)?;
 
     Ok(())
 }

@@ -1,10 +1,9 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
-use ndrustfft::ndfft_par;
 use num_complex::Complex;
 
 use crate::grid::Grid1D;
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_into_cpu};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct PositionMoments {
@@ -66,7 +65,7 @@ pub(super) fn momentum_quantities(
     workspace: &mut Array1<Complex<f64>>,
     grid: &Grid1D,
 ) -> MomentumQuantities {
-    ndfft_par(psi, workspace, &grid.x.fft, 0);
+    fft_into_cpu(psi, workspace, &grid.x);
 
     let mut quantities = Zip::from(&*workspace)
         .and(&grid.x.mom)

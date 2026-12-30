@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use cudarc::cufft::{FftDirection, sys::double2};
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{
     CudaFunction, CudaSlice, CudaStream, DeviceRepr, PushKernelArg,
     ValidAsZeroBits,
@@ -10,7 +10,7 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{AxisGpu, Grid2D, Grid2DGpu, Grid3D, Grid3DGpu};
 use crate::numerics::{
-    fft_y_forward_into, fft_y_inverse_transposed_into, fft_z2z_in_place,
+    fft_3dy_into_gpu, fft_inplace_gpu, ifft_3dy_into_gpu, ifft_inplace_gpu,
 };
 
 pub(crate) struct RotatingOperator3D<T> {
@@ -164,12 +164,7 @@ pub(crate) fn apply_rotating_step_2d<T: DeviceRepr, const N: usize>(
 
     for (fft, ops) in axes {
         for component in &mut psi {
-            fft_z2z_in_place(
-                *component,
-                &state.stream,
-                fft,
-                FftDirection::Forward,
-            )?;
+            fft_inplace_gpu(*component, &state.stream, fft)?;
         }
 
         let mut launch = state.stream.launch_builder(kernel);
@@ -184,12 +179,7 @@ pub(crate) fn apply_rotating_step_2d<T: DeviceRepr, const N: usize>(
         }
 
         for component in psi.iter_mut().rev() {
-            fft_z2z_in_place(
-                *component,
-                &state.stream,
-                fft,
-                FftDirection::Inverse,
-            )?;
+            ifft_inplace_gpu(*component, &state.stream, fft)?;
         }
     }
 
@@ -228,14 +218,9 @@ pub(crate) fn apply_rotating_step_3d<'a, T: DeviceRepr, const N: usize>(
     for (fft, kernel, factors) in axes {
         for component in &mut psi {
             if let Some(fft) = fft {
-                fft_z2z_in_place(
-                    *component,
-                    &state.stream,
-                    fft,
-                    FftDirection::Forward,
-                )?;
+                fft_inplace_gpu(*component, &state.stream, fft)?;
             } else {
-                fft_y_forward_into(
+                fft_3dy_into_gpu(
                     component,
                     workspace,
                     &state.stream,
@@ -265,14 +250,9 @@ pub(crate) fn apply_rotating_step_3d<'a, T: DeviceRepr, const N: usize>(
 
         for component in psi.iter_mut().rev() {
             if let Some(fft) = fft {
-                fft_z2z_in_place(
-                    *component,
-                    &state.stream,
-                    fft,
-                    FftDirection::Inverse,
-                )?;
+                ifft_inplace_gpu(*component, &state.stream, fft)?;
             } else {
-                fft_y_inverse_transposed_into(
+                ifft_3dy_into_gpu(
                     component,
                     workspace,
                     &state.stream,

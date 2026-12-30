@@ -1,4 +1,3 @@
-use cudarc::cufft::FftDirection;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::condensate::Condensate;
@@ -7,7 +6,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
-use crate::numerics::fft_z2z_in_place;
+use crate::numerics::{fft_inplace_gpu, ifft_inplace_gpu};
 use crate::operators::gpu::apply_rotating_step_2d;
 use crate::system::System2D1C;
 
@@ -58,11 +57,10 @@ impl Condensate<System2D1C> {
     ) -> Result<()> {
         let kernels = self.gpu.kernels.ground_state_ssf2.as_ref().unwrap();
 
-        fft_z2z_in_place(
+        fft_inplace_gpu(
             &mut self.gpu.comps.c1.psi,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Forward,
         )?;
 
         unsafe {
@@ -77,11 +75,10 @@ impl Condensate<System2D1C> {
                 .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(
+        ifft_inplace_gpu(
             &mut self.gpu.comps.c1.psi,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Inverse,
         )?;
 
         Ok(())

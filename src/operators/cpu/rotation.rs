@@ -1,10 +1,9 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array2, Array3, Zip};
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::grid::{Axis, Grid2D, Grid3D};
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_inplace_cpu, ifft_inplace_cpu};
 
 pub(crate) struct RotatingOperator3D<T> {
     pub(crate) xy: (Array2<T>, Array2<T>),
@@ -122,19 +121,19 @@ pub(crate) fn apply_rotating_step_2d<T: Copy + Sync>(
 ) where
     Complex<f64>: std::ops::MulAssign<T>,
 {
-    let mut axes = [(0, &grid.x.fft, op_x), (1, &grid.y.fft, op_y)];
+    let mut axes = [(&grid.x, op_x), (&grid.y, op_y)];
     if reverse {
         axes.reverse();
     }
 
-    for (axis, fft, op) in axes {
-        ndfft_inplace_par(psi, fft, axis);
+    for (axis, op) in axes {
+        fft_inplace_cpu(psi, axis);
         Zip::from(psi.view_mut())
             .and(op)
             .into_par_iter()
             .with_min_len(MIN_PAR_LEN)
             .for_each(|(value, &factor)| *value *= factor);
-        ndifft_inplace_par(psi, fft, axis);
+        ifft_inplace_cpu(psi, axis);
     }
 }
 
@@ -152,22 +151,22 @@ pub(crate) fn apply_rotating_step_3d<T: Copy + Sync>(
     }
 
     let mut axes = [
-        (0, &grid.x.fft, plane(&op.xy.0, 2), plane(&op.xz.0, 1)),
-        (1, &grid.y.fft, plane(&op.xy.1, 2), plane(&op.yz.0, 0)),
-        (2, &grid.z.fft, plane(&op.xz.1, 1), plane(&op.yz.1, 0)),
+        (&grid.x, plane(&op.xy.0, 2), plane(&op.xz.0, 1)),
+        (&grid.y, plane(&op.xy.1, 2), plane(&op.yz.0, 0)),
+        (&grid.z, plane(&op.xz.1, 1), plane(&op.yz.1, 0)),
     ];
     if reverse {
         axes.reverse();
     }
 
-    for (axis, fft, a, b) in axes {
-        ndfft_inplace_par(psi, fft, axis);
+    for (axis, a, b) in axes {
+        fft_inplace_cpu(psi, axis);
         Zip::from(psi.view_mut())
             .and_broadcast(a)
             .and_broadcast(b)
             .into_par_iter()
             .with_min_len(MIN_PAR_LEN)
             .for_each(|(value, &a, &b)| *value *= a * b);
-        ndifft_inplace_par(psi, fft, axis);
+        ifft_inplace_cpu(psi, axis);
     }
 }

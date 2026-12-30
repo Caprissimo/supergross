@@ -1,12 +1,13 @@
 use ndarray::Zip;
 use ndarray::parallel::prelude::*;
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::dipolar::CUTOFF_EXPANSION_THRESHOLD;
 use crate::error::Result;
-use crate::numerics::{MIN_PAR_LEN, normalize_vector3};
+use crate::numerics::{
+    MIN_PAR_LEN, fft_3d_inplace_cpu, ifft_3d_inplace_cpu, normalize_vector3,
+};
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -30,9 +31,7 @@ impl Condensate<System3D1C> {
                 *phi_ijk = Complex::new(psi_ijk.norm_sqr(), 0.0);
             });
 
-        ndfft_inplace_par(phi, &self.grid.z.fft, 2);
-        ndfft_inplace_par(phi, &self.grid.y.fft, 1);
-        ndfft_inplace_par(phi, &self.grid.x.fft, 0);
+        fft_3d_inplace_cpu(phi, &self.grid);
 
         Zip::indexed(phi.view_mut())
             .into_par_iter()
@@ -61,9 +60,7 @@ impl Condensate<System3D1C> {
                     * (3.0 * projection * projection / k_sqr - 1.0);
             });
 
-        ndifft_inplace_par(phi, &self.grid.x.fft, 0);
-        ndifft_inplace_par(phi, &self.grid.y.fft, 1);
-        ndifft_inplace_par(phi, &self.grid.z.fft, 2);
+        ifft_3d_inplace_cpu(phi, &self.grid);
 
         Ok(())
     }

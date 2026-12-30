@@ -1,11 +1,11 @@
-use cudarc::cufft::{FftDirection, sys::double2};
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaFunction, CudaSlice, PushKernelArg};
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::GeneralKernels;
-use crate::numerics::{fft_y_forward_into, fft_z2z_into};
+use crate::numerics::{fft_3dy_into_gpu, fft_into_gpu};
 
 pub(super) fn angular_momentum_axes(
     psi: &CudaSlice<double2>,
@@ -50,7 +50,7 @@ pub(super) fn angular_momentum_axes(
         ),
     ] {
         if axis == 1 {
-            fft_y_forward_into(
+            fft_3dy_into_gpu(
                 psi,
                 workspace_fft,
                 stream,
@@ -58,13 +58,7 @@ pub(super) fn angular_momentum_axes(
                 transpose_yz,
             )?;
         } else {
-            fft_z2z_into(
-                psi,
-                workspace_fft,
-                stream,
-                fft,
-                FftDirection::Forward,
-            )?;
+            fft_into_gpu(psi, workspace_fft, stream, fft)?;
         }
 
         let mut partials = workspace.partials_mut(3);
@@ -119,13 +113,7 @@ pub(super) fn momentum_quantities(
     let stream = &state.stream;
     let workspace = &mut state.reduction_workspace;
     let config = workspace.launch_config;
-    fft_z2z_into(
-        psi,
-        fft_workspace,
-        stream,
-        &grid_gpu.fft,
-        FftDirection::Forward,
-    )?;
+    fft_into_gpu(psi, fft_workspace, stream, &grid_gpu.fft)?;
     let weight = grid.dxdydz * grid.grid_size_inv;
     let mut partials = workspace.partials_mut(7);
     unsafe {

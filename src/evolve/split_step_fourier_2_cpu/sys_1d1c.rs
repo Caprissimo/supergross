@@ -1,11 +1,10 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_inplace_cpu, ifft_inplace_cpu};
 use crate::system::System1D1C;
 
 impl Condensate<System1D1C> {
@@ -30,9 +29,8 @@ impl Condensate<System1D1C> {
         op: &Array1<Complex<f64>>,
     ) {
         let psi = &mut self.comps.c1.psi;
-        let fft = &self.grid.x.fft;
 
-        ndfft_inplace_par(psi, fft, 0);
+        fft_inplace_cpu(psi, &self.grid.x);
 
         Zip::from(psi.view_mut())
             .and(op)
@@ -42,7 +40,7 @@ impl Condensate<System1D1C> {
                 *psi_i *= op;
             });
 
-        ndifft_inplace_par(psi, fft, 0);
+        ifft_inplace_cpu(psi, &self.grid.x);
     }
 
     pub(crate) fn evolve_ssf2cpu(

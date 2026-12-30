@@ -22,9 +22,9 @@ impl Grid3D {
             (lx / size_x as f64) * (ly / size_y as f64) * (lz / size_z as f64);
 
         Self {
-            x: Axis::new(size_x, lx),
-            y: Axis::new(size_y, ly),
-            z: Axis::new(size_z, lz),
+            x: Axis::new(0, size_x, lx),
+            y: Axis::new(1, size_y, ly),
+            z: Axis::new(2, size_z, lz),
             #[cfg(feature = "cuda")]
             grid_size: size_x * size_y * size_z,
             #[cfg(feature = "cuda")]

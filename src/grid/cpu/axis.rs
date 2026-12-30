@@ -4,6 +4,7 @@ use ndrustfft::FftHandler;
 use super::helpers::{momentum_grid, position_grid};
 
 pub(crate) struct Axis {
+    pub(crate) index: usize,
     pub(crate) size: usize,
     #[cfg(feature = "cuda")]
     pub(crate) size_pow: u32,
@@ -17,8 +18,9 @@ pub(crate) struct Axis {
 }
 
 impl Axis {
-    pub(crate) fn new(size: usize, length: f64) -> Self {
+    pub(crate) fn new(index: usize, size: usize, length: f64) -> Self {
         Self {
+            index,
             size,
             #[cfg(feature = "cuda")]
             size_pow: size.trailing_zeros(),

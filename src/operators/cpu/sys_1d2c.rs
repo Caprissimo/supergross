@@ -2,12 +2,11 @@ use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
 use ndarray::parallel::prelude::*;
 
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_par, ndifft_inplace_par};
 use num_complex::Complex;
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_into_cpu, ifft_inplace_cpu};
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
@@ -70,7 +69,7 @@ impl Condensate<System1D2C> {
             ComponentId::Second => (&self.comps.c2, &self.comps.c1),
         };
 
-        ndfft_par(&selected.psi, &mut self.workspace.cpu1, &self.grid.x.fft, 0);
+        fft_into_cpu(&selected.psi, &mut self.workspace.cpu1, &self.grid.x);
 
         Zip::from(self.workspace.cpu1.view_mut())
             .and(&self.grid.x.mom)
@@ -80,7 +79,7 @@ impl Condensate<System1D2C> {
                 *h_psi_i *= 0.5 * selected.mass_inv * px * px - velocity * px;
             });
 
-        ndifft_inplace_par(&mut self.workspace.cpu1, &self.grid.x.fft, 0);
+        ifft_inplace_cpu(&mut self.workspace.cpu1, &self.grid.x);
 
         Zip::from(self.workspace.cpu1.view_mut())
             .and(&selected.psi)

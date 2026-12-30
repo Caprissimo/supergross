@@ -1,9 +1,8 @@
-use cudarc::cufft::FftDirection;
 use cudarc::driver::PushKernelArg;
 
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{fft_z2z_in_place, normalize_vector3};
+use crate::numerics::{fft_inplace_gpu, ifft_inplace_gpu, normalize_vector3};
 use crate::system::System3D1C;
 
 impl Condensate<System3D1C> {
@@ -30,11 +29,10 @@ impl Condensate<System3D1C> {
                 .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(
+        fft_inplace_gpu(
             &mut self.workspace.gpu2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Forward,
         )?;
 
         unsafe {
@@ -57,11 +55,10 @@ impl Condensate<System3D1C> {
                 .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(
+        ifft_inplace_gpu(
             &mut self.workspace.gpu2,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Inverse,
         )?;
 
         Ok(())

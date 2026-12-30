@@ -1,10 +1,9 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array3, Zip};
-use ndrustfft::{ndfft_inplace_par, ndfft_par};
 use num_complex::Complex;
 
 use crate::grid::Grid3D;
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_3d_into_cpu, fft_into_cpu};
 
 pub(super) fn angular_momentum_axes(
     psi: &Array3<Complex<f64>>,
@@ -12,17 +11,17 @@ pub(super) fn angular_momentum_axes(
     grid: &Grid3D,
     norm_sqr: f64,
 ) -> (f64, f64, f64) {
-    ndfft_par(psi, workspace, &grid.x.fft, 0);
+    fft_into_cpu(psi, workspace, &grid.x);
     let (zpx, ypx) = angular_momentum_terms(workspace, |(i, j, k)| {
         (grid.x.mom[i], grid.z.pos[k], grid.y.pos[j])
     });
 
-    ndfft_par(psi, workspace, &grid.y.fft, 1);
+    fft_into_cpu(psi, workspace, &grid.y);
     let (xpy, zpy) = angular_momentum_terms(workspace, |(i, j, k)| {
         (grid.y.mom[j], grid.x.pos[i], grid.z.pos[k])
     });
 
-    ndfft_par(psi, workspace, &grid.z.fft, 2);
+    fft_into_cpu(psi, workspace, &grid.z);
     let (ypz, xpz) = angular_momentum_terms(workspace, |(i, j, k)| {
         (grid.z.mom[k], grid.y.pos[j], grid.x.pos[i])
     });
@@ -147,9 +146,7 @@ pub(super) fn momentum_quantities(
     workspace: &mut Array3<Complex<f64>>,
     grid: &Grid3D,
 ) -> MomentumQuantities {
-    ndfft_par(psi, workspace, &grid.z.fft, 2);
-    ndfft_inplace_par(workspace, &grid.y.fft, 1);
-    ndfft_inplace_par(workspace, &grid.x.fft, 0);
+    fft_3d_into_cpu(psi, workspace, grid);
 
     let mut quantities = Zip::indexed(&*workspace)
         .into_par_iter()

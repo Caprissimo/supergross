@@ -11,7 +11,7 @@ pub struct Grid1D {
 impl Grid1D {
     pub(crate) fn new(size_x: usize, lx: f64) -> Self {
         Self {
-            x: Axis::new(size_x, lx),
+            x: Axis::new(0, size_x, lx),
             #[cfg(feature = "cuda")]
             grid_size: size_x,
             #[cfg(feature = "cuda")]

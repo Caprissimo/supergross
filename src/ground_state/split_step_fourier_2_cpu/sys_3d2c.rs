@@ -1,6 +1,5 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
@@ -9,7 +8,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_3d_inplace_cpu, ifft_3d_inplace_cpu};
 use crate::operators::cpu::{
     RotatingOperator3D, apply_position_step_2c, apply_rotating_step_3d,
 };
@@ -68,16 +67,9 @@ impl Condensate<System3D2C> {
     ) {
         let psi1 = &mut self.comps.c1.psi;
         let psi2 = &mut self.comps.c2.psi;
-        let fft_x = &self.grid.x.fft;
-        let fft_y = &self.grid.y.fft;
-        let fft_z = &self.grid.z.fft;
 
-        ndfft_inplace_par(psi1, fft_z, 2);
-        ndfft_inplace_par(psi1, fft_y, 1);
-        ndfft_inplace_par(psi1, fft_x, 0);
-        ndfft_inplace_par(psi2, fft_z, 2);
-        ndfft_inplace_par(psi2, fft_y, 1);
-        ndfft_inplace_par(psi2, fft_x, 0);
+        fft_3d_inplace_cpu(psi1, &self.grid);
+        fft_3d_inplace_cpu(psi2, &self.grid);
 
         Zip::indexed(psi1.view_mut())
             .and(psi2.view_mut())
@@ -88,12 +80,8 @@ impl Condensate<System3D2C> {
                 *psi2_ijk *= op2_x[i] * op2_y[j] * op2_z[k];
             });
 
-        ndifft_inplace_par(psi2, fft_x, 0);
-        ndifft_inplace_par(psi2, fft_y, 1);
-        ndifft_inplace_par(psi2, fft_z, 2);
-        ndifft_inplace_par(psi1, fft_x, 0);
-        ndifft_inplace_par(psi1, fft_y, 1);
-        ndifft_inplace_par(psi1, fft_z, 2);
+        ifft_3d_inplace_cpu(psi2, &self.grid);
+        ifft_3d_inplace_cpu(psi1, &self.grid);
     }
 
     pub(crate) fn ground_state_ssf2cpu(

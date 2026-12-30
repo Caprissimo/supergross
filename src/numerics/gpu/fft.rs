@@ -11,12 +11,11 @@ use super::transpose::transpose_into;
 use crate::error::Result;
 use crate::grid::Grid3DGpu;
 
-pub(crate) fn fft_z2z_into(
+pub(crate) fn fft_into_gpu(
     input: &impl DevicePtr<double2>,
     output: &mut impl DevicePtrMut<double2>,
     stream: &Arc<CudaStream>,
     fft: &CudaFft,
-    direction: FftDirection,
 ) -> Result<()> {
     stream.context().bind_to_thread()?;
     let (input, _input_guard) = input.device_ptr(stream);
@@ -27,14 +26,64 @@ pub(crate) fn fft_z2z_into(
             fft.handle(),
             input as *mut sys::cufftDoubleComplex,
             output as *mut sys::cufftDoubleComplex,
-            direction as i32,
+            FftDirection::Forward as i32,
         )?;
     }
 
     Ok(())
 }
 
-pub(crate) fn fft_z2z_in_place(
+pub(crate) fn fft_inplace_gpu(
+    data: &mut impl DevicePtrMut<double2>,
+    stream: &Arc<CudaStream>,
+    fft: &CudaFft,
+) -> Result<()> {
+    execute_inplace(data, stream, fft, FftDirection::Forward)
+}
+
+pub(crate) fn ifft_inplace_gpu(
+    data: &mut impl DevicePtrMut<double2>,
+    stream: &Arc<CudaStream>,
+    fft: &CudaFft,
+) -> Result<()> {
+    execute_inplace(data, stream, fft, FftDirection::Inverse)
+}
+
+pub(crate) fn fft_3dy_into_gpu(
+    input: &CudaSlice<double2>,
+    output: &mut CudaSlice<double2>,
+    stream: &Arc<CudaStream>,
+    grid: &Grid3DGpu,
+    kernel: &CudaFunction,
+) -> Result<()> {
+    transpose_into(
+        input,
+        output,
+        (grid.x.pos.len(), grid.y.pos.len(), grid.z.pos.len()),
+        stream,
+        kernel,
+    )?;
+    fft_inplace_gpu(output, stream, &grid.fft_y)
+}
+
+pub(crate) fn ifft_3dy_into_gpu(
+    input: &mut CudaSlice<double2>,
+    output: &mut CudaSlice<double2>,
+    stream: &Arc<CudaStream>,
+    grid: &Grid3DGpu,
+    kernel: &CudaFunction,
+) -> Result<()> {
+    ifft_inplace_gpu(input, stream, &grid.fft_y)?;
+    transpose_into(
+        input,
+        output,
+        (grid.x.pos.len(), grid.z.pos.len(), grid.y.pos.len()),
+        stream,
+        kernel,
+    )
+}
+
+fn execute_inplace(
     data: &mut impl DevicePtrMut<double2>,
     stream: &Arc<CudaStream>,
     fft: &CudaFft,
@@ -53,38 +102,4 @@ pub(crate) fn fft_z2z_in_place(
     }
 
     Ok(())
-}
-
-pub(crate) fn fft_y_forward_into(
-    input: &CudaSlice<double2>,
-    output: &mut CudaSlice<double2>,
-    stream: &Arc<CudaStream>,
-    grid: &Grid3DGpu,
-    kernel: &CudaFunction,
-) -> Result<()> {
-    transpose_into(
-        input,
-        output,
-        (grid.x.pos.len(), grid.y.pos.len(), grid.z.pos.len()),
-        stream,
-        kernel,
-    )?;
-    fft_z2z_in_place(output, stream, &grid.fft_y, FftDirection::Forward)
-}
-
-pub(crate) fn fft_y_inverse_transposed_into(
-    input: &mut CudaSlice<double2>,
-    output: &mut CudaSlice<double2>,
-    stream: &Arc<CudaStream>,
-    grid: &Grid3DGpu,
-    kernel: &CudaFunction,
-) -> Result<()> {
-    fft_z2z_in_place(input, stream, &grid.fft_y, FftDirection::Inverse)?;
-    transpose_into(
-        input,
-        output,
-        (grid.x.pos.len(), grid.z.pos.len(), grid.y.pos.len()),
-        stream,
-        kernel,
-    )
 }

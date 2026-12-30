@@ -1,10 +1,11 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array2, Zip};
-use ndrustfft::{ndfft_inplace_par, ndfft_par};
 use num_complex::Complex;
 
 use crate::grid::Grid2D;
-use crate::numerics::{MIN_PAR_LEN, integrate_map};
+use crate::numerics::{
+    MIN_PAR_LEN, fft_2d_into_cpu, fft_into_cpu, integrate_map,
+};
 
 pub(super) fn angular_momentum(
     psi: &Array2<Complex<f64>>,
@@ -12,14 +13,14 @@ pub(super) fn angular_momentum(
     grid: &Grid2D,
     norm_sqr: f64,
 ) -> f64 {
-    ndfft_par(psi, workspace, &grid.y.fft, 1);
+    fft_into_cpu(psi, workspace, &grid.y);
     let xpy = integrate_map(
         workspace,
         grid.dxdy / grid.y.size as f64,
         |(i, j), psi_ij| grid.x.pos[i] * grid.y.mom[j] * psi_ij.norm_sqr(),
     );
 
-    ndfft_par(psi, workspace, &grid.x.fft, 0);
+    fft_into_cpu(psi, workspace, &grid.x);
     let ypx = integrate_map(
         workspace,
         grid.dxdy / grid.x.size as f64,
@@ -98,8 +99,7 @@ pub(super) fn momentum_quantities(
     workspace: &mut Array2<Complex<f64>>,
     grid: &Grid2D,
 ) -> MomentumQuantities {
-    ndfft_par(psi, workspace, &grid.y.fft, 1);
-    ndfft_inplace_par(workspace, &grid.x.fft, 0);
+    fft_2d_into_cpu(psi, workspace, grid);
 
     let mut quantities = Zip::indexed(&*workspace)
         .into_par_iter()

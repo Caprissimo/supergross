@@ -17,8 +17,8 @@ impl Grid2D {
         let dxdy = (lx / size_x as f64) * (ly / size_y as f64);
 
         Self {
-            x: Axis::new(size_x, lx),
-            y: Axis::new(size_y, ly),
+            x: Axis::new(0, size_x, lx),
+            y: Axis::new(1, size_y, ly),
             #[cfg(feature = "cuda")]
             grid_size: size_x * size_y,
             #[cfg(feature = "cuda")]

@@ -1,6 +1,5 @@
 use ndarray::parallel::prelude::*;
 use ndarray::{Array1, Zip};
-use ndrustfft::{ndfft_inplace_par, ndifft_inplace_par};
 
 use crate::condensate::Condensate;
 use crate::error::Result;
@@ -8,7 +7,7 @@ use crate::ground_state::{
     AdaptiveResidualConvergence, ConvergenceStatus, ResidualController,
     residual_satisfied,
 };
-use crate::numerics::MIN_PAR_LEN;
+use crate::numerics::{MIN_PAR_LEN, fft_inplace_cpu, ifft_inplace_cpu};
 use crate::operators::cpu::apply_position_step_1c;
 use crate::system::System1D1C;
 
@@ -38,9 +37,8 @@ impl Condensate<System1D1C> {
 
     fn apply_momentum_step_ssf2cpu(&mut self, op: &Array1<f64>) {
         let psi = &mut self.comps.c1.psi;
-        let fft = &self.grid.x.fft;
 
-        ndfft_inplace_par(psi, fft, 0);
+        fft_inplace_cpu(psi, &self.grid.x);
 
         Zip::from(psi.view_mut())
             .and(op)
@@ -50,7 +48,7 @@ impl Condensate<System1D1C> {
                 *psi_i *= op;
             });
 
-        ndifft_inplace_par(psi, fft, 0);
+        ifft_inplace_cpu(psi, &self.grid.x);
     }
 
     pub(crate) fn ground_state_ssf2cpu(

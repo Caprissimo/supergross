@@ -1,11 +1,11 @@
-use cudarc::cufft::{FftDirection, sys::double2};
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaFunction, CudaSlice, PushKernelArg};
 
 use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid1D, Grid1DGpu};
 use crate::kernels::GeneralKernels;
-use crate::numerics::fft_z2z_into;
+use crate::numerics::fft_into_gpu;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub(super) struct MomentumQuantities {
@@ -28,13 +28,7 @@ pub(super) fn momentum_quantities(
     let stream = &state.stream;
     let workspace = &mut state.reduction_workspace;
     let config = workspace.launch_config;
-    fft_z2z_into(
-        psi,
-        fft_workspace,
-        stream,
-        &grid_gpu.fft,
-        FftDirection::Forward,
-    )?;
+    fft_into_gpu(psi, fft_workspace, stream, &grid_gpu.fft)?;
     let weight = grid.x.spacing * grid.grid_size_inv;
     let mut partials = workspace.partials_mut(3);
     unsafe {

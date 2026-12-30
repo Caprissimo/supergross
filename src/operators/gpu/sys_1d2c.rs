@@ -1,12 +1,12 @@
 use super::{build_kinetic_operator_1d, build_kinetic_operator_complex_1d};
 
-use cudarc::cufft::{FftDirection, sys::double2};
+use cudarc::cufft::sys::double2;
 use cudarc::driver::{CudaSlice, PushKernelArg};
 
 use crate::components::ComponentId;
 use crate::condensate::Condensate;
 use crate::error::Result;
-use crate::numerics::{fft_z2z_in_place, fft_z2z_into};
+use crate::numerics::{fft_into_gpu, ifft_inplace_gpu};
 use crate::system::System1D2C;
 
 impl Condensate<System1D2C> {
@@ -89,12 +89,11 @@ impl Condensate<System1D2C> {
         };
         let first = component == ComponentId::First;
 
-        fft_z2z_into(
+        fft_into_gpu(
             &selected.psi,
             &mut self.workspace.gpu1,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Forward,
         )?;
 
         unsafe {
@@ -112,11 +111,10 @@ impl Condensate<System1D2C> {
                 .launch(self.gpu.state.launch_config)?;
         }
 
-        fft_z2z_in_place(
+        ifft_inplace_gpu(
             &mut self.workspace.gpu1,
             &self.gpu.state.stream,
             &self.gpu.grid.fft,
-            FftDirection::Inverse,
         )?;
 
         unsafe {
