@@ -1,6 +1,8 @@
 mod fft;
 mod integration;
 mod normalization;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use fft::{
     fft_2d_inplace_cpu, fft_2d_into_cpu, fft_3d_inplace_cpu, fft_3d_into_cpu,
