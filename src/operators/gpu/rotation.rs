@@ -10,7 +10,8 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{AxisGpu, Grid2D, Grid2DGpu, Grid3D, Grid3DGpu};
 use crate::numerics::{
-    fft_3dy_into_gpu, fft_inplace_gpu, ifft_3dy_into_gpu, ifft_inplace_gpu,
+    fft_3dy_transpose_into_gpu, fft_inplace_gpu, ifft_3dy_transpose_into_gpu,
+    ifft_inplace_gpu,
 };
 
 pub(crate) struct RotatingOperator3D<T> {
@@ -220,7 +221,7 @@ pub(crate) fn apply_rotating_step_3d<'a, T: DeviceRepr, const N: usize>(
             if let Some(fft) = fft {
                 fft_inplace_gpu(*component, &state.stream, fft)?;
             } else {
-                fft_3dy_into_gpu(
+                fft_3dy_transpose_into_gpu(
                     component,
                     workspace,
                     &state.stream,
@@ -252,7 +253,7 @@ pub(crate) fn apply_rotating_step_3d<'a, T: DeviceRepr, const N: usize>(
             if let Some(fft) = fft {
                 ifft_inplace_gpu(*component, &state.stream, fft)?;
             } else {
-                ifft_3dy_into_gpu(
+                ifft_3dy_transpose_into_gpu(
                     component,
                     workspace,
                     &state.stream,

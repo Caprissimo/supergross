@@ -49,7 +49,7 @@ pub(crate) fn ifft_inplace_gpu(
     execute_inplace(data, stream, fft, FftDirection::Inverse)
 }
 
-pub(crate) fn fft_3dy_into_gpu(
+pub(crate) fn fft_3dy_transpose_into_gpu(
     input: &CudaSlice<double2>,
     output: &mut CudaSlice<double2>,
     stream: &Arc<CudaStream>,
@@ -66,7 +66,7 @@ pub(crate) fn fft_3dy_into_gpu(
     fft_inplace_gpu(output, stream, &grid.fft_y)
 }
 
-pub(crate) fn ifft_3dy_into_gpu(
+pub(crate) fn ifft_3dy_transpose_into_gpu(
     input: &mut CudaSlice<double2>,
     output: &mut CudaSlice<double2>,
     stream: &Arc<CudaStream>,

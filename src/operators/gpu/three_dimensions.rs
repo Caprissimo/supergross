@@ -6,8 +6,8 @@ use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::RotationKernels3D;
 use crate::numerics::{
-    fft_3dy_into_gpu, fft_inplace_gpu, fft_into_gpu, ifft_3dy_into_gpu,
-    ifft_inplace_gpu,
+    fft_3dy_transpose_into_gpu, fft_inplace_gpu, fft_into_gpu,
+    ifft_3dy_transpose_into_gpu, ifft_inplace_gpu,
 };
 
 pub(super) fn apply_kinetic_operator(
@@ -73,14 +73,20 @@ pub(super) fn apply_rotating_operator(
     }
 
     ifft_inplace_gpu(workspace, &state.stream, &grid_gpu.fft_x)?;
-    fft_3dy_into_gpu(
+    fft_3dy_transpose_into_gpu(
         workspace,
         workspace_2,
         &state.stream,
         grid_gpu,
         transpose_yz,
     )?;
-    fft_3dy_into_gpu(psi, workspace, &state.stream, grid_gpu, transpose_yz)?;
+    fft_3dy_transpose_into_gpu(
+        psi,
+        workspace,
+        &state.stream,
+        grid_gpu,
+        transpose_yz,
+    )?;
 
     unsafe {
         state
@@ -100,8 +106,14 @@ pub(super) fn apply_rotating_operator(
             .launch(state.launch_config)?;
     }
 
-    ifft_3dy_into_gpu(workspace, psi, &state.stream, grid_gpu, transpose_yz)?;
-    ifft_3dy_into_gpu(
+    ifft_3dy_transpose_into_gpu(
+        workspace,
+        psi,
+        &state.stream,
+        grid_gpu,
+        transpose_yz,
+    )?;
+    ifft_3dy_transpose_into_gpu(
         workspace_2,
         workspace,
         &state.stream,

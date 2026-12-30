@@ -11,8 +11,8 @@ pub(crate) use cpu::{
 };
 #[cfg(feature = "cuda")]
 pub(crate) use gpu::{
-    TRANSPOSE_TILE_SIZE, component_norm_sqr_unweighted_gpu, fft_3dy_into_gpu,
-    fft_inplace_gpu, fft_into_gpu, ifft_3dy_into_gpu, ifft_inplace_gpu,
-    normalize_component_gpu,
+    TRANSPOSE_TILE_SIZE, component_norm_sqr_unweighted_gpu,
+    fft_3dy_transpose_into_gpu, fft_inplace_gpu, fft_into_gpu,
+    ifft_3dy_transpose_into_gpu, ifft_inplace_gpu, normalize_component_gpu,
 };
 pub(crate) use vector3::normalize_vector3;

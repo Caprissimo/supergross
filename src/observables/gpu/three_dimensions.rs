@@ -5,7 +5,7 @@ use crate::condensate::gpu::StateGpu;
 use crate::error::Result;
 use crate::grid::{Grid3D, Grid3DGpu};
 use crate::kernels::GeneralKernels;
-use crate::numerics::{fft_3dy_into_gpu, fft_into_gpu};
+use crate::numerics::{fft_3dy_transpose_into_gpu, fft_into_gpu};
 
 pub(super) fn angular_momentum_axes(
     psi: &CudaSlice<double2>,
@@ -50,7 +50,7 @@ pub(super) fn angular_momentum_axes(
         ),
     ] {
         if axis == 1 {
-            fft_3dy_into_gpu(
+            fft_3dy_transpose_into_gpu(
                 psi,
                 workspace_fft,
                 stream,
