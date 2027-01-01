@@ -1,10 +1,11 @@
 # SuperGross
 
-SuperGross is a library for studying physical phenomena such as superfluidity or
-supersolidity in cold-atom systems with the Gross-Pitaevskii equation. It
-currently has functionality for computing ground states as well as real-time
-evolution for one- and two-component condensates in one, two, and three
-dimensions.
+SuperGross is a library for studying physical phenomena such as superfluidity
+and supersolidity in cold-atom systems using the Gross-Pitaevskii equation. It
+is designed for both computational performance and ease of use.
+
+See [available functionality](#available-functionality) for a full list of what
+SuperGross can do.
 
 <p align="center">
   <img src="docs/figures/lattice.png" width="180" height="180" alt="Vortex lattice">
@@ -30,8 +31,8 @@ dimensions.
 
 ## Installation
 
-SuperGross requires Rust 1.88 or later. Run one of the following commands
-from your project's directory.
+SuperGross requires Rust 1.88 or later. To use it, run one of the following commands
+in your project:
 
 ```sh
 cargo add supergross                        # CPU only
@@ -40,8 +41,8 @@ cargo add supergross --features plot        # Plotting and animation
 cargo add supergross --features cuda,plot   # Both features
 ```
 
-For best performance, in particular for simulations on the CPU, always run in
-release mode with `cargo run --release`.
+For best performance, in particular for simulations on the CPU, make sure to always
+run your simulations in release mode with `cargo run --release`.
 
 ## Quick start
 
@@ -79,6 +80,52 @@ This example runs a fixed number of imaginary-time steps and does not check for
 convergence. See the [documentation](https://docs.rs/supergross) for more
 information.
 
+## Available functionality
+
+Available functionality is listed below, with supported systems in italics.
+
+- **Dimensions:** 1D, 2D, and 3D Cartesian grids.
+- **Components:** Single-component condensates and binary mixtures with
+  independently configurable masses, particle numbers, and trapping potentials.
+- **Ground-state solvers (Gross-Pitaevskii):**
+  - Second-order split-step Fourier method in imaginary time with optional
+    residual-based convergence checks and adaptive time stepping on the CPU.
+    (_all systems_)
+  - Second-order split-step Fourier method in imaginary time with optional
+    residual-based convergence checks and adaptive time stepping on the GPU.
+    (_all systems_)
+- **Real-time evolution (Gross-Pitaevskii):**
+  - Second-order split-step Fourier method in real time on the CPU.
+    (_all systems_)
+  - Second-order split-step Fourier method in real time on the GPU.
+    (_all systems_)
+- **Initial states:** User-defined functions, superpositions of Gaussian modes,
+  or previously saved order parameters. (_all systems_)
+- **External trapping:** User-defined, time-dependent trapping potentials.
+  (_all systems_)
+- **Local interactions:** User-defined, time-dependent local interaction terms.
+  (_all systems_)
+- **Dipolar interactions:** Nonlocal dipole-dipole interactions with
+  time-dependent coupling strength and polarization direction. (_3D1C_)
+- **Moving frame:** Simulations in a reference frame with time-dependent
+  velocity. (_1D_)
+- **Rotating frame:** Simulations in a reference frame with time-dependent
+  angular velocity and an arbitrary rotation axis in 3D. (_2D/3D_)
+- **Ground-state momentum constraint:** Find ground states with a specified
+  mean momentum. (_1D_)
+- **Ground-state angular momentum constraint:** Find ground states with a
+  specified mean angular momentum. Individual angular momentum components can
+  be constrained independently in 3D. (_2D/3D_)
+- **Observables:** Built-in computation of physical quantities relevant to the
+  system under study, including energies, chemical potentials, and momenta.
+  (_all systems_)
+- **Monitoring:** Print simulation progress and observables, and record
+  observables and order parameters at user-defined intervals. (_all systems_)
+- **Plotting:** Plot densities, phases, and recorded observables.
+  (_all systems_)
+- **Video animation:** Built-in support for animating densities and phases.
+  (_all systems_)
+
 ## CUDA requirements
 
 CPU-only builds have no CUDA dependencies. To use the optional `cuda` feature,
@@ -87,7 +134,7 @@ version installed (specifically, ensure NVRTC and cuFFT are available). The
 version of [cudarc](https://crates.io/crates/cudarc) used when building
 determines which CUDA toolkit versions are compatible.
 
-## Methods
+## Features
 
 CPU methods are available by default, and the optional `cuda` feature enables
 GPU methods utilizing CUDA.
