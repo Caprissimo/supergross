@@ -140,9 +140,7 @@ impl Condensate<System3D1C> {
     }
 
     fn dipolar_energy_with_potential_cpu(&self) -> Option<f64> {
-        if self.dipolar_interaction.is_none() {
-            return None;
-        }
+        self.dipolar_interaction.as_ref()?;
 
         let phi = self.workspace.cpu2.as_ref().unwrap();
         Some(

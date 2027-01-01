@@ -137,13 +137,13 @@ pub(crate) fn apply_rotating_step_2d<T: Copy + Sync>(
     }
 }
 
-pub(crate) fn apply_rotating_step_3d<T: Copy + Sync>(
+pub(crate) fn apply_rotating_step_3d<T>(
     psi: &mut Array3<Complex<f64>>,
     grid: &Grid3D,
     op: &RotatingOperator3D<T>,
     reverse: bool,
 ) where
-    T: std::ops::Mul<Output = T>,
+    T: Copy + Sync + std::ops::Mul<Output = T>,
     Complex<f64>: std::ops::MulAssign<T>,
 {
     fn plane<T>(op: &Array2<T>, axis: usize) -> ndarray::ArrayView3<'_, T> {

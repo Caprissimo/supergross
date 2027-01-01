@@ -410,10 +410,10 @@ fn cuda_expression(
             ));
         }
         Expr::Lit(literal) => {
-            if let Lit::Float(value) = &literal.lit {
-                if value.suffix().is_empty() || value.suffix() == "f64" {
-                    return Ok(value.base10_digits().to_owned());
-                }
+            if let Lit::Float(value) = &literal.lit
+                && (value.suffix().is_empty() || value.suffix() == "f64")
+            {
+                return Ok(value.base10_digits().to_owned());
             }
         }
         Expr::Cast(cast) => {
@@ -468,24 +468,23 @@ fn cuda_expression(
             return cuda_expression(&paren.expr, bindings, captures);
         }
         Expr::Call(call) => {
-            if let Expr::Path(path) = &*call.func {
-                if path.qself.is_none()
-                    && path.path.segments.len() == 2
-                    && path.path.segments[0].ident == "Complex"
-                    && path.path.segments[1].ident == "new"
-                    && path
-                        .path
-                        .segments
-                        .iter()
-                        .all(|segment| segment.arguments.is_empty())
-                    && call.args.len() == 2
-                {
-                    return Ok(format!(
-                        "make_double2({}, {})",
-                        cuda_expression(&call.args[0], bindings, captures)?,
-                        cuda_expression(&call.args[1], bindings, captures)?,
-                    ));
-                }
+            if let Expr::Path(path) = &*call.func
+                && path.qself.is_none()
+                && path.path.segments.len() == 2
+                && path.path.segments[0].ident == "Complex"
+                && path.path.segments[1].ident == "new"
+                && path
+                    .path
+                    .segments
+                    .iter()
+                    .all(|segment| segment.arguments.is_empty())
+                && call.args.len() == 2
+            {
+                return Ok(format!(
+                    "make_double2({}, {})",
+                    cuda_expression(&call.args[0], bindings, captures)?,
+                    cuda_expression(&call.args[1], bindings, captures)?,
+                ));
             }
         }
         Expr::Unary(unary) => {
