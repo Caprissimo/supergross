@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Run Clippy
+        run: >-
+          cargo clippy --workspace --all-targets --all-features
+          --features cudarc/fallback-latest -- -D warnings
+
+      - name: Build documentation
+        run: >-
+          cargo doc --workspace --no-deps --all-features
+          --features cudarc/fallback-latest
+          --config 'build.rustdocflags = ["-D", "warnings"]'
+
+      - name: Run CPU tests
+        run: cargo test --workspace --release --no-default-features
