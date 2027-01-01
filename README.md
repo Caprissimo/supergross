@@ -126,22 +126,24 @@ Available functionality is listed below, with supported systems in italics.
 - **Video animation:** Built-in support for animating densities and phases.
   (_all systems_)
 
-## CUDA requirements
+## Cargo features
 
-CPU-only builds have no CUDA dependencies. To use the optional `cuda` feature,
-make sure that you have a CUDA-capable GPU with a compatible CUDA toolkit
-version installed (specifically, ensure NVRTC and cuFFT are available). The
-version of [cudarc](https://crates.io/crates/cudarc) used when building
-determines which CUDA toolkit versions are compatible.
+CPU methods are always available. Builds without `cuda` have no CUDA
+dependencies.
 
-## Features
+### `cuda`
 
-CPU methods are available by default, and the optional `cuda` feature enables
-GPU methods utilizing CUDA.
+Enables GPU acceleration for initialization, ground-state computation, real-time
+evolution, and observable calculations. This feature needs a CUDA-capable GPU
+and a compatible CUDA Toolkit installation with NVRTC and cuFFT. The version of
+[cudarc](https://crates.io/crates/cudarc) used to build SuperGross determines
+which CUDA Toolkit versions are supported.
 
-The `plot` feature enables plotting and video animation. To export MP4
-animations, install FFmpeg with the `libx264` encoder and make sure the `ffmpeg`
-executable is on your `PATH`.
+### `plot`
+
+Enables built-in plotting and video animation. To export MP4 animations, install
+FFmpeg with the `libx264` encoder and make sure the `ffmpeg` executable is on
+your `PATH`.
 
 ## Further examples
 
