@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ndarray::{ArrayView1, ArrayView2, Axis, Ix2, Ix3};
+use ndarray::{ArrayView2, Ix2};
 use num_complex::Complex;
 
 use super::{render_frames, validate_densities};
@@ -13,13 +13,14 @@ use crate::plot::heatmap::{
 use crate::plot::helpers::{
     density_tick_label_sample, phase_tick_label_sample,
 };
+use crate::plot::slice::{PlaneAxes, VolumeSlice};
 
 pub(in crate::plot) fn animate_density_heatmap<const N: usize>(
     directory: &Path,
     path: &Path,
     frame_delay: Duration,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
-    volume: Option<(Ix3, Axis, usize)>,
+    axes: PlaneAxes<'_, '_>,
+    volume: Option<VolumeSlice>,
 ) -> Result<()> {
     animate_heatmap(
         directory,
@@ -49,8 +50,8 @@ pub(in crate::plot) fn animate_phase_heatmap<const N: usize>(
     directory: &Path,
     path: &Path,
     frame_delay: Duration,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
-    volume: Option<(Ix3, Axis, usize)>,
+    axes: PlaneAxes<'_, '_>,
+    volume: Option<VolumeSlice>,
 ) -> Result<()> {
     animate_heatmap(
         directory,
@@ -67,8 +68,8 @@ pub(in crate::plot) fn animate_density_and_phase_heatmap<const N: usize>(
     directory: &Path,
     path: &Path,
     frame_delay: Duration,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
-    volume: Option<(Ix3, Axis, usize)>,
+    axes: PlaneAxes<'_, '_>,
+    volume: Option<VolumeSlice>,
 ) -> Result<()> {
     animate_heatmap(
         directory,
@@ -92,8 +93,8 @@ fn animate_heatmap<const N: usize, const ROWS: usize, const COLS: usize>(
     directory: &Path,
     path: &Path,
     frame_delay: Duration,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
-    volume: Option<(Ix3, Axis, usize)>,
+    axes: PlaneAxes<'_, '_>,
+    volume: Option<VolumeSlice>,
     labels: impl IntoIterator<Item = String>,
     panels: impl for<'a> Fn(
         [ArrayView2<'a, Complex<f64>>; N],

@@ -2,7 +2,7 @@ use std::f64::consts::PI;
 use std::ops::Range;
 use std::path::Path;
 
-use ndarray::{ArrayView1, ArrayView2};
+use ndarray::ArrayView2;
 use num_complex::Complex;
 use plotters::coord::Shift;
 use plotters::prelude::*;
@@ -12,6 +12,7 @@ use super::helpers::{
     FixedAxis, PlotFormat, density_maximum, density_plot_maximum, draw_frame,
     phase_tick_label, plot_error, plot_format, tick_label,
 };
+use super::slice::PlaneAxes;
 use super::{fonts, style};
 use crate::error::Result;
 
@@ -72,7 +73,7 @@ impl<'a> HeatmapPanel<'a> {
 
 pub(super) fn plot_heatmap<const N: usize>(
     path: &Path,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
     plot_heatmap_panels(path, axes, density_panels(components))
@@ -80,7 +81,7 @@ pub(super) fn plot_heatmap<const N: usize>(
 
 pub(super) fn plot_phase_heatmap<const N: usize>(
     path: &Path,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
     plot_heatmap_panels(path, axes, phase_panels(components))
@@ -88,7 +89,7 @@ pub(super) fn plot_phase_heatmap<const N: usize>(
 
 pub(super) fn plot_density_and_phase_heatmap<const N: usize>(
     path: &Path,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     components: [ArrayView2<'_, Complex<f64>>; N],
 ) -> Result<()> {
     plot_heatmap_panels(path, axes, density_and_phase_panels(components))
@@ -114,7 +115,7 @@ pub(super) fn density_and_phase_panels<const N: usize>(
 
 pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
     path: &Path,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     panels: [[HeatmapPanel<'_>; COLS]; ROWS],
 ) -> Result<()> {
     let format = plot_format(path)?;
@@ -141,7 +142,7 @@ pub(super) fn plot_heatmap_panels<const ROWS: usize, const COLS: usize>(
 }
 
 pub(super) fn heatmap_layout<const ROWS: usize, const COLS: usize>(
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     labels: impl IntoIterator<Item = String>,
 ) -> Result<HeatmapLayout> {
     fonts::register()?;
@@ -205,7 +206,7 @@ pub(super) fn draw_heatmap_panels<
     const COLS: usize,
 >(
     root: &DrawingArea<DB, Shift>,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     panels: [[HeatmapPanel<'_>; COLS]; ROWS],
     layout: &HeatmapLayout,
 ) -> Result<()> {
@@ -230,7 +231,7 @@ pub(super) fn draw_heatmap_panels<
 
 fn draw_heatmap<DB: DrawingBackend>(
     area: &DrawingArea<DB, Shift>,
-    axes: [(&str, ArrayView1<'_, f64>); 2],
+    axes: PlaneAxes<'_, '_>,
     panel: HeatmapPanel<'_>,
     layout_scale: f64,
     y_label_width: u32,

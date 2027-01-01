@@ -7,16 +7,17 @@ use crate::error::{Result, SuperGrossError};
 use crate::grid::Grid3D;
 use crate::system::System;
 
+pub(super) type PlaneAxes<'label, 'grid> =
+    [(&'label str, ArrayView1<'grid, f64>); 2];
+pub(super) type VolumeSlice = (Ix3, Axis, usize);
+
 pub(super) struct SelectedSlice<'a, const N: usize> {
-    pub axes: [(&'static str, ArrayView1<'a, f64>); 2],
+    pub axes: PlaneAxes<'static, 'a>,
     pub components: [ArrayView2<'a, Complex<f64>>; N],
 }
 
 impl Slice {
-    pub(super) fn axes(
-        self,
-        grid: &Grid3D,
-    ) -> [(&'static str, ArrayView1<'_, f64>); 2] {
+    pub(super) fn axes(self, grid: &Grid3D) -> PlaneAxes<'static, '_> {
         match self {
             Self::Xy { .. } => {
                 [("x", grid.x.pos.view()), ("y", grid.y.pos.view())]
@@ -48,10 +49,7 @@ impl<S: System<Grid = Grid3D>> Condensate<S> {
     pub(super) fn animation_plane(
         &self,
         slice: Option<Slice>,
-    ) -> Result<(
-        [(&'static str, ArrayView1<'_, f64>); 2],
-        Option<(Ix3, Axis, usize)>,
-    )> {
+    ) -> Result<(PlaneAxes<'static, '_>, Option<VolumeSlice>)> {
         match slice {
             Some(slice) => {
                 let (axis, index) = slice.axis_index(&self.grid)?;
