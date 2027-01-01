@@ -145,6 +145,10 @@ fn mutable_locals_and_assignment() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+#[expect(
+    clippy::assign_op_pattern,
+    reason = "closure! does not support compound assignment"
+)]
 fn conditional_statements() -> Result<(), Box<dyn Error>> {
     let threshold = 2.0;
     assert_cpu_gpu_match(
@@ -171,6 +175,10 @@ fn conditional_statements() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+#[expect(
+    clippy::neg_cmp_op_on_partial_ord,
+    reason = "Explicitly testing logical negation in closure!"
+)]
 fn logical_operators_in_conditions() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|x| {
@@ -186,6 +194,10 @@ fn logical_operators_in_conditions() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+#[expect(
+    clippy::assign_op_pattern,
+    reason = "closure! does not support compound assignment"
+)]
 fn fixed_range_for_loops() -> Result<(), Box<dyn Error>> {
     assert_cpu_gpu_match(
         closure!(|x| {
