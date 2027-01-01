@@ -171,7 +171,6 @@ pub struct Record<I, O> {
 pub(crate) struct Monitor<I, O> {
     config: MonitorConfig,
     records: Vec<Record<I, O>>,
-    #[expect(clippy::type_complexity)]
     formatter: Box<dyn Fn(&I, &O) -> String + Send + Sync>,
     recording_prefix: &'static str,
     recording_dir: Option<PathBuf>,
