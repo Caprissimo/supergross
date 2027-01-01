@@ -107,15 +107,14 @@ Available functionality is listed below, with supported systems in italics.
   (_all systems_)
 - **Dipolar interactions:** Nonlocal dipole-dipole interactions with
   time-dependent coupling strength and polarization direction. (_3D1C_)
-- **Moving frame:** Simulations in a reference frame with time-dependent
-  velocity. (_1D_)
-- **Rotating frame:** Simulations in a reference frame with time-dependent
-  angular velocity and an arbitrary rotation axis in 3D. (_2D/3D_)
-- **Ground-state momentum constraint:** Find ground states with a specified
-  mean momentum. (_1D_)
-- **Ground-state angular momentum constraint:** Find ground states with a
-  specified mean angular momentum. Individual angular momentum components can
-  be constrained independently in 3D. (_2D/3D_)
+- **Reference frame:**
+  - Moving frame with time-dependent velocity. (_1D_)
+  - Rotating frame with time-dependent angular velocity and an arbitrary
+    rotation axis in 3D. (_2D/3D_)
+- **Ground-state constraints:**
+  - Specify the mean momentum. (_1D_)
+  - Specify the mean angular momentum. In 3D, individual components can be
+    constrained independently. (_2D/3D_)
 - **Observables:** Built-in computation of physical quantities relevant to the
   system under study, including energies, chemical potentials, and momenta.
   (_all systems_)
