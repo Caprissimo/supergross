@@ -27,6 +27,13 @@ pub(super) fn setup_1d1c(npow: u32) -> Condensate1D1C {
     condensate
 }
 
+pub(super) fn setup_1d1c_moving(npow: u32) -> Condensate1D1C {
+    let mut condensate = setup_1d1c(npow);
+    condensate.set_moving_frame(|_t| 0.1).unwrap();
+
+    condensate
+}
+
 pub(super) fn setup_1d2c(npow: u32) -> Condensate1D2C {
     let mut condensate = Condensate1D2C::new(CondensateConfig1D2C {
         grid_points_log2: npow,
@@ -48,6 +55,13 @@ pub(super) fn setup_1d2c(npow: u32) -> Condensate1D2C {
     condensate
 }
 
+pub(super) fn setup_1d2c_moving(npow: u32) -> Condensate1D2C {
+    let mut condensate = setup_1d2c(npow);
+    condensate.set_moving_frame(|_t| 0.1).unwrap();
+
+    condensate
+}
+
 pub(super) fn setup_2d1c(npow: u32) -> Condensate2D1C {
     let mut condensate = Condensate2D1C::new(CondensateConfig2D1C {
         grid_points_log2: (npow, npow),
@@ -62,6 +76,13 @@ pub(super) fn setup_2d1c(npow: u32) -> Condensate2D1C {
     condensate
         .initialize_psi(closure!(|(x, y)| (-0.5 * (x * x + y * y)).exp()))
         .unwrap();
+
+    condensate
+}
+
+pub(super) fn setup_2d1c_rotating(npow: u32) -> Condensate2D1C {
+    let mut condensate = setup_2d1c(npow);
+    condensate.set_rotating_frame(|_t| 0.1).unwrap();
 
     condensate
 }
@@ -91,6 +112,13 @@ pub(super) fn setup_2d2c(npow: u32) -> Condensate2D2C {
     condensate
 }
 
+pub(super) fn setup_2d2c_rotating(npow: u32) -> Condensate2D2C {
+    let mut condensate = setup_2d2c(npow);
+    condensate.set_rotating_frame(|_t| 0.1).unwrap();
+
+    condensate
+}
+
 pub(super) fn setup_3d1c(npow: u32) -> Condensate3D1C {
     let mut condensate = Condensate3D1C::new(CondensateConfig3D1C {
         grid_points_log2: (npow, npow, npow),
@@ -108,6 +136,13 @@ pub(super) fn setup_3d1c(npow: u32) -> Condensate3D1C {
             |(x, y, z)| (-0.5 * (x * x + y * y + z * z)).exp()
         ))
         .unwrap();
+
+    condensate
+}
+
+pub(super) fn setup_3d1c_rotating(npow: u32) -> Condensate3D1C {
+    let mut condensate = setup_3d1c(npow);
+    condensate.set_rotating_frame(|_t| (0.0, 0.0, 0.1)).unwrap();
 
     condensate
 }
@@ -144,6 +179,13 @@ pub(super) fn setup_3d2c(npow: u32) -> Condensate3D2C {
             )
             .unwrap();
     }
+
+    condensate
+}
+
+pub(super) fn setup_3d2c_rotating(npow: u32) -> Condensate3D2C {
+    let mut condensate = setup_3d2c(npow);
+    condensate.set_rotating_frame(|_t| (0.0, 0.0, 0.1)).unwrap();
 
     condensate
 }

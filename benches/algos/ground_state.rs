@@ -7,8 +7,9 @@ use cudarc::driver::CudaContext;
 use supergross::GroundStateMethod;
 
 use super::setup::{
-    setup_1d1c, setup_1d2c, setup_2d1c, setup_2d2c, setup_3d1c, setup_3d1c_ddi,
-    setup_3d2c,
+    setup_1d1c, setup_1d1c_moving, setup_1d2c, setup_1d2c_moving, setup_2d1c,
+    setup_2d1c_rotating, setup_2d2c, setup_2d2c_rotating, setup_3d1c,
+    setup_3d1c_ddi, setup_3d1c_rotating, setup_3d2c, setup_3d2c_rotating,
 };
 
 const CASES_1D: &[(u32, usize)] =
@@ -90,22 +91,34 @@ pub fn bench(c: &mut Criterion) {
     }
 
     bench_ssf2!(cpu, "1d1c/basic", setup_1d1c, 1, CASES_1D);
+    bench_ssf2!(cpu, "1d1c/moving", setup_1d1c_moving, 1, CASES_1D);
     bench_ssf2!(cpu, "1d2c/basic", setup_1d2c, 1, CASES_1D);
+    bench_ssf2!(cpu, "1d2c/moving", setup_1d2c_moving, 1, CASES_1D);
     bench_ssf2!(cpu, "2d1c/basic", setup_2d1c, 2, CASES_2D);
+    bench_ssf2!(cpu, "2d1c/rotating", setup_2d1c_rotating, 2, CASES_2D);
     bench_ssf2!(cpu, "2d2c/basic", setup_2d2c, 2, CASES_2D);
+    bench_ssf2!(cpu, "2d2c/rotating", setup_2d2c_rotating, 2, CASES_2D);
     bench_ssf2!(cpu, "3d1c/basic", setup_3d1c, 3, CASES_3D_CPU);
+    bench_ssf2!(cpu, "3d1c/rotating", setup_3d1c_rotating, 3, CASES_3D_CPU);
     bench_ssf2!(cpu, "3d1c/ddi", setup_3d1c_ddi, 3, CASES_3D_CPU);
     bench_ssf2!(cpu, "3d2c/basic", setup_3d2c, 3, CASES_3D_CPU);
+    bench_ssf2!(cpu, "3d2c/rotating", setup_3d2c_rotating, 3, CASES_3D_CPU);
 
     #[cfg(feature = "cuda")]
     {
         bench_ssf2!(gpu, "1d1c/basic", setup_1d1c, 1, CASES_1D);
+        bench_ssf2!(gpu, "1d1c/moving", setup_1d1c_moving, 1, CASES_1D);
         bench_ssf2!(gpu, "1d2c/basic", setup_1d2c, 1, CASES_1D);
+        bench_ssf2!(gpu, "1d2c/moving", setup_1d2c_moving, 1, CASES_1D);
         bench_ssf2!(gpu, "2d1c/basic", setup_2d1c, 2, CASES_2D);
+        bench_ssf2!(gpu, "2d1c/rotating", setup_2d1c_rotating, 2, CASES_2D);
         bench_ssf2!(gpu, "2d2c/basic", setup_2d2c, 2, CASES_2D);
+        bench_ssf2!(gpu, "2d2c/rotating", setup_2d2c_rotating, 2, CASES_2D);
         bench_ssf2!(gpu, "3d1c/basic", setup_3d1c, 3, CASES_3D_GPU);
+        bench_ssf2!(gpu, "3d1c/rotating", setup_3d1c_rotating, 3, CASES_3D_GPU);
         bench_ssf2!(gpu, "3d1c/ddi", setup_3d1c_ddi, 3, CASES_3D_GPU);
         bench_ssf2!(gpu, "3d2c/basic", setup_3d2c, 3, CASES_3D_GPU);
+        bench_ssf2!(gpu, "3d2c/rotating", setup_3d2c_rotating, 3, CASES_3D_GPU);
     }
 
     group.finish();
