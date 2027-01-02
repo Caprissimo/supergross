@@ -7,8 +7,10 @@ const MEASUREMENT_MS: u64 = 500;
 const SAMPLE_SIZE: usize = 10;
 const NRESAMPLES: usize = 10_000;
 
+mod evolve;
 mod ground_state;
 mod setup;
+mod ssf2;
 
 criterion_group! {
     name = algos;
@@ -18,6 +20,6 @@ criterion_group! {
         .measurement_time(Duration::from_millis(MEASUREMENT_MS))
         .sample_size(SAMPLE_SIZE)
         .nresamples(NRESAMPLES);
-    targets = ground_state::bench
+    targets = ground_state::bench, evolve::bench
 }
 criterion_main!(algos);
